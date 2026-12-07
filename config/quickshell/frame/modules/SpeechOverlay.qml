@@ -11,8 +11,7 @@ import qs.components
 //  SpeechOverlay.qml - speech to text (SUPER + Backspace, services/Speech.qml):
 //  passes on what hyprland.lua says, and shows the voice where the island can't.
 //
-//  Your voice shows in the island (modules/Island.qml), and the rest of the
-//  screen goes darker (components/SpeechDim.qml, in Overlay.qml). Over a window
+//  Your voice shows in the island (modules/Island.qml). Over a window
 //  that covers the whole screen the island is hidden: then a black capsule at the
 //  top in the middle shows it instead (components/SpeechCapsule.qml), on a layer
 //  over everything. It never takes the keyboard or a click - the window you talk
@@ -71,7 +70,7 @@ Scope {
     }
 
     // where the focused window is comes from hyprland.lua (frameshell_speech); without it:
-    // the focused screen, all of it darker, the text to the clipboard
+    // the focused screen, the text to the clipboard
     function startByHand() {
         if (Hyprland.usingLua) {
             Hyprland.dispatch('(frameshell_speech or function() return function() end end)("start")');

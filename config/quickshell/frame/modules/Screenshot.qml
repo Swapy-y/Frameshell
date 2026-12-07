@@ -26,10 +26,7 @@ import qs.components
 //  (or SUPER + C) cancels. The arrow keys move the selection by a pixel, with Shift they
 //  resize it. It fades out again either way.
 //  Its colours (`pal` below) are Noir's in every theme: black, the line round
-//  the area white. "Follow theme" (the Settings app's Screenshot page,
-//  Store.screenshotFollowTheme): the theme's in use, the line round the area in
-//  its windowBorderActive (the focused window's border). The darkening round the
-//  area is the same in both: black at 74 %.
+//  the area white. The darkening round the area: black at 74 %.
 //  While it is open no keyboard shortcut of Hyprland works, not even SUPER +
 //  drag: hyprland.lua switches them off while this window ("frame-screenshot")
 //  is open.
@@ -67,14 +64,13 @@ Scope {
 
     readonly property string script: Quickshell.shellPath("scripts/screenshot.sh")
 
-    // ── its colours: Noir's in every theme, or the theme's in use with "Follow theme"
-    // (Store.screenshotFollowTheme) - a colour a theme leaves out is Default's (Config.themeColor) ──
+    // ── its colours: Noir's in every theme - a colour Noir leaves out is Default's
+    // (Config.themeColor) ──
     QtObject {
         id: pal
 
-        readonly property bool follow: Store.screenshotFollowTheme
         // the theme they come from (no theme "Noir" any more: the frame's colours, Noir's)
-        readonly property var entry: follow ? Config.theme : (Config.themes.find(t => t.name === "Noir") || Config.frameBase)
+        readonly property var entry: Config.themes.find(t => t.name === "Noir") || Config.frameBase
         readonly property color background: Config.themeColor(entry, "background")
         readonly property color border: Config.themeColor(entry, "border")
         readonly property color divider: Config.themeColor(entry, "divider")
@@ -84,8 +80,8 @@ Scope {
         readonly property color textSecondary: Config.themeColor(entry, "textSecondary")
         readonly property color textTertiary: Config.themeColor(entry, "textTertiary")
         readonly property color selectionBackground: Config.themeColor(entry, "selectionBackground")
-        // the line round the area: white, or the focused window's border (Hyprland's)
-        readonly property color outline: follow ? Config.windowBorderActive : "#ffffff"
+        // the line round the area
+        readonly property color outline: "#ffffff"
     }
 
     function start(m) {

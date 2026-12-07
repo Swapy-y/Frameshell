@@ -67,27 +67,6 @@ function ringPath(W, H, F, B, R) {
     return "M0,0 L" + pt(W, 0) + " L" + pt(W, H) + " L" + pt(0, H) + " Z " + innerPath(W, H, F, B, R);
 }
 
-// The whole screen with a rounded window cut out of it (speech to text: everything
-// but the window you talk to is darker, SpeechDim.qml). Without a window (w or h 0):
-// the whole screen. The hole is drawn counter-clockwise, like innerPath.
-function cutoutPath(W, H, x, y, w, h, R) {
-    var s = "M0,0 L" + pt(W, 0) + " L" + pt(W, H) + " L" + pt(0, H) + " Z";
-    if (!(w > 0 && h > 0))
-        return s;
-    var r = Math.max(0, Math.min(R, w / 2, h / 2));
-    var L = x, T = y, Rt = x + w, B = y + h;
-    s += " M" + pt(L + r, T);
-    s += " A" + n(r) + "," + n(r) + " 0 0 0 " + pt(L, T + r);
-    s += " L" + pt(L, B - r);
-    s += " A" + n(r) + "," + n(r) + " 0 0 0 " + pt(L + r, B);
-    s += " L" + pt(Rt - r, B);
-    s += " A" + n(r) + "," + n(r) + " 0 0 0 " + pt(Rt, B - r);
-    s += " L" + pt(Rt, T + r);
-    s += " A" + n(r) + "," + n(r) + " 0 0 0 " + pt(Rt - r, T);
-    s += " Z";
-    return s;
-}
-
 // A panel that grows out of the frame.
 //
 //  o.x, o.y, o.w, o.h        bounding rectangle (overlay coordinates, may be

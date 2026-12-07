@@ -94,7 +94,7 @@ The keys are **Hyprland's defaults**; the shell's extras sit on keys the default
 | `SUPER+arrows` | move focus | `SUPER+Ctrl+←/→` | wallpaper switcher |
 | `SUPER+1…5` | workspace | `SUPER+Ctrl+↑/↓` | colour theme switcher |
 | `SUPER+Shift+1…5` | move window to workspace | `SUPER+PageDown` | tiling on/off for the workspace |
-| `SUPER+S` · `SUPER+Shift+S` | scratchpad · move window there | `SUPER+.` · `SUPER+\` | emoji picker · on-screen keyboard |
+| `SUPER+S` · `SUPER+Shift+S` | scratchpad · move window there | `SUPER+.` | emoji picker |
 | `SUPER+scroll` | next / previous workspace | `SUPER+,` | calendar |
 | `SUPER+drag` | move (left) / resize (right) | `Print` · `Shift+Print` | screenshot area · screen |
 | | | `SUPER+Pause` | picture in picture |

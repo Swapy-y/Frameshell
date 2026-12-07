@@ -29,7 +29,7 @@
 --   SUPER + S           scratchpad                 SUPER + SHIFT + S     move window to it
 --   SUPER + Escape      lock                       SUPER + M        log out (asks first)
 --   SUPER + CTRL + arrows   wallpaper (Left/Right) and colour theme (Up/Down) switcher
---   SUPER + .           emoji picker               SUPER + \        on-screen keyboard
+--   SUPER + .           emoji picker
 --   SUPER + Backspace   hold and talk: speech to text, typed into the focused window when you let go
 --   SUPER + Pause       picture in picture: the window small in the top-right corner, over everything
 --                       (SUPER + SHIFT + Pause, or SUPER + Pause with nothing focused: the last one back)
@@ -52,9 +52,8 @@ local launcher    = qs .. " ipc call launcher toggle"            -- the shell's 
 -- click on the "Screenshot saved" notification shows the file in the file manager
 local screenshot      = hl.dsp.event("frameshell-screenshot area")
 local screenshot_full = hl.dsp.event("frameshell-screenshot screen")
--- the shell's emoji picker (modules/EmojiPicker.qml) and on-screen keyboard (modules/OnScreenKeyboard.qml)
+-- the shell's emoji picker (modules/EmojiPicker.qml)
 local emoji_toggle    = hl.dsp.event("frameshell-emoji toggle")
-local keyboard_toggle = hl.dsp.event("frameshell-osk toggle")
 -- the lock screen: the Pixie login screen, drawn by Quickshell (hyprlock if that ever fails)
 local lockscreen  = 'bash "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/frame/scripts/lock.sh"'
 -- log out: the shell asks "Log out?" first, then closes every app and the login screen comes back
@@ -1152,34 +1151,103 @@ local function close_then(action)
 end
 
 -- hl.bind, closing the launcher / switcher / emoji picker first (hands back what hl.bind does:
--- the number keys of "10 workspaces" switch theirs on and off, frameshell_workspaces below)
-local function bind(key, action, opts)
-    if opts and (opts.mouse or opts.release) then
-        return hl.bind(key, action, opts)
-    end
-    return hl.bind(key, function()
-        if switcher_open and switcher_keys[action] then
-            run(action)                      -- the switcher's own key: the next app
-        elseif action == launcher_toggle and not switcher_open and not emoji_open then
-            run(action)                      -- the launcher's own key: open / close it
-        elseif action == emoji_toggle and not switcher_open and not launcher_open and #waiting == 0 then
-            run(action)                      -- the emoji picker's own key: open / close it
-        elseif launcher_immediate[action] then
-            if launcher_open then
-                launcher_open = false
-                hl.exec_cmd(qs .. " ipc call launcher close")
-            end
-            if emoji_open then
-                emoji_open = false
-                hl.dispatch(hl.dsp.event("frameshell-emoji close"))
-            end
-            run(action)
-        elseif launcher_open or switcher_open or emoji_open or #waiting > 0 then
-            close_then(action)               -- (still waiting ones: after them)
-        else
-            run(action)
+-- the number keys of "10 workspaces" switch theirs on and off, frameshell_workspaces below).
+-- It also remembers what every key does, for the on-screen keyboard's Super key
+-- (frameshell_osk_key below).
+local bind
+do
+    -- "SUPER + ALT + W" (a bind) or "SUPER ALT w" (the on-screen keyboard) -> "SUPER ALT W":
+    -- the modifiers in one order, the key in capitals (binds don't mind the case)
+    local MODS = { SUPER = "SUPER", MOD4 = "SUPER", WIN = "SUPER", LOGO = "SUPER", META = "SUPER",
+                   SHIFT = "SHIFT", CTRL = "CTRL", CONTROL = "CTRL", ALT = "ALT", MOD1 = "ALT" }
+    local ORDER = { "SUPER", "SHIFT", "CTRL", "ALT" }
+    local function combo(text)
+        local parts = {}
+        for p in tostring(text):gmatch("[^%s+]+") do
+            parts[#parts + 1] = p
         end
-    end, opts)
+        local key = table.remove(parts)
+        if not key then
+            return ""
+        end
+        local has = {}
+        for _, m in ipairs(parts) do
+            local name = MODS[m:upper()]
+            if name then
+                has[name] = true
+            end
+        end
+        local out = {}
+        for _, m in ipairs(ORDER) do
+            if has[m] then
+                out[#out + 1] = m
+            end
+        end
+        out[#out + 1] = key:upper()
+        return table.concat(out, " ")
+    end
+
+    -- "SUPER W" -> { press = what the key does, release = what letting go of it does }
+    local keys = {}
+    local function remember(key, phase, action)
+        local c = combo(key)
+        keys[c] = keys[c] or {}
+        keys[c][phase] = action
+    end
+
+    bind = function(key, action, opts)
+        if opts and opts.mouse then
+            return hl.bind(key, action, opts)
+        end
+        if opts and opts.release then
+            remember(key, "release", action)
+            return hl.bind(key, action, opts)
+        end
+        local function pressed()
+            if switcher_open and switcher_keys[action] then
+                run(action)                      -- the switcher's own key: the next app
+            elseif action == launcher_toggle and not switcher_open and not emoji_open then
+                run(action)                      -- the launcher's own key: open / close it
+            elseif action == emoji_toggle and not switcher_open and not launcher_open and #waiting == 0 then
+                run(action)                      -- the emoji picker's own key: open / close it
+            elseif launcher_immediate[action] then
+                if launcher_open then
+                    launcher_open = false
+                    hl.exec_cmd(qs .. " ipc call launcher close")
+                end
+                if emoji_open then
+                    emoji_open = false
+                    hl.dispatch(hl.dsp.event("frameshell-emoji close"))
+                end
+                run(action)
+            elseif launcher_open or switcher_open or emoji_open or #waiting > 0 then
+                close_then(action)               -- (still waiting ones: after them)
+            else
+                run(action)
+            end
+        end
+        remember(key, "press", pressed)
+        return hl.bind(key, pressed, opts)
+    end
+
+    -- The on-screen keyboard (the shell's services/Osk.qml) with its Super key on: a click on a
+    -- key is that SUPER shortcut, as if pressed on the keyboard -
+    --   hyprctl dispatch 'frameshell_osk_key("SUPER", "q", "press")'
+    -- "press" as the key goes down, "release" as it is let go ("SUPER", "SUPER_L", "release":
+    -- Super clicked off, letting go of SUPER - it ends SUPER + Space and lets speech to text
+    -- type). A key without a shortcut goes to the focused window, as from the keyboard.
+    function frameshell_osk_key(mods, key, phase)
+        return function()
+            phase = phase or "press"
+            local entry = keys[combo((mods or "") .. " " .. (key or ""))]
+            local action = entry and entry[phase]
+            if action then
+                pcall(run, action)
+            elseif phase == "press" and key and key ~= "" then
+                hl.dispatch(hl.dsp.send_shortcut({ mods = mods or "", key = key }))
+            end
+        end
+    end
 end
 
 -- the same action on several keys
@@ -4263,10 +4331,7 @@ bind(mod .. " + comma",     hl.dsp.exec_cmd(qs .. " ipc call ui calendar"),   { 
 -- the emoji picker: type to search, Enter or a click puts the emoji into the text field you were
 -- in (and copies it)
 bind(mod .. " + period",    emoji_toggle,                                     { description = "Emoji picker" })
--- the on-screen keyboard: a click on a key types into the focused window; it grows up out of the
--- dock in the middle of the bottom edge and does not take the keyboard, so you can click the
--- windows beside it
-bind(mod .. " + backslash", keyboard_toggle,                                  { description = "On-screen keyboard" })
+-- (the on-screen keyboard has no key: it is opened on the lock / login screen, their power menu)
 
 -- Speech to text: hold SUPER + Backspace and talk; let go and what you said is typed into the
 -- focused window (the shell's services/Speech.qml: OpenAI's Whisper, run on this computer by

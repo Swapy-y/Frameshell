@@ -5,26 +5,39 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs
+import "../components/osk.js" as Layout
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  Osk.qml - the on-screen keyboard's keys and state (SUPER + \). What it looks
+//  Osk.qml - the on-screen keyboard's state and what its keys do. What it looks
 //  like is modules/OnScreenKeyboard.qml: a panel that grows up out of the dock in
-//  the middle of the bottom edge (Overlay.qml), on the screen with the focused window.
+//  the middle of the bottom edge (Overlay.qml), on the screen with the focused
+//  window. The keys themselves are components/osk.js.
+//
+//  There is no shortcut for it. It is opened on the lock screen or the login
+//  screen (their power menu, "Keyboard"), and stays on after you log in with it:
+//    the lock screen   calls `qs -c frame ipc call keyboard open` as it unlocks
+//                      (modules/Lock.qml)
+//    the login screen  (SDDM, extras/pixie-sddm) writes the time and your name to
+//                      /tmp/frameshell-osk-login as it logs you in; read once when
+//                      the shell starts (`fromLogin` below)
+//  The key left of the arrows hides it.
 //
 //  A click on a key types it into the focused window, as if pressed on the
 //  keyboard; held, it repeats (at the Settings app's Repeat delay / rate).
 //  The keyboard never takes the focus itself: click the window you want to type
 //  into, then the keys.
 //  Shift, Ctrl and Alt hold for the next key (click again to let go), Caps
-//  stays until clicked again. The key next to the arrows hides the keyboard,
-//  like SUPER + \ again.
+//  stays until clicked again. Super stays on until it is clicked again, so you
+//  can use one shortcut after another (Super, then Left, Left, 1 ...): with it on a key
+//  does what that SUPER shortcut does in hyprland.lua (frameshell_osk_key) - or,
+//  with none on it, goes to the focused window like any key. Clicking Super off
+//  is letting go of SUPER (it ends SUPER + Space, and speech to text types then).
 //
 //  The keys go to Hyprland (hl.dsp.send_shortcut: the key with Shift / Ctrl /
 //  Alt, to the window with the keyboard focus), so it needs hyprland.lua (Lua
 //  Hyprland).
 //
-//  Started by hyprland.lua with an event on Hyprland's socket
-//  ("custom>>frameshell-osk toggle"), or by hand:
+//  From a script:
 //    qs -c frame ipc call keyboard toggle | open | close
 // ═══════════════════════════════════════════════════════════════════════════
 Singleton {
@@ -38,104 +51,13 @@ Singleton {
     property bool caps: false
     property bool ctrl: false
     property bool alt: false
+    // Super: on until it is clicked again
+    property bool superOn: false
 
-    // ── the keys: 15 units wide, five rows ───────────────────────────────
-    //   k      the key (an xkb key name: Hyprland finds it on the keyboard layout)
-    //   l / s  its label, and with Shift
-    //   kind   "char" (types something), "key" (Esc, Enter, arrows ...), "shift", "caps",
-    //          "ctrl", "alt", "hide"
-    //   icon   drawn instead of a label (OnScreenKeyboard.qml's KeyIcon)
-    //   w      width in units (1 = a letter)
-    readonly property int unitsWide: 15
-    readonly property var rows: {
-        function chars(list) {
-            return list.map(c => ({
-                        k: c[0],
-                        l: c[1],
-                        s: c[2],
-                        kind: "char",
-                        letter: false,
-                        w: 1
-                    }));
-        }
-        function letters(str) {
-            return str.split("").map(c => ({
-                        k: c,
-                        l: c,
-                        s: c.toUpperCase(),
-                        kind: "char",
-                        letter: true,
-                        w: 1
-                    }));
-        }
-        function key(k, w, extra) {
-            return Object.assign({
-                k: k,
-                l: "",
-                s: "",
-                kind: "key",
-                letter: false,
-                w: w
-            }, extra || {});
-        }
-        return [chars([["grave", "`", "~"], ["1", "1", "!"], ["2", "2", "@"], ["3", "3", "#"], ["4", "4", "$"], ["5", "5", "%"], ["6", "6", "^"], ["7", "7", "&"], ["8", "8", "*"], ["9", "9", "("], ["0", "0", ")"], ["minus", "-", "_"], ["equal", "=", "+"]]).concat([key("BackSpace", 2, {
-                    icon: "backspace"
-                })]), [key("Tab", 1.5, {
-                    icon: "tab"
-                })].concat(letters("qwertyuiop"), chars([["bracketleft", "[", "{"], ["bracketright", "]", "}"], ["backslash", "\\", "|"]])).map((c, i) => i === 13 ? Object.assign({}, c, {
-                        w: 1.5
-                    }) : c), [key("", 1.75, {
-                    kind: "caps",
-                    icon: "caps"
-                })].concat(letters("asdfghjkl"), chars([["semicolon", ";", ":"], ["apostrophe", "'", "\""]]), [key("Return", 2.25, {
-                        icon: "enter"
-                    })]), [key("", 2.5, {
-                    kind: "shift",
-                    icon: "shift"
-                })].concat(letters("zxcvbnm"), chars([["comma", ",", "<"], ["period", ".", ">"], ["slash", "/", "?"]]), [key("Up", 1.25, {
-                        icon: "up"
-                    }), key("", 1.25, {
-                        kind: "shift",
-                        icon: "shift"
-                    })]), [key("Escape", 1.25, {
-                    l: "Esc",
-                    s: "Esc"
-                }), key("", 1.25, {
-                    kind: "ctrl",
-                    l: "Ctrl",
-                    s: "Ctrl"
-                }), key("", 1.25, {
-                    kind: "alt",
-                    l: "Alt",
-                    s: "Alt"
-                }), key("space", 6.25), key("", 1.25, {
-                    kind: "hide",
-                    icon: "hide"
-                }), key("Left", 1.25, {
-                    icon: "left"
-                }), key("Down", 1.25, {
-                    icon: "down"
-                }), key("Right", 1.25, {
-                    icon: "right"
-                })]];
-    }
-
-    // every key with its place: {key, row, x (units)}
-    readonly property var keys: {
-        const out = [];
-        for (let r = 0; r < rows.length; r++) {
-            let x = 0;
-            for (const k of rows[r]) {
-                out.push({
-                    key: k,
-                    row: r,
-                    x: x
-                });
-                x += k.w;
-            }
-        }
-        return out;
-    }
+    // the keys (components/osk.js): 15 units wide, five rows
+    readonly property int unitsWide: Layout.unitsWide
+    readonly property var rows: Layout.rows
+    readonly property var keys: Layout.keys
 
     function show() {
         const names = Quickshell.screens.map(s => s.name);
@@ -146,7 +68,8 @@ Singleton {
 
     function hide() {
         open = false;
-        held.stop();
+        release();
+        letGoOfSuper();
         shift = false;
         ctrl = false;
         alt = false;
@@ -162,23 +85,14 @@ Singleton {
     // a letter in capitals (Caps or Shift, not both)
     readonly property bool upper: caps !== shift
 
-    // what a key shows: its label, with Shift (or, for a letter, in capitals)
-    function label(k) {
-        if (k.kind !== "char")
-            return k.l;
-        return (k.letter ? upper : shift) ? k.s : k.l;
-    }
-
-    // a modifier key that is on
-    function latched(k) {
-        return (k.kind === "shift" && shift) || (k.kind === "caps" && caps) || (k.kind === "ctrl" && ctrl) || (k.kind === "alt" && alt);
-    }
-
     // the modifiers to send with a key: a letter gets Shift for a capital (Caps only without
-    // Ctrl / Alt: Ctrl + C stays Ctrl + C), anything else with Shift held
+    // Ctrl / Alt / Super: Ctrl + C stays Ctrl + C, SUPER + Q stays SUPER + Q), anything else
+    // with Shift held
     function modsFor(k) {
         const m = [];
-        if (k.letter ? (ctrl || alt ? shift : upper) : shift)
+        if (superOn)
+            m.push("SUPER");
+        if (k.letter ? (ctrl || alt || superOn ? shift : upper) : shift)
             m.push("SHIFT");
         if (ctrl)
             m.push("CTRL");
@@ -193,7 +107,30 @@ Singleton {
             Hyprland.dispatch('hl.dsp.send_shortcut({ mods = "' + mods + '", key = "' + name + '" })');
     }
 
-    // a key pressed: a modifier switches, any other key is sent (and lets go of Shift / Ctrl / Alt)
+    // a key with Super on: Hyprland's shortcut on it ("press", and "release" when the key
+    // is let go: hyprland.lua's frameshell_osk_key). A hyprland.lua without it: the key goes
+    // to the focused window.
+    function shortcut(mods, name, phase) {
+        if (!Hyprland.usingLua)
+            return;
+        const args = '"' + mods + '", "' + name + '", "' + phase + '"';
+        const without = phase === "press" ? 'hl.dsp.send_shortcut({ mods = "' + mods + '", key = "' + name + '" })' : "function() end";
+        Hyprland.dispatch("frameshell_osk_key and frameshell_osk_key(" + args + ") or " + without);
+    }
+
+    // Super off: as if SUPER was let go (the "SUPER + SUPER_L" release bind of hyprland.lua)
+    function letGoOfSuper() {
+        if (!superOn)
+            return;
+        superOn = false;
+        shortcut("SUPER", "SUPER_L", "release");
+    }
+
+    // a shortcut pressed with Super on, until its key is let go
+    property var heldShortcut: null
+
+    // a key pressed: a modifier switches, any other key is sent (and lets go of Shift / Ctrl /
+    // Alt - Super stays)
     function press(k) {
         if (k.kind === "shift") {
             shift = !shift;
@@ -203,8 +140,25 @@ Singleton {
             ctrl = !ctrl;
         } else if (k.kind === "alt") {
             alt = !alt;
+        } else if (k.kind === "super") {
+            if (superOn)
+                letGoOfSuper();
+            else
+                superOn = true;
         } else if (k.kind === "hide") {
             hide();
+        } else if (superOn) {
+            // a shortcut: once per click, no repeating
+            release();
+            const mods = modsFor(k);
+            shortcut(mods, k.k, "press");
+            heldShortcut = {
+                mods: mods,
+                name: k.k
+            };
+            shift = false;
+            ctrl = false;
+            alt = false;
         } else {
             const mods = modsFor(k);
             send(mods, k.k);
@@ -221,9 +175,14 @@ Singleton {
         }
     }
 
-    // the key was let go: no more repeating
+    // the key was let go: no more repeating; a shortcut's key up
     function release() {
         held.stop();
+        const s = heldShortcut;
+        if (s) {
+            heldShortcut = null;
+            shortcut(s.mods, s.name, "release");
+        }
     }
 
     // a held key repeating
@@ -254,13 +213,21 @@ Singleton {
         }
     }
 
-    // SUPER + \ (hyprland.lua): "custom>>frameshell-osk toggle"
-    Connections {
-        target: Hyprland
-
-        function onRawEvent(event) {
-            if (event.name === "custom" && event.data === "frameshell-osk toggle")
-                root.toggle();
+    // ── logged in on the login screen with the keyboard on ───────────────
+    // SDDM's greeter (extras/pixie-sddm/Main.qml) writes "<time in ms> <user>" to
+    // /tmp/frameshell-osk-login as it logs you in with its keyboard on (an empty file
+    // without). The shell opens its own when that is yours and under 2 minutes old, once:
+    // the time it used goes to $XDG_RUNTIME_DIR, so a restart of the shell does not open
+    // it again.
+    Process {
+        id: fromLogin
+        command: ["sh", "-c", 'f=/tmp/frameshell-osk-login; seen="${XDG_RUNTIME_DIR:-/tmp}/frameshell-osk-login-seen"\n' + '[ -r "$f" ] || exit 0\n' + 'read -r t who < "$f" || [ -n "$t" ] || exit 0\n' + 'case "$t" in ""|*[!0-9]*) exit 0 ;; esac\n' + '[ "$who" = "$USER" ] || exit 0\n' + '[ "$(cat "$seen" 2>/dev/null)" = "$t" ] && exit 0\n' + 'now=$(date +%s%3N)\n' + 'case "$now" in ""|*[!0-9]*) exit 0 ;; esac\n' + 'age=$((now - t))\n' + '[ "$age" -ge -5000 ] && [ "$age" -le 120000 ] || exit 0\n' + 'printf "%s\\n" "$t" > "$seen"\n' + 'echo open']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text.trim() === "open")
+                    root.show();
+            }
         }
     }
+    Component.onCompleted: fromLogin.running = true
 }

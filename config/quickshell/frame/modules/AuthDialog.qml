@@ -9,11 +9,11 @@ import qs.components
 //  (pkexec, saving a system file, installing software). It is drawn like the
 //  launcher: a black card that grows out of the island
 //  (components/IslandSheet.qml), with only "Authentication required" (no icon,
-//  like the other pop-ups), the password field and the two buttons (the password
+//  like the other pop-ups) and the password field - no buttons (the password
 //  is asked for the account polkit picks).
 //
-//  Type the password and press Enter (or Authenticate); Esc or Cancel says no.
-//  A wrong password shakes the card and you can try again.
+//  Type the password and press Enter; Esc says no. A wrong password says so
+//  under the field and you can try again.
 //
 //  This file only draws the dialog. PolkitAuth.qml is the agent that receives
 //  the requests and sets `flow` (a Quickshell AuthFlow, null when nothing is
@@ -29,7 +29,6 @@ Scope {
     property string errorText: ""
 
     // what the card shows; kept while it fades out after the request is done
-    property string prompt: ""
     property bool showInput: false      // the request wants the typed text visible (not a password)
 
     onFlowChanged: {
@@ -45,9 +44,6 @@ Scope {
     function refreshPrompt() {
         if (!flow)
             return;
-        // "Password: " -> "Password"
-        const p = (flow.inputPrompt || "").replace(/[:\s]+$/, "");
-        prompt = p.length > 0 ? p : "Password";
         showInput = !!flow.responseVisible;
         if (flow.supplementaryMessage && flow.supplementaryMessage.length > 0)
             errorText = flow.supplementaryMessage;
@@ -90,7 +86,6 @@ Scope {
             root.busy = false;
             root.errorText = "Wrong password, try again";
             input.text = "";
-            shake.restart();
             focusTimer.restart();
         }
     }
@@ -145,24 +140,12 @@ Scope {
                 // the sizes of the other pop-ups ("Shut down?", the Wi-Fi / Bluetooth card)
                 readonly property real pad: Theme.px(24)
                 readonly property real innerW: width - 2 * pad
-                property real shakeX: 0
 
                 width: Theme.px(380)
                 height: column.height + 2 * pad
-                x: Math.round(shakeX)
+                x: 0
                 y: sheet.contentTop
 
-
-
-                // a wrong password: a short shake
-                SequentialAnimation {
-                    id: shake
-                    NumberAnimation { target: card; property: "shakeX"; to: -Theme.px(10); duration: 50 }
-                    NumberAnimation { target: card; property: "shakeX"; to: Theme.px(10); duration: 70 }
-                    NumberAnimation { target: card; property: "shakeX"; to: -Theme.px(6); duration: 60 }
-                    NumberAnimation { target: card; property: "shakeX"; to: Theme.px(4); duration: 50 }
-                    NumberAnimation { target: card; property: "shakeX"; to: 0; duration: 40 }
-                }
 
                 // swallow clicks so they do not reach the backdrop
                 MouseArea {
@@ -194,7 +177,8 @@ Scope {
                         height: Theme.px(4)
                     }
 
-                    // password field, like the launcher's search bar: a filled field, no outline
+                    // password field, like the launcher's search bar: a filled field, no outline,
+                    // no placeholder
                     Rectangle {
                         width: parent.width
                         height: Theme.px(40)
@@ -207,16 +191,27 @@ Scope {
                             anchors.leftMargin: Theme.px(14)
                             anchors.rightMargin: Theme.px(14)
                             verticalAlignment: TextInput.AlignVCenter
+                            // the dots in the middle, like the login screen's (shown text: from the left)
+                            horizontalAlignment: root.showInput ? TextInput.AlignLeft : TextInput.AlignHCenter
                             echoMode: root.showInput ? TextInput.Normal : TextInput.Password
-                            passwordCharacter: "•"
+                            // the dots as on the login screen (SDDM) and the lock screen:
+                            // "●" in the system's sans font, 13 px, 2 px apart (LockView.qml)
+                            passwordCharacter: "\u25CF"
                             enabled: root.open && !root.busy
                             color: Config.text
                             selectionColor: Config.frameColors.selectionBackground
                             selectedTextColor: Config.text
-                            font.family: Theme.font
-                            font.pixelSize: Theme.px(17)
+                            font.family: root.showInput ? Theme.font : "Sans Serif"
+                            font.pixelSize: root.showInput ? Theme.px(17) : Theme.px(13)
+                            font.letterSpacing: root.showInput ? 0 : Theme.px(2)
                             renderType: Text.QtRendering
                             clip: true
+                            // no text cursor: no blinking caret in the field ...
+                            cursorDelegate: Item {}
+                            // ... and the normal arrow over it, not the I-beam
+                            HoverHandler {
+                                cursorShape: Qt.ArrowCursor
+                            }
 
                             Keys.onPressed: event => {
                                 if (event.key === Qt.Key_Escape) {
@@ -228,18 +223,11 @@ Scope {
                                 }
                             }
                         }
-
-                        Txt {
-                            anchors.fill: input
-                            visible: input.text.length === 0
-                            text: root.busy ? "Checking…" : root.prompt
-                            color: Config.frameColors.textTertiary
-                            font.pixelSize: Theme.px(17)
-                        }
                     }
 
-                    // wrong password / messages from the system
+                    // wrong password / messages from the system: only there when there is one
                     Txt {
+                        visible: root.errorText !== ""
                         width: parent.width
                         height: Theme.px(16)
                         horizontalAlignment: Text.AlignHCenter
@@ -248,72 +236,6 @@ Scope {
                         elide: Text.ElideRight
                         color: Config.frameColors.warning
                         font.pixelSize: Theme.px(13)
-                    }
-
-                    Row {
-                        width: parent.width
-                        spacing: Theme.px(10)
-
-                        Repeater {
-                            model: [
-                                { label: "Cancel", primary: false },
-                                { label: "Authenticate", primary: true }
-                            ]
-
-                            Rectangle {
-                                id: button
-                                required property var modelData
-                                readonly property bool usable: !modelData.primary || (input.text.length > 0 && !root.busy)
-
-                                width: (parent.width - parent.spacing) / 2
-                                height: Theme.px(38)
-                                radius: Theme.px(14)
-                                color: modelData.primary
-                                    ? Config.text
-                                    : (buttonArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground)
-                                border.width: modelData.primary ? 0 : Theme.outlineW
-                                border.color: Theme.outlineColor
-                                opacity: usable ? 1 : 0.45
-                                scale: buttonArea.pressed && usable ? 0.97 : 1
-
-                                Behavior on color {
-                                    CAnim {}
-                                }
-                                Behavior on opacity {
-                                    Anim {
-                                        duration: Theme.durFast
-                                    }
-                                }
-                                Behavior on scale {
-                                    Anim {
-                                        duration: Theme.durFast
-                                    }
-                                }
-
-                                Txt {
-                                    anchors.centerIn: parent
-                                    text: button.modelData.label
-                                    color: button.modelData.primary ? Config.frameColors.background : Config.text
-                                    font.pixelSize: Theme.px(17)
-                                    font.weight: Font.Medium
-                                }
-
-                                MouseArea {
-                                    id: buttonArea
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: button.usable ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: {
-                                        if (!button.usable)
-                                            return;
-                                        if (button.modelData.primary)
-                                            root.submit();
-                                        else
-                                            root.cancel();
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }

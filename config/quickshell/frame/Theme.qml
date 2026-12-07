@@ -171,14 +171,13 @@ Singleton {
     // Everything is deliberately quick: you notice the motion, you never wait for it.
     // The outline: a thin line round the dark buttons, a little lighter than they are
     // (white at 7%: on the island's #0b0b0b about #1b1b1b). The white buttons get none.
-    // "No outline buttons" (Config.noButtonOutline, Settings > Appearance) takes it away.
-    readonly property int outlineW: Config.buttonOutline ? 1 : 0
+    readonly property int outlineW: 1
     readonly property color outlineColor: Qt.rgba(1, 1, 1, 0.07)
     // ... on the small round buttons (up to about 34 px: the sound / brightness circles, the
     // calendar's arrows, the power menu's circles, the quick note's save button, the clipboard's
     // search button, the Settings app's sidebar icons) thinner and fainter, so it doesn't look
     // heavy next to the bigger ones (white at 5 %, 0.5 px: drawn smoothed, much fainter)
-    readonly property real outlineSmallW: Config.buttonOutline ? 0.5 : 0
+    readonly property real outlineSmallW: 0.5
     readonly property color outlineSmallColor: Qt.rgba(1, 1, 1, 0.05)
 
     readonly property int durFast: ms(110)       // hover, press, colour changes

@@ -175,7 +175,7 @@ Panel {
             icon: "chev-left"
             iconSize: Theme.px(16)
             outline: false
-            edge: true                       // the outline ("No outline buttons" takes it away)
+            edge: true                       // the outline
             offColor: Config.frameColors.controlBackground
             hoverColor: offColor             // no change under the pointer
             iconColor: Config.text
@@ -186,7 +186,7 @@ Panel {
             icon: "chev-right"
             iconSize: Theme.px(16)
             outline: false
-            edge: true                       // the outline ("No outline buttons" takes it away)
+            edge: true                       // the outline
             offColor: Config.frameColors.controlBackground
             hoverColor: offColor             // no change under the pointer
             iconColor: Config.text

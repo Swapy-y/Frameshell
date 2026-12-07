@@ -16,7 +16,7 @@ import qs
 //    outline       false: no grey ring when off (just the icon; the inside still
 //                  lights up under the pointer)
 //    edge          a filled button without the ring: the thin outline
-//                  when off (Config.buttonOutline; "No outline buttons" takes it away)
+//                  when off (Theme.outlineW / outlineColor)
 //    small         a small button (up to about 34 px): that outline thinner and fainter
 //                  (Theme.outlineSmallW / outlineSmallColor)
 //    offColor      the inside when off (the island's colour: invisible)

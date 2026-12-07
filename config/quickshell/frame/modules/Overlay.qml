@@ -271,16 +271,6 @@ Scope {
                     onTriggered: Ui.revealed = true
                 }
 
-                // ── speech to text ────────────────────────────────────
-                // While you talk (hold SUPER + Backspace, services/Speech.qml) everything
-                // is darker but the window the words go into. Lowest of all: the frame,
-                // the island, the dock and the panels stay as they are.
-                SpeechDim {
-                    anchors.fill: parent
-                    z: -2
-                    screenName: win.modelData.name
-                }
-
                 // ── soft shadow ───────────────────────────────────────
                 // A blurred, darkened copy of every dark shape (frame, island,
                 // panels). It is drawn below the borders and below the fills, so
@@ -495,7 +485,7 @@ Scope {
                         strokeLayer: strokes
                     }
 
-                    // the on-screen keyboard (SUPER + \): out of the middle of the dock
+                    // the on-screen keyboard (opened on the lock / login screen): out of the middle of the dock
                     OnScreenKeyboard {
                         id: keyboard
                         fillLayer: fills

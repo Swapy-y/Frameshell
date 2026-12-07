@@ -91,9 +91,9 @@ Singleton {
     property bool appearanceRead: false
 
     // Switches of the Settings app kept in ~/.local/state/frameshell/experimental.json (below) -
-    // the Appearance page's (its cards for the media / sliders, the island's icons and the
-    // app switcher), the Island page's (10 workspaces),
-    // the Dock page's (Clean dock) and the Experimental page's (Click to expand) - all off
+    // the Appearance page's (its cards for the media / sliders and the app switcher), the
+    // Island page's (10 workspaces), the Dock page's (Clean dock) and the Experimental
+    // page's (Click to expand, Glowing icons) - all off
     // until you switch them on:
     //   tenWorkspaces     workspaces up to 10: SUPER + Left / Right go on past the 5th, SUPER + 6 ... 9
     //                     and 0 go to 6 ... 10. The island keeps five pills: the 5th, always the
@@ -108,16 +108,9 @@ Singleton {
     //                     longer bar and bigger buttons (at first: no times) (modules/Island.qml)
     //   flatSliders       the sliders' filled part square at its right end (at first it is
     //                     round at both ends) (components/FSlider.qml)
-    //   detailedBattery   the island's battery with a gap inside its outline and the charge as
-    //                     a bar in it (at first: no gap, the charge fills the outline)
-    //                     (components/BatteryIcon.qml)
-    //   minimalSliders    the sound / brightness block (top left) without the round icons on
-    //                     the left: just the names, values and sliders (modules/SliderPanel.qml)
-    //   glowingIcons      the white parts of the closed island (the workspace you are on,
-    //                     signal + battery) softly glow (modules/Island.qml, NotchGlow)
-    //   noButtonOutline   "No outline buttons" (the Appearance page): without the thin, slightly
-    //                     lighter outline round the dark buttons and fields (buttonOutline
-    //                     below is the other way round; Theme.outlineW / outlineColor)
+    //   glowingIcons      "Glowing icons" (the Experimental page): the white parts of the closed
+    //                     island (the workspace you are on, signal + battery) softly glow
+    //                     (modules/Island.qml, NotchGlow)
     //   clickToExpand     "Click to expand" (the Experimental page): the blocks that come out
     //                     when the pointer touches them - the island, the sound / brightness
     //                     block, the quick note, the clipboard, the colour picker - only peek out
@@ -141,14 +134,10 @@ Singleton {
     property alias cleanDock: experimental.cleanDock
     property alias detailedMedia: experimental.detailedMedia
     property alias flatSliders: experimental.flatSliders
-    property alias detailedBattery: experimental.detailedBattery
-    property alias minimalSliders: experimental.minimalSliders
     property alias glowingIcons: experimental.glowingIcons
-    property alias noButtonOutline: experimental.noButtonOutline
     property alias clickToExpand: experimental.clickToExpand
     property alias lessSwitcherInfo: experimental.lessSwitcherInfo
     readonly property bool switcherWindowInfo: !lessSwitcherInfo   // the window titles are shown
-    readonly property bool buttonOutline: !noButtonOutline        // the outline is drawn
     // true once experimental.json is read (or found missing)
     property bool experimentalRead: false
 
@@ -245,8 +234,6 @@ Singleton {
     property int speechKeepLoaded: 300
     // A space after the text, so the next one you say doesn't stick to it.
     property bool speechSpace: true
-    // How dark the rest of the screen gets while you talk: 0 = not at all, 1 = black.
-    property real speechDim: 0.45
     // The longest you can talk in one go, in seconds (then it is typed as if you let go).
     property int speechMaxSeconds: 120
 
@@ -363,7 +350,7 @@ Singleton {
             controlBackground: "#2a2a2a",     // buttons (Cancel, Done ...), text fields, round icons, a switch when off, a selected row
             controlHover: "#313131",          // a button under the pointer
             controlDisabled: "#3a3a3a",       // a button that cannot be used yet (Wi-Fi's Join before a password is typed)
-            border: "#313131",                // the edge of the frame's shapes and the screenshot screen's menu (with Follow theme); the big icon on a Settings page
+            border: "#313131",                // the edge of the frame's shapes and the screenshot screen's menu; the big icon on a Settings page
             divider: "#313131",               // the thin lines between rows (the power menu, the calendar's weekdays, the emoji picker)
             // text
             text: "#ffffff",                  // text and icons
@@ -382,7 +369,7 @@ Singleton {
             dockSeparator: "#494949",         // the line in the dock between the pinned apps and the other open apps
             previewSelectedBorder: "#ffffff", // the ring round the picture in the middle of the wallpaper / theme switchers, and round the preset in use
             // windows (Hyprland's borders)
-            windowBorderActive: "#c4c4c4",    // the focused window (also a dot on the theme's card, and the line round the screenshot's area with Follow theme)
+            windowBorderActive: "#c4c4c4",    // the focused window (also a dot on the theme's card)
             windowBorderInactive: "#313131",  // the other windows (also the outline of the side pictures in the switchers)
             // status
             batteryCharging: "#ffb454",       // the battery while charging
@@ -807,7 +794,7 @@ Singleton {
         }
     }
 
-    // the switches above (Appearance, Island, Dock): tenWorkspaces ... above
+    // the switches above (Appearance, Island, Dock, Experimental): tenWorkspaces ... above
     FileView {
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/frameshell/experimental.json"
         printErrors: false
@@ -824,10 +811,7 @@ Singleton {
             property bool cleanDock: false
             property bool detailedMedia: false
             property bool flatSliders: false
-            property bool detailedBattery: false
-            property bool minimalSliders: false
             property bool glowingIcons: false
-            property bool noButtonOutline: false
             property bool clickToExpand: false
             property bool lessSwitcherInfo: false
         }

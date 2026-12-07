@@ -176,7 +176,7 @@ Panel {
         antialiasing: true
         // a button's grey, a field's darker one; lighter only while you type in it
         color: field.activeFocus ? Config.frameColors.border : (root.searchOpen ? Config.frameColors.fieldBackground : Config.frameColors.controlBackground)
-        // the small buttons' outline while it is a button ("No outline buttons" takes it away);
+        // the small buttons' outline while it is a button;
         // none once it has widened into the search field
         border.width: root.searchOpen ? 0 : Theme.outlineSmallW
         border.color: Theme.outlineSmallColor

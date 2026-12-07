@@ -26,10 +26,6 @@ import qs
 //                      .desktop file ("firefox", "org.gnome.Nautilus"), left to right
 //    screenshotCursor  the Settings app's Screenshot page: the pointer is in the picture
 //                      (modules/Screenshot.qml)
-//    screenshotFollowTheme  the Settings app's Screenshot page ("Follow theme"): the
-//                      screenshot screen in the colours of the theme in use, the line round
-//                      the area in its windowBorderActive (off: Noir's colours in every
-//                      theme; modules/Screenshot.qml)
 //    emojiRecent       the emoji picked last in the emoji picker (SUPER + .), the last first
 //                      (modules/EmojiPicker.qml)
 //    iconPack          the Settings app's Appearance page: the icon pack of the apps in the
@@ -58,7 +54,6 @@ Singleton {
     readonly property bool dockHidden: dockAutoHide || dockDisabled
     property alias dockPinned: adapter.dockPinned
     property alias screenshotCursor: adapter.screenshotCursor
-    property alias screenshotFollowTheme: adapter.screenshotFollowTheme
     property alias emojiRecent: adapter.emojiRecent
     property alias iconPack: adapter.iconPack
     property alias powerLogo: adapter.powerLogo
@@ -101,7 +96,6 @@ Singleton {
             property bool dockDisabled: false
             property var dockPinned: []
             property bool screenshotCursor: true
-            property bool screenshotFollowTheme: false
             property var emojiRecent: []
             property string iconPack: ""
             property bool powerLogo: true

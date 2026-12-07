@@ -22,9 +22,14 @@ and the login logic. The layout is new:
              notch mode: the pointer brings out a small block, a click on it
              opens a panel over it (both drawn like the shell's: black,
              rounded, concave ears, the shell's timing) - bottom left the
-             power button and the shell's power menu (Shut down, Restart),
-             bottom right the session's name and the sessions (and the
-             keyboard layout when there are several)
+             power button and the shell's power menu (Shut down, Restart,
+             Keyboard), bottom right the session's name and the sessions (and
+             the keyboard layout when there are several)
+  keyboard   the power menu's Keyboard: the shell's on-screen keyboard
+             grows out of the password notch (the password stays under its
+             keys); logging in with it on writes /tmp/frameshell-osk-login,
+             and the shell opens its own keyboard (QML_XHR_ALLOW_FILE_WRITE=1
+             in SDDM's GreeterEnvironment, set by install.sh)
   no blur    the wallpaper stays sharp, a little darker at the top and the
              bottom; no battery or other status icons
   black      the field, the buttons and the menus are solid black
@@ -36,6 +41,7 @@ Files:
   components/MenuRow.qml    a row of the shell's power menu
   components/RingIcon.qml   the shell's round button
   components/ShellIcon.qml  one of the shell's icons
+  components/OskKeys.qml, osk.js  copies of the shell's on-screen keyboard keys
   components/icons.js, shapes.js  copies of the shell's icons and shapes
   assets/fonts/Inter-*      the shell's text font (SIL OFL, LICENSE-Inter.txt),
                             when SF Pro Text is not installed

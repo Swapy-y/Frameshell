@@ -44,13 +44,10 @@ Panel {
     readonly property real rowGap: Theme.px(13)       // between the two rows
     readonly property real gap: Theme.px(12)          // between the circle and the label / slider
     readonly property bool showBrightness: Backlight.supported || !Backlight.probed
-    // "Minimalistic sliders block" (Config.minimalSliders): no round icons on the left - the
-    // names and sliders start at the left, the block is as much narrower (the sliders keep
-    // their length)
-    readonly property bool iconsShown: !Config.minimalSliders
-    readonly property real lead: iconsShown ? circle + gap : 0
+    // where the names and the sliders start: right of the circles
+    readonly property real lead: circle + gap
 
-    contentW: Theme.slidersW - (iconsShown ? 0 : circle + gap)
+    contentW: Theme.slidersW
     contentH: Theme.edge + padTop + rows.height + padBottom
 
     HoverHandler {
@@ -82,7 +79,6 @@ Panel {
             // the speaker: a click mutes / unmutes; it dips when pressed
             Rectangle {
                 id: soundCircle
-                visible: root.iconsShown
                 width: root.circle
                 height: width
                 radius: width / 2
@@ -152,7 +148,6 @@ Panel {
             height: root.circle
 
             Rectangle {
-                visible: root.iconsShown
                 width: root.circle
                 height: width
                 radius: width / 2

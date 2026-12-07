@@ -287,6 +287,7 @@ Scope {
         busy = false;
         failed = false;
         pending = "";
+        oskOpen = false;
         loginVisible = true;
         fadingOut = false;
         waking = false;
@@ -359,6 +360,9 @@ Scope {
     property bool busy: false                    // PAM is checking the password
     property bool failed: false                  // wrong password (the field shakes)
     property bool unlocked: false
+    // the on-screen keyboard is open (the power menu's "Keyboard", LockView.qml); unlocked with
+    // it open, the shell's keyboard opens (services/Osk.qml), so it stays on
+    property bool oskOpen: false
     // the password was sent: PAM checks it, or it was right and the lock screen
     // fades out. The field keeps its "logging in" look (dimmed, with a spinner)
     // all that time, like the login screen's
@@ -537,6 +541,10 @@ Scope {
         unlocked = true;
         busy = false;
         pending = "";
+        // logged in with the on-screen keyboard: the shell's stays on (it opens under the
+        // lock screen as that fades out)
+        if (oskOpen)
+            Quickshell.execDetached(["qs", "-c", "frame", "ipc", "call", "keyboard", "open"]);
         // "unlocking", not "unlocked" yet: lock.sh must not stop Hyprland drawing
         // the desktop under the lock screen while it still fades out
         writeState("unlocking");

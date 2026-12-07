@@ -13,11 +13,9 @@ import qs
 //  hyprland.lua tells the shell when the keys go down and up (events on Hyprland's
 //  socket, modules/SpeechOverlay.qml passes them on), with where the focused window
 //  is - only a window you can see on the screen counts. While you talk the island
-//  grows and shows your voice (modules/Island.qml, components/SpeechWave.qml) and
-//  everything but that window - and the island, the dock and the blocks on the
-//  edges - is darker (components/SpeechDim.qml, in Overlay.qml), so you see where
-//  the words will go. Over a window that covers the whole screen (the island is
-//  hidden then) a capsule at the top shows it (components/SpeechCapsule.qml).
+//  grows and shows your voice (modules/Island.qml, components/SpeechWave.qml).
+//  Over a window that covers the whole screen (the island is hidden then) a
+//  capsule at the top shows it (components/SpeechCapsule.qml).
 //  Esc while it listens or works it out cancels it: nothing is typed (hyprland.lua
 //  binds Esc only for that long - `busy`, handed to it below).
 //
@@ -53,7 +51,7 @@ Singleton {
     property bool fullscreen: false
     readonly property bool islandCovered: fullscreen || Ui.coveredScreens.indexOf(screenName) >= 0
 
-    // everything but that window is darker (Overlay.qml)
+    // listening or working it out
     readonly property bool dimmed: phase === "listening" || phase === "working"
 
     // how loud the microphone is now, 0..1, 25 times a second while listening (the waveform)
@@ -102,7 +100,7 @@ Singleton {
             put();
     }
 
-    // the focused window changed while you talk: the bright one follows it
+    // the focused window changed while you talk: follow it
     function follow(screen, box, full) {
         if (!dimmed)
             return;

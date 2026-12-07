@@ -8,8 +8,8 @@ import qs
 // ═══════════════════════════════════════════════════════════════════════════
 //  Presets.qml - your look saved under a name (the Settings app's Presets page):
 //  the island's and the dock's switches (Auto hide, Notch mode, 10 workspaces,
-//  Clean dock), the Appearance page's switches for the media, the
-//  sliders and the island's icons, the wallpaper,
+//  Clean dock), the Appearance page's switches for the media and the
+//  sliders, the Experimental page's switches, the wallpaper,
 //  the colour theme, the Appearance page (the borders, the corner rounding, the
 //  window gap, the power button and the app icons) and the Blur page. A click on
 //  one sets all of them at once. The pinned apps, the devices and the
@@ -54,21 +54,19 @@ Singleton {
     //                                                       there was "Disable island popups"
     //                                                       or "Frame overlay" keeps them,
     //                                                       unused)
-    //   detailedMedia, flatSliders, minimalSliders,         Config (the Appearance page's cards:
-    //   detailedBattery, glowingIcons                       Detailed media controls, Flat sliders,
-    //                                                       Minimalistic sliders block, Detailed
-    //                                                       battery icon, Glowing icons)
-    //   noButtonOutline                                     Config (the Appearance page's "No
-    //                                                       outline buttons")
-    //   clickToExpand                                       Config (the Experimental page's
-    //                                                       "Click to expand")
+    //   detailedMedia, flatSliders                          Config (the Appearance page's card:
+    //                                                       Detailed media controls, Flat sliders)
+    //   clickToExpand, glowingIcons                         Config (the Experimental page's
+    //                                                       "Click to expand", "Glowing icons")
+    //   (a preset saved while there were "Minimalistic sliders block", "Detailed battery icon"
+    //   or "No outline buttons" keeps them, unused)
     //   lessSwitcherInfo                                    Config (the Appearance page's
     //                                                       "Less app switcher info";
     //                                                       a preset saved before it leaves it as is)
     //   windowBlur, blurSize, blurPasses, blurBrightness, blurContrast
     //                                                       Config (the Blur page)
     readonly property var storeKeys: ["islandAutoHide", "dockAutoHide", "dockNotch", "powerLogo", "islandDisabled", "dockDisabled", "showAllWallpapers"]
-    readonly property var switchKeys: ["tenWorkspaces", "cleanDock", "detailedMedia", "flatSliders", "minimalSliders", "detailedBattery", "glowingIcons", "noButtonOutline", "lessSwitcherInfo", "clickToExpand"]
+    readonly property var switchKeys: ["tenWorkspaces", "cleanDock", "detailedMedia", "flatSliders", "glowingIcons", "lessSwitcherInfo", "clickToExpand"]
     readonly property var blurKeys: ["windowBlur", "blurSize", "blurPasses", "blurBrightness", "blurContrast"]
 
     // the shell as it is installed: the defaults of Store.qml and Config.qml (the window gap
@@ -92,10 +90,7 @@ Singleton {
             cleanDock: false,
             detailedMedia: false,
             flatSliders: false,
-            minimalSliders: false,
-            detailedBattery: false,
             glowingIcons: false,
-            noButtonOutline: false,
             clickToExpand: false,
             lessSwitcherInfo: false,
             windowBlur: true,
@@ -176,10 +171,7 @@ Singleton {
             cleanDock: Config.cleanDock,
             detailedMedia: Config.detailedMedia,
             flatSliders: Config.flatSliders,
-            minimalSliders: Config.minimalSliders,
-            detailedBattery: Config.detailedBattery,
             glowingIcons: Config.glowingIcons,
-            noButtonOutline: Config.noButtonOutline,
             clickToExpand: Config.clickToExpand,
             lessSwitcherInfo: Config.lessSwitcherInfo,
             windowBlur: Config.windowBlur,

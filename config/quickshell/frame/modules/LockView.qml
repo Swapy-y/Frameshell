@@ -8,6 +8,7 @@ import qs
 import qs.components
 import qs.services
 import "../components/shapes.js" as Shapes
+import "../components/osk.js" as OskLayout
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  LockView.qml - what the lock screen shows: the login screen (the SDDM theme
@@ -25,14 +26,17 @@ import "../components/shapes.js" as Shapes
 //                  type and press Enter; Esc empties and hides it, a wrong
 //                  password just empties it (plain black)
 //    bottom left   the shell's power button, coming out of the corner while the
-//                  pointer is on it; a click opens the shell's power menu
-//                  (Config.lockPowerButtons): Shut down, Restart, Log out
+//                  pointer is on it; a click opens the shell's power menu:
+//                  Shut down, Restart, Log out (Config.lockPowerButtons) and
+//                  Keyboard - the on-screen keyboard, grown out of the password
+//                  notch (the notch is the black strip under its keys); log in with
+//                  it on and the shell's keyboard is on once you are back in
 //    corners       rounded like the shell's (its Corner rounding)
 //  The wallpaper stays sharp (no blur), a little darker at the top and the
 //  bottom so the text reads well. The notch, the menu and the corners are solid
 //  black (the theme's backgroundColor).
 //
-//  All three ask first, like the shell's power menu: a "Shut down?" / "Restart?" /
+//  Those three ask first, like the shell's power menu: a "Shut down?" / "Restart?" /
 //  "Log out?" sheet that grows down out of the middle of the top edge, like the
 //  shell's pop-ups out of the island (`asking`). Enter or the white button goes
 //  ahead; Esc, "Cancel" or a click outside says no.
@@ -86,11 +90,103 @@ Item {
         passwordField.forceActiveFocus();
     }
 
-    // an empty field, and no red after a wrong password
+    // an empty field, and no red after a wrong password (the on-screen keyboard goes too)
     function clearField() {
         passwordField.text = "";
         view.lock.failed = false;
         fieldShown = false;
+        view.lock.oskOpen = false;
+    }
+
+    // the password, from the field's Enter or the on-screen keyboard's
+    function submitField() {
+        if (passwordField.text.length > 0)
+            view.lock.submit(passwordField.text);
+        else
+            shake.restart();
+    }
+
+    // ── the on-screen keyboard (the power menu's "Keyboard") ─────────────
+    // The shell's keys (components/OskKeys.qml, components/osk.js), typing into the
+    // password field: Shift for the next key, Caps until clicked again, Backspace and
+    // a held key repeat, Enter logs in, Esc empties the field, the arrows left and right
+    // move in it, the key left of them hides the keyboard. Ctrl, Alt, Super, Tab, Up and
+    // Down do nothing here (dimmed).
+    property bool oskShift: false
+    property bool oskCaps: false
+    readonly property var oskOff: ["ctrl", "alt", "super", "Tab", "Up", "Down"]
+    function toggleKeyboard() {
+        view.lock.oskOpen = !view.lock.oskOpen;
+        if (view.lock.oskOpen)
+            view.fieldShown = true;
+        passwordField.forceActiveFocus();
+    }
+    Connections {
+        target: view.lock
+        function onOskOpenChanged() {
+            if (!view.lock.oskOpen) {
+                view.oskShift = false;
+                view.oskCaps = false;
+                oskRepeat.stop();
+            }
+        }
+    }
+    // what a key does to the field (true: it repeats while held)
+    function oskType(k) {
+        const f = passwordField;
+        if (!f.enabled)
+            return false;
+        const t = OskLayout.text(k, oskShift, oskCaps);
+        if (t.length > 0) {
+            if (f.selectedText.length > 0)
+                f.remove(f.selectionStart, f.selectionEnd);
+            f.insert(f.cursorPosition, t);
+            view.fieldShown = true;
+            return true;
+        }
+        if (k.k === "BackSpace") {
+            if (f.selectedText.length > 0)
+                f.remove(f.selectionStart, f.selectionEnd);
+            else if (f.cursorPosition > 0)
+                f.remove(f.cursorPosition - 1, f.cursorPosition);
+            return true;
+        }
+        if (k.k === "Left" || k.k === "Right") {
+            f.cursorPosition = Math.max(0, Math.min(f.text.length, f.cursorPosition + (k.k === "Left" ? -1 : 1)));
+            return true;
+        }
+        if (k.k === "Return")
+            view.submitField();
+        else if (k.k === "Escape")
+            f.text = "";
+        return false;
+    }
+    function oskPress(k) {
+        if (k.kind === "shift") {
+            oskShift = !oskShift;
+        } else if (k.kind === "caps") {
+            oskCaps = !oskCaps;
+        } else if (k.kind === "hide") {
+            view.lock.oskOpen = false;
+        } else if (oskType(k)) {
+            oskShift = false;
+            oskRepeat.key = k;
+            oskRepeat.interval = Math.max(100, Math.round(Config.repeatDelay));
+            if (Config.repeatRate > 0)
+                oskRepeat.restart();
+        }
+        passwordField.forceActiveFocus();
+    }
+    // a held key repeating (at the Settings app's Repeat delay / rate)
+    Timer {
+        id: oskRepeat
+        property var key: null
+        repeat: true
+        onTriggered: {
+            interval = Math.max(10, Math.round(1000 / Math.max(1, Config.repeatRate)));
+            if (!key || !view.oskType(key))
+                stop();
+        }
     }
     property bool fieldShown: false         // a key was pressed: the password field shows
     // the field, empty, hides again after 10 s
@@ -446,7 +542,7 @@ Item {
         readonly property int bodyW: view.px(300)
         readonly property int bodyH: view.px(46)
         readonly property real radius: Theme.panelRadius    // top corners and ears alike (the shell's), shrunk to fit below
-        readonly property bool shown: view.uiReady && (view.fieldShown || passwordField.text.length > 0 || view.lock.loggingIn || view.lock.failed)
+        readonly property bool shown: view.uiReady && (view.fieldShown || passwordField.text.length > 0 || view.lock.loggingIn || view.lock.failed || kbOpen)
         // 0 = gone into the edge, 1 = open; the size follows it (fractional while it
         // moves, so the edges glide)
         property real grow: 0
@@ -465,8 +561,28 @@ Item {
             property: "grow"
             easing.type: Easing.BezierSpline
         }
-        readonly property real fw: bodyW * grow
-        readonly property real fh: bodyH * grow
+        // the on-screen keyboard: the notch grows on into a keyboard - its keys on top, the
+        // password under them, where it was (0 = only the field, 1 = the keyboard)
+        readonly property bool kbOpen: view.lock.oskOpen && view.uiReady
+        property real kb: 0
+        onKbOpenChanged: {
+            kbAnim.stop();
+            kbAnim.to = kbOpen ? 1 : 0;
+            kbAnim.duration = kbOpen ? Theme.durOpen : Theme.durClose;
+            kbAnim.easing.bezierCurve = kbOpen ? Theme.curveDecel : Theme.curveAccel;
+            kbAnim.start();
+        }
+        NumberAnimation {
+            id: kbAnim
+            target: fieldBox
+            property: "kb"
+            easing.type: Easing.BezierSpline
+        }
+        readonly property int kbPad: view.px(16)          // round the keys, and between them and the field
+        readonly property int kbW: Math.max(bodyW, oskKeys.implicitWidth + 2 * kbPad)
+        readonly property int kbH: kbPad + oskKeys.implicitHeight + kbPad + bodyH
+        readonly property real fw: bodyW * grow + (kbW - bodyW) * kb
+        readonly property real fh: bodyH * grow + (kbH - bodyH) * kb
         // the radius, shrunk while the notch is too small for it (like the shell's shapes)
         readonly property real r: radius * Math.min(1, fh / (2 * radius), fw / (2 * radius))
 
@@ -508,93 +624,154 @@ Item {
         }
 
         // what is in it: a body of the full size, cut off at the notch while it grows,
-        // so nothing moves or reflows inside
+        // so nothing moves or reflows inside - the keyboard's, the field at its bottom
         Item {
+            id: kbClip
             x: fieldBox.r
             width: fieldBox.fw
             height: fieldBox.fh
             clip: true
+            // while the keyboard grows or shrinks, cut to the notch's rounded top corners
+            // too (cut square, the top row's keys would show past them)
+            layer.enabled: fieldBox.kbMoving
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: kbMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1.0
+            }
 
             Item {
-                id: fieldBody
-                width: fieldBox.bodyW
-                height: fieldBox.bodyH
+                width: fieldBox.kbW
+                height: fieldBox.kbH
                 x: (parent.width - width) / 2
                 y: parent.height - height
-                // fading in as the notch opens, like a shell panel's content
-                opacity: Math.max(0, Math.min(1, (fieldBox.grow - 0.3) / 0.7))
 
-                TextField {
-                    id: passwordField
-                    anchors.fill: parent
-                    leftPadding: view.px(42)
-                    rightPadding: view.px(42)
-                    topPadding: 0
-                    bottomPadding: 0
-                    echoMode: TextInput.Password
-                    passwordCharacter: "\u25CF"
-                    horizontalAlignment: TextInput.AlignHCenter
-                    verticalAlignment: TextInput.AlignVCenter
-                    // dimmer while the password is checked
-                    color: view.lock.loggingIn ? Qt.rgba(view.lock.textColor.r, view.lock.textColor.g, view.lock.textColor.b, 0.45) : view.lock.textColor
-                    selectionColor: Qt.rgba(1, 1, 1, 0.3)
-                    font.family: view.fieldFont
-                    font.pixelSize: view.px(13)
-                    font.letterSpacing: view.px(2)
-                    enabled: !view.lock.loggingIn
-                    selectByMouse: false
-                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                    background: Item {}
-                    cursorDelegate: Item {}         // no caret
-
-                    onTextChanged: {
-                        if (text.length > 0)
-                            view.lock.failed = false;
-                    }
-                    onAccepted: {
-                        if (text.length > 0)
-                            view.lock.submit(text);
-                        else
-                            shake.restart();
-                    }
-                    // any key shows the field (and still goes into it); Esc empties and hides it.
-                    // Caps Lock turns on when it is pressed but off only when it is let go.
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Escape) {
-                            // Esc closes an open power menu first
-                            if (powerPanel.expanded)
-                                powerPanel.expanded = false;
-                            else
-                                view.clearField();
-                            event.accepted = true;
-                            return;
-                        }
-                        view.fieldShown = true;
-                        if (event.key === Qt.Key_CapsLock)
-                            view.lock.checkCapsLock();
-                        event.accepted = false;
-                    }
-                    Keys.onReleased: event => {
-                        if (event.key === Qt.Key_CapsLock)
-                            view.lock.checkCapsLock();
-                    }
+                // the keys, fading in as the keyboard opens (like a panel's content)
+                OskKeys {
+                    id: oskKeys
+                    x: fieldBox.kbPad
+                    y: fieldBox.kbPad
+                    width: implicitWidth
+                    height: implicitHeight
+                    visible: fieldBox.kb > 0.001
+                    opacity: Math.max(0, Math.min(1, (fieldBox.kb - 0.3) / 0.7))
+                    unit: view.px(46)
+                    gap: view.px(6)
+                    keyH: view.px(44)
+                    keyRadius: view.px(10)
+                    charSize: view.px(17)
+                    labelSize: view.px(14)
+                    iconSize: view.px(18)
+                    shift: view.oskShift
+                    caps: view.oskCaps
+                    off: view.oskOff
+                    active: fieldBox.kbOpen && !view.lock.unlocked
+                    onKeyPressed: key => view.oskPress(key)
+                    onKeyReleased: oskRepeat.stop()
                 }
 
-                // Caps Lock is on
-                Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: view.px(16)
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: view.iconsLoaded
-                    text: "\u{F0632}"                    // apple-keyboard-caps
-                    color: view.lock.textColor
-                    font.family: iconFont.name
-                    font.pixelSize: view.px(18)
-                    opacity: view.lock.capsLock ? 0.85 : 0
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: 180
+                Item {
+                    id: fieldBody
+                    width: fieldBox.bodyW
+                    height: fieldBox.bodyH
+                    x: (parent.width - width) / 2
+                    y: parent.height - height
+                    // fading in as the notch opens, like a shell panel's content
+                    opacity: Math.max(0, Math.min(1, (fieldBox.grow - 0.3) / 0.7))
+
+                    TextField {
+                        id: passwordField
+                        anchors.fill: parent
+                        leftPadding: view.px(42)
+                        rightPadding: view.px(42)
+                        topPadding: 0
+                        bottomPadding: 0
+                        echoMode: TextInput.Password
+                        passwordCharacter: "\u25CF"
+                        horizontalAlignment: TextInput.AlignHCenter
+                        verticalAlignment: TextInput.AlignVCenter
+                        // dimmer while the password is checked
+                        color: view.lock.loggingIn ? Qt.rgba(view.lock.textColor.r, view.lock.textColor.g, view.lock.textColor.b, 0.45) : view.lock.textColor
+                        selectionColor: Qt.rgba(1, 1, 1, 0.3)
+                        font.family: view.fieldFont
+                        font.pixelSize: view.px(13)
+                        font.letterSpacing: view.px(2)
+                        enabled: !view.lock.loggingIn
+                        selectByMouse: false
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                        background: Item {}
+                        cursorDelegate: Item {}         // no caret
+
+                        onTextChanged: {
+                            if (text.length > 0)
+                                view.lock.failed = false;
                         }
+                        onAccepted: view.submitField()
+                        // any key shows the field (and still goes into it); Esc empties and hides it.
+                        // Caps Lock turns on when it is pressed but off only when it is let go.
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Escape) {
+                                // Esc closes an open power menu first
+                                if (powerPanel.expanded)
+                                    powerPanel.expanded = false;
+                                else
+                                    view.clearField();
+                                event.accepted = true;
+                                return;
+                            }
+                            view.fieldShown = true;
+                            if (event.key === Qt.Key_CapsLock)
+                                view.lock.checkCapsLock();
+                            event.accepted = false;
+                        }
+                        Keys.onReleased: event => {
+                            if (event.key === Qt.Key_CapsLock)
+                                view.lock.checkCapsLock();
+                        }
+                    }
+
+                    // Caps Lock is on
+                    Text {
+                        anchors.left: parent.left
+                        anchors.leftMargin: view.px(16)
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: view.iconsLoaded
+                        text: "\u{F0632}"                    // apple-keyboard-caps
+                        color: view.lock.textColor
+                        font.family: iconFont.name
+                        font.pixelSize: view.px(18)
+                        opacity: view.lock.capsLock || view.oskCaps ? 0.85 : 0
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 180
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // the notch's shape under kbClip: its mask while the keyboard moves
+        readonly property bool kbMoving: kb > 0.001 && kb < 0.999
+        Item {
+            id: kbMask
+            x: kbClip.x
+            width: kbClip.width
+            height: kbClip.height
+            visible: false
+            layer.enabled: fieldBox.kbMoving
+            Shape {
+                x: -kbMask.x
+                width: fieldBox.width
+                height: fieldBox.height
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: "black"
+                    strokeColor: "transparent"
+                    strokeWidth: 0
+                    PathSvg {
+                        path: fieldBox.notchPath
                     }
                 }
             }
@@ -668,28 +845,36 @@ Item {
     // ── bottom left: the power menu ───────────────────────────────────────
     // The shell's power menu (modules/PowerMenu.qml: the same rows, its power button
     // in the corner under them), growing out of the corner while the pointer is on
-    // it: Shut down, Restart and Log out - each asks first. Config.lockPowerButtons
-    // false: none.
-    readonly property var powerActions: [
-        {
-            label: "Shut down",
-            icon: "power",
-            ask: "poweroff",
-            red: true
-        },
-        {
-            label: "Restart",
-            icon: "restart",
-            ask: "reboot",
-            red: false
-        },
-        {
-            label: "Log out",
-            icon: "logout",
-            ask: "logout",
-            red: false
-        }
-    ]
+    // it: Shut down, Restart and Log out - each asks first (Config.lockPowerButtons
+    // false: not these three) - and Keyboard, which opens / closes the on-screen
+    // keyboard at once (its circle filled while it is open).
+    readonly property var powerActions: (Config.lockPowerButtons ? [
+            {
+                label: "Shut down",
+                icon: "power",
+                ask: "poweroff",
+                red: true
+            },
+            {
+                label: "Restart",
+                icon: "restart",
+                ask: "reboot",
+                red: false
+            },
+            {
+                label: "Log out",
+                icon: "logout",
+                ask: "logout",
+                red: false
+            }
+        ] : []).concat([
+            {
+                label: "Keyboard",
+                icon: "bt-keyboard",
+                keyboard: true,
+                red: false
+            }
+        ])
     FontMetrics {
         id: rowMetrics
         font.family: Theme.font
@@ -868,7 +1053,7 @@ Item {
         id: powerPanel
         anchors.fill: parent
         z: 40
-        active: Config.lockPowerButtons && !view.lock.unlocked && view.asking === ""
+        active: view.powerActions.length > 0 && !view.lock.unlocked && view.asking === ""
         fillColor: view.glass
         // the shell's sizes: rows 47, circles 32, 12 between circle and label, about 15
         // all round, the bar's height under the rows (where the power button is)
@@ -940,6 +1125,7 @@ Item {
                         iconSize: Theme.px(16)
                         iconColor: row.tint
                         onColor: row.tint
+                        on: !!row.modelData.keyboard && view.lock.oskOpen
                         fillOnHover: true
                         outline: false
                         edge: true
@@ -971,7 +1157,10 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             powerPanel.expanded = false;
-                            view.ask(row.modelData.ask);
+                            if (row.modelData.keyboard)
+                                view.toggleKeyboard();
+                            else
+                                view.ask(row.modelData.ask);
                         }
                     }
                 }

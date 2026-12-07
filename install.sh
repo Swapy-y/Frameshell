@@ -1376,8 +1376,10 @@ login_screen_setup() {
     note "Screen height ${h}px: login screen scale $scale, cursor $theme ${cursor}px."
 
     # keep what other SDDM config files put in GreeterEnvironment (e.g. for a
-    # Wayland greeter), with Pixie's scale added
-    local f line prev="" genv="QT_SCALE_FACTOR=$scale" item
+    # Wayland greeter), with Pixie's scale added - and QML_XHR_ALLOW_FILE_WRITE=1:
+    # logging in with Pixie's on-screen keyboard on, it writes
+    # /tmp/frameshell-osk-login, so the shell keeps its keyboard on once you are in
+    local f line prev="" genv="QT_SCALE_FACTOR=$scale,QML_XHR_ALLOW_FILE_WRITE=1" item
     local -a items=()
     for f in /usr/lib/sddm/sddm.conf.d/*.conf /etc/sddm.conf.d/*.conf; do
         [[ -f $f && $f != "$SDDM_CONF" ]] || continue
@@ -1387,7 +1389,7 @@ login_screen_setup() {
     IFS=',' read -ra items <<<"$prev"
     for item in "${items[@]}"; do
         item="${item//[[:space:]]/}"
-        [[ -n $item && $item != QT_SCALE_FACTOR=* ]] && genv+=",$item"
+        [[ -n $item && $item != QT_SCALE_FACTOR=* && $item != QML_XHR_ALLOW_FILE_WRITE=* ]] && genv+=",$item"
     done
 
     local conf
@@ -1396,9 +1398,10 @@ login_screen_setup() {
         "# Delete this file to get SDDM's default look back." \
         "" \
         "[General]" \
-        "# Pixie is drawn for a 1080p screen: scale it to this one (2 = 4K)" \
+        "# Pixie is drawn for a 1080p screen: scale it to this one (2 = 4K);" \
+        "# QML_XHR_ALLOW_FILE_WRITE: its on-screen keyboard tells the shell to stay on" \
         "GreeterEnvironment=$genv" \
-        "# no on-screen keyboard popping up" \
+        "# no Qt virtual keyboard popping up (Pixie has its own: its power menu, Keyboard)" \
         "InputMethod=" \
         "# Num Lock on, like in Hyprland" \
         "Numlock=on" \

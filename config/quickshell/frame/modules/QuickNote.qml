@@ -82,7 +82,7 @@ Panel {
             icon: "note-save"
             iconSize: Theme.px(16)
             outline: false
-            edge: true                       // the outline ("No outline buttons" takes it away)
+            edge: true                       // the outline
             offColor: Config.frameColors.controlBackground
             hoverColor: offColor             // no change under the pointer
             iconColor: Config.text
@@ -127,7 +127,7 @@ Panel {
         height: root.contentH - root.titleBlock - root.edge
         radius: Theme.px(12)
         color: Config.frameColors.fieldBackground
-        // a field's thin line (not the buttons' outline: "No outline buttons" leaves it)
+        // a field's thin line (not the buttons' outline)
         border.width: 1
         border.color: Config.frameColors.fieldOutline
 

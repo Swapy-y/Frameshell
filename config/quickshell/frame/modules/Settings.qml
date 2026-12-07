@@ -58,12 +58,13 @@ import "../components/search.js" as Search
 //
 //  To add a setting: a property in Store.qml, then an entry in `pages` below.
 //  A page can have `sections` too: more cards of settings under the first one, each
-//  on its own (the Appearance page's media and sliders, and the island's icons).
+//  on its own (the Appearance page's media and sliders).
 //  The last page, Experimental, is for switches still being tried out: "Click to expand"
-//  (Config.clickToExpand - the island and the hover panels peek, a click opens them).
+//  (Config.clickToExpand - the island and the hover panels peek, a click opens them) and
+//  "Glowing icons" (Config.glowingIcons - the closed island's white parts softly glow).
 //  experimental.json keeps the switches of the Appearance page's sections
-//  (Config.detailedMedia, flatSliders, minimalSliders, detailedBattery, glowingIcons,
-//  noButtonOutline, lessSwitcherInfo), the Experimental page's (clickToExpand) and two
+//  (Config.detailedMedia, flatSliders, lessSwitcherInfo), the Experimental page's
+//  (clickToExpand, glowingIcons) and two
 //  more: the Island page's "10 workspaces" (tenWorkspaces) and the Dock page's "Clean dock"
 //  (cleanDock) - all of them are part of a preset (services/Presets.qml).
 // ═══════════════════════════════════════════════════════════════════════════
@@ -188,8 +189,8 @@ Scope {
             key: "appearance",
             name: "Appearance",
             icon: "set-appearance",
-            description: "The border round the windows, the rounding of the corners, the gap round the windows, the media controls and the sliders, the island's icons, the power button, the app switcher and the app icons.",
-            keywords: "border width thickness outline ring edge edges window look corner corners rounding round rounded radius gap gaps space spacing margin padding icon icons pack theme yamis adwaita papirus app apps power button logo frameshell media music player controls detailed time times length flat square sliders slider bar ends minimal minimalistic sound volume brightness block battery seamless gap signal glow glowing shine halo island icons button buttons outline outlines border edge line no less app switcher alt tab window title tab info details names",
+            description: "The border round the windows, the rounding of the corners, the gap round the windows, the media controls and the sliders, the power button, the app switcher and the app icons.",
+            keywords: "border width thickness outline ring edge edges window look corner corners rounding round rounded radius gap gaps space spacing margin padding icon icons pack theme yamis adwaita papirus app apps power button logo frameshell media music player controls detailed time times length flat square sliders slider bar ends less app switcher alt tab window title tab info details names",
             settings: [
                 {
                     key: "windowBorder",
@@ -238,38 +239,6 @@ Scope {
                             owner: "config",
                             name: "Flat sliders",
                             description: "The filled part of every slider ends square on the right, not round."
-                        },
-                        {
-                            key: "minimalSliders",
-                            owner: "config",
-                            name: "Minimalistic sliders block",
-                            description: "The sound and brightness block (top left) without the round icons on the left - just the names, the values and the sliders."
-                        }
-                    ]
-                },
-                {
-                    settings: [
-                        {
-                            key: "detailedBattery",
-                            owner: "config",
-                            name: "Detailed battery icon",
-                            description: "The island's battery with a dark gap inside its outline and the charge as a bar in it."
-                        },
-                        {
-                            key: "glowingIcons",
-                            owner: "config",
-                            name: "Glowing icons",
-                            description: "The white parts of the closed island - the workspace you are on, the signal and the battery - softly glow."
-                        }
-                    ]
-                },
-                {
-                    settings: [
-                        {
-                            key: "noButtonOutline",
-                            owner: "config",
-                            name: "No outline buttons",
-                            description: "Without the thin, slightly lighter outline round the dark buttons and fields - in the island, the pop-ups, the panels, and round the Settings app's sidebar icons."
                         }
                     ]
                 }
@@ -363,17 +332,12 @@ Scope {
             name: "Screenshot",
             icon: "set-screenshot",
             description: "Print freezes the screen to pick an area, Shift + Print takes the whole screen.",
-            keywords: "screenshot screen shot capture print snip snipping cursor pointer mouse picture theme follow colour colours color colors outline",
+            keywords: "screenshot screen shot capture print snip snipping cursor pointer mouse picture",
             settings: [
                 {
                     key: "screenshotCursor",
                     name: "Capture cursor",
                     description: "The pointer is in the picture, where it was when you pressed Print."
-                },
-                {
-                    key: "screenshotFollowTheme",
-                    name: "Follow theme",
-                    description: "The screenshot screen in the colours of the theme in use, the line round the area in the focused window's border colour. Off: Noir's black and white in every theme."
                 }
             ]
         },
@@ -423,13 +387,19 @@ Scope {
             name: "Experimental",
             icon: "set-experimental",
             description: "Things still being tried out.",
-            keywords: "experimental beta labs try test click expand extend hover peek open island panel",
+            keywords: "experimental beta labs try test click expand extend hover peek open island panel glow glowing shine halo icons signal battery workspace",
             settings: [
                 {
                     key: "clickToExpand",
                     owner: "config",
                     name: "Click to expand",
                     description: "The island and the blocks that come out of the edges - sound and brightness, the quick note, the clipboard, the colour picker - only peek out a little when the pointer touches them. Click one to open it all the way. Not the dock."
+                },
+                {
+                    key: "glowingIcons",
+                    owner: "config",
+                    name: "Glowing icons",
+                    description: "The white parts of the closed island - the workspace you are on, the signal and the battery - softly glow."
                 }
             ]
         }
@@ -1035,7 +1005,7 @@ Scope {
                                     height: width
                                     radius: width / 2
                                     color: row.selected ? Config.text : Config.controlBackground
-                                    border.width: row.selected ? 0 : Theme.outlineSmallW       // the small buttons' outline ("No outline buttons" takes it away)
+                                    border.width: row.selected ? 0 : Theme.outlineSmallW       // the small buttons' outline
                                     border.color: Theme.outlineSmallColor
                                     antialiasing: true
 

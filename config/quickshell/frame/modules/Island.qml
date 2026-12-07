@@ -70,7 +70,7 @@ Item {
 
     // ── glow of the closed notch ──────────────────────────────────────────
     // How strongly the white parts of the closed notch glow (0 = no glow at all):
-    // "Glowing icons" (Config.glowingIcons, Settings > Appearance) - off: 0, and
+    // "Glowing icons" (Config.glowingIcons, Settings > Experimental) - off: 0, and
     // nothing is rendered for it. Switched, the glow fades in / out.
     property real glowStrength: Config.glowingIcons ? 0.9 : 0
     Behavior on glowStrength {
@@ -622,7 +622,7 @@ Item {
                         iconSize: modelData.size
                         // off: a soft grey circle with a white icon (no ring)
                         outline: false
-                        edge: true                       // the outline ("No outline buttons" takes it away)
+                        edge: true                       // the outline
                         offColor: root.buttonGrey
                         hoverColor: offColor             // no change under the pointer
                         iconColor: Config.text
@@ -977,7 +977,7 @@ Item {
                     anchors.fill: parent
                     radius: height / 2
                     color: root.buttonGrey
-                    border.width: Theme.outlineW            // the outline ("No outline buttons" takes it away)
+                    border.width: Theme.outlineW            // the outline
                     border.color: Theme.outlineColor
                     antialiasing: true
                 }

@@ -11,6 +11,7 @@ Each colour theme has its own folder in `wallpapers/`.
 | `Default/power-lines.png` | TODO | TODO |
 | `Default/sky-town.png` | TODO | TODO |
 | `Default/summer-clouds.png` | TODO | TODO |
+| `Default/train.png` | TODO | TODO |
 | `Noir/blackv2.png` | TODO | TODO |
 | `Noir/dark-bloom.png` | TODO | TODO |
 | `CatppuccinMocha/black-hole.png` | TODO | TODO |

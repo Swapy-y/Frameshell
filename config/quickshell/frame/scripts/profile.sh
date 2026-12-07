@@ -16,8 +16,8 @@
 #                                         needed; prints "login" when it was replaced
 #    profile.sh reset [THEME]             no picture any more: ~/.face and ~/.face.icon
 #                                         go to the trash, the login screen's copy is
-#                                         emptied (it shows the first letter of your
-#                                         name then); prints "login" when it was
+#                                         emptied (it shows your initials then);
+#                                         prints "login" when it was
 #    profile.sh name NAME                 your full name, the one the lock and login
 #                                         screen show (/etc/passwd): with pkexec, so
 #                                         it asks for your password

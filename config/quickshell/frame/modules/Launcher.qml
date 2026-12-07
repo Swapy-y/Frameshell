@@ -10,8 +10,7 @@ import "../components/search.js" as Search
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  Launcher.qml - app launcher: the island grows into it - a search field on
-//  top, the apps under it (components/IslandSheet.qml; with Island popups off,
-//  Config.dynamicPopups, a card in the middle of the screen instead).
+//  top, the apps under it (components/IslandSheet.qml).
 //
 //  Open it with Super+R (hyprland.lua calls it through IPC):
 //    qs -c frame ipc call launcher toggle | open | close
@@ -206,7 +205,7 @@ Scope {
                 readonly property real rowH: Theme.pop(47)
                 readonly property real rowGap: Theme.pop(4)        // between two rows
                 readonly property real pad: Theme.pop(12)          // the sides and the bottom
-                readonly property real padTop: centered ? pad : Theme.pop(9)  // above the search field (under the frame; a card: as at the sides)
+                readonly property real padTop: Theme.pop(9)        // above the search field (under the frame)
                 readonly property real searchH: Theme.pop(40)
                 readonly property real gap: Theme.pop(9)           // search field - first row
                 readonly property real emptyH: Theme.pop(47)       // "No apps found"
@@ -217,7 +216,7 @@ Scope {
                 readonly property real listTop: sheet.contentTop + padTop + searchH + gap
 
                 open: root.open
-                sheetW: Theme.pop(550)
+                sheetW: Theme.pop(500)
                 sheetH: listTop + listHeight(shownRows) + pad
 
                 // it grows / shrinks with the number of results - while it is open
@@ -239,7 +238,8 @@ Scope {
                     width: parent.width - 2 * sheet.pad
                     height: sheet.searchH
                     radius: height / 2
-                    color: Config.frameColors.controlBackground
+                    // no background of its own: the panel's black
+                    color: Config.frameColors.background
 
                     // the whole field: the text cursor, and a click puts the cursor in it (the text
                     // itself handles its own clicks)

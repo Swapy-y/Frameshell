@@ -21,6 +21,7 @@ https://github.com/user-attachments/assets/1fd0dcb7-4957-406a-8c7e-0c01d8d9855b
 - **Panels from the edges** — volume + brightness (top-left), colour picker (top-right), clipboard history (left), quick note (right), calendar (bottom-right)
 - **Own launcher, app switcher and emoji picker** — no rofi/wofi needed (`SUPER+R`, `SUPER+Space`, `SUPER+.`)
 - **Wallpaper and colour-theme switchers** in the island — ten themes (Default, Noir, Catppuccin Mocha, Everblush, Everforest, Rose Pine, Gruvbox, Kanagawa, Nord, Tokyo Night), each with its own wallpapers, that also restyle GTK, Qt, kitty, Firefox and the window borders
+- **Speech to text** (hold `SUPER+Backspace`) — talk, let go and it is typed into the focused window; OpenAI's Whisper run locally by whisper.cpp, nothing is sent anywhere
 - **Picture in picture** (`SUPER+Pause`) — any window becomes a small 16:9 one in the corner that stays on top on every workspace, even over fullscreen
 - **Settings app** — blur, gaps, borders, corner rounding, dock / island auto-hide, up to 10 workspaces, pinned apps, Wi-Fi, Bluetooth, audio devices, mouse and keyboard, keybind list, and **presets** that save your whole look under a name
 - **Screenshot tool** with area selection and drawing (pencil, arrow, rectangle, text)
@@ -48,7 +49,7 @@ Other Arch-based distros should work. AMD / Intel graphics and multi-monitor set
 > [!WARNING]
 > The installer is made for a fresh-ish Arch / CachyOS system. It updates the system, installs
 > about 60 packages, **switches your login screen to SDDM** and **your boot splash to Plymouth**
-> (it asks before each of those), and sets Nautilus, Celluloid, VS Code and GNOME Text Editor as default apps.
+> (it asks before each of those), offers to download a 547 MB speech model, and sets Nautilus, Celluloid, VS Code and GNOME Text Editor as default apps.
 > Every config file it replaces is moved to `~/.config/frame-backup-<date>/` first.
 > Run it with `--dry-run` first to see exactly what it would do.
 
@@ -67,6 +68,7 @@ Then reboot and pick the **Hyprland** session on the login screen.
 | `--no-packages` | only copy the config files (no pacman / AUR / drivers / login / boot changes) |
 | `--no-login` · `--no-boot` | keep your login screen · keep your boot splash |
 | `--no-nvidia` · `--no-icons` | skip the NVIDIA checks · don't download the YAMIS icon pack |
+| `--no-speech` | don't download the speech-to-text model |
 | `--yes` | answer yes to every question |
 | `--grub` | *opt-in:* hide the GRUB menu and boot quietly (edits 3 settings in `/etc/default/grub`, keeps a backup) |
 | `--english-locale` | *opt-in:* set the whole system language to English (US) |
@@ -96,6 +98,7 @@ The keys are **Hyprland's defaults**; the shell's extras sit on keys the default
 | `SUPER+scroll` | next / previous workspace | `SUPER+,` | calendar |
 | `SUPER+drag` | move (left) / resize (right) | `Print` · `Shift+Print` | screenshot area · screen |
 | | | `SUPER+Pause` | picture in picture |
+| | | hold `SUPER+Backspace` | speech to text |
 
 At the edge of the screen `SUPER+←/→` and `SUPER+Shift+←/→` continue to the workspace beside it.
 Change keys in the *KEYBINDINGS* section of `~/.config/hypr/hyprland.lua`.

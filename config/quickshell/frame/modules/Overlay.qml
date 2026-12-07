@@ -100,6 +100,9 @@ Scope {
                     item: calendar
                 }
                 Region {
+                    item: keyboard
+                }
+                Region {
                     item: notification
                 }
                 Region {
@@ -266,6 +269,16 @@ Scope {
                     interval: 8000
                     running: !Ui.revealed
                     onTriggered: Ui.revealed = true
+                }
+
+                // ── speech to text ────────────────────────────────────
+                // While you talk (hold SUPER + Backspace, services/Speech.qml) everything
+                // is darker but the window the words go into. Lowest of all: the frame,
+                // the island, the dock and the panels stay as they are.
+                SpeechDim {
+                    anchors.fill: parent
+                    z: -2
+                    screenName: win.modelData.name
                 }
 
                 // ── soft shadow ───────────────────────────────────────
@@ -482,11 +495,22 @@ Scope {
                         strokeLayer: strokes
                     }
 
+                    // the on-screen keyboard (SUPER + \): out of the middle of the dock
+                    OnScreenKeyboard {
+                        id: keyboard
+                        fillLayer: fills
+                        strokeLayer: strokes
+                        screenName: win.modelData.name
+                        dockTop: scene.dockTop
+                        dockNotchW: Store.dockNotch ? bar.notchWidth * scene.dockP : 0
+                    }
+
                     Island {
                         id: island
                         fillLayer: fills
                         strokeLayer: strokes
                         hot: islandHot.hovered && islandHot.enabled
+                        screenName: win.modelData.name
                     }
 
                     // ── notch mode: the dock's notch and the corner blocks ──

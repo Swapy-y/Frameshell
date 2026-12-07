@@ -24,8 +24,7 @@ import qs.components
 //  SUPER + drag is off meanwhile).
 //
 //  The island grows into it (components/IslandSheet.qml): its clock row becomes
-//  the title, the apps come out under it (with Island popups off,
-//  Config.dynamicPopups: a card in the middle of the screen, the title on top). It fits its content: with 2 open apps
+//  the title, the apps come out under it. It fits its content: with 2 open apps
 //  it shows 2 rows, with more than Config.switcherMaxRows the list scrolls (Space,
 //  Tab, arrow keys or the mouse wheel). Its width follows the longest app name.
 //  Each row also has its window's title under the name - unless "Less app switcher
@@ -264,17 +263,16 @@ Scope {
             IslandSheet {
                 id: sheet
 
-                // the title's row: out of the island, the island's clock row (what you see of the
-                // closed notch); as a card in the middle (Island popups off), its own row on top
-                readonly property real titleRowH: centered ? Theme.pop(48) : Theme.notchH - Theme.notchShift
-                readonly property real titleY: centered ? Theme.pop(24) : Theme.notchH / 2 - Theme.notchShift
+                // the title's row: the island's clock row (what you see of the closed notch)
+                readonly property real titleRowH: Theme.notchH - Theme.notchShift
+                readonly property real titleY: Theme.notchH / 2 - Theme.notchShift
                 readonly property real listTop: titleRowH + root.gap
 
                 open: root.open
                 sheetW: root.wantedW
                 sheetH: listTop + root.listHeight(root.shownRows) + root.pad
 
-                // the title, where the island's clock is (or on top of the card)
+                // the title, where the island's clock is
                 Txt {
                     x: Math.round((parent.width - width) / 2)
                     y: Math.round(sheet.titleY - height / 2)

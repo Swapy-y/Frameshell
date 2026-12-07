@@ -8,7 +8,7 @@ import qs
 // ═══════════════════════════════════════════════════════════════════════════
 //  Presets.qml - your look saved under a name (the Settings app's Presets page):
 //  the island's and the dock's switches (Auto hide, Notch mode, 10 workspaces,
-//  Island popups, Clean dock), the Appearance page's switches for the media, the
+//  Clean dock), the Appearance page's switches for the media, the
 //  sliders and the island's icons, the wallpaper,
 //  the colour theme, the Appearance page (the borders, the corner rounding, the
 //  window gap, the power button and the app icons) and the Blur page. A click on
@@ -48,13 +48,12 @@ Singleton {
     //   windowBorder, windowGap, cornerRounding             Config (px) (a frameBorder of an
     //                                                       older preset is left alone: the frame's
     //                                                       edge is fixed now, Theme.border)
-    //   frameOverlay                                        Config (the Appearance page's
-    //                                                       "Frame overlay"; a preset saved
-    //                                                       before it has framelessOutline,
-    //                                                       the other way round: frame())
-    //   tenWorkspaces, dynamicPopups, cleanDock             Config (the Island page's "10
-    //                                                       workspaces" and "Island popups", the
-    //                                                       Dock page's "Clean dock")
+    //   tenWorkspaces, cleanDock                            Config (the Island page's "10
+    //                                                       workspaces", the Dock page's
+    //                                                       "Clean dock"; a preset saved while
+    //                                                       there was "Disable island popups"
+    //                                                       or "Frame overlay" keeps them,
+    //                                                       unused)
     //   detailedMedia, flatSliders, minimalSliders,         Config (the Appearance page's cards:
     //   detailedBattery, glowingIcons                       Detailed media controls, Flat sliders,
     //                                                       Minimalistic sliders block, Detailed
@@ -69,7 +68,7 @@ Singleton {
     //   windowBlur, blurSize, blurPasses, blurBrightness, blurContrast
     //                                                       Config (the Blur page)
     readonly property var storeKeys: ["islandAutoHide", "dockAutoHide", "dockNotch", "powerLogo", "islandDisabled", "dockDisabled", "showAllWallpapers"]
-    readonly property var switchKeys: ["frameOverlay", "tenWorkspaces", "dynamicPopups", "cleanDock", "detailedMedia", "flatSliders", "minimalSliders", "detailedBattery", "glowingIcons", "noButtonOutline", "lessSwitcherInfo", "clickToExpand"]
+    readonly property var switchKeys: ["tenWorkspaces", "cleanDock", "detailedMedia", "flatSliders", "minimalSliders", "detailedBattery", "glowingIcons", "noButtonOutline", "lessSwitcherInfo", "clickToExpand"]
     readonly property var blurKeys: ["windowBlur", "blurSize", "blurPasses", "blurBrightness", "blurContrast"]
 
     // the shell as it is installed: the defaults of Store.qml and Config.qml (the window gap
@@ -89,9 +88,7 @@ Singleton {
             windowBorder: 2,
             windowGap: Config.hyprWindowGap,
             cornerRounding: Config.cornerRadius,
-            frameOverlay: false,
             tenWorkspaces: false,
-            dynamicPopups: true,
             cleanDock: false,
             detailedMedia: false,
             flatSliders: false,
@@ -175,9 +172,7 @@ Singleton {
             windowBorder: Config.windowBorder,
             windowGap: Config.windowGap,
             cornerRounding: Config.cornerRounding,
-            frameOverlay: Config.frameOverlay,
             tenWorkspaces: Config.tenWorkspaces,
-            dynamicPopups: Config.dynamicPopups,
             cleanDock: Config.cleanDock,
             detailedMedia: Config.detailedMedia,
             flatSliders: Config.flatSliders,
@@ -197,20 +192,10 @@ Singleton {
     // every setting a preset has is the same now (numbers: to a thousandth - the
     // sliders' steps of 0.05 are not exact; the icon pack: "" and YAMIS are one; a
     // wallpaper no longer in the folder doesn't count)
-    // a preset's values with "Frame overlay" in them: one saved while the switch was
-    // "Frameless overlay" has framelessOutline (the other way round) instead
-    function frame(values) {
-        if (typeof values.frameOverlay !== "boolean" && typeof values.framelessOutline === "boolean")
-            return Object.assign({}, values, {
-                frameOverlay: !values.framelessOutline
-            });
-        return values;
-    }
-
     function matches(p) {
         if (!p || !p.values)
             return false;
-        const v = frame(p.values);
+        const v = p.values;
         const cur = now;
         for (const k in cur) {
             if (v[k] === undefined)
@@ -244,7 +229,7 @@ Singleton {
         Store.holdWrites = true;
         Config.holdWrites = true;
         try {
-            setValues(frame(p.values));
+            setValues(p.values);
         } finally {
             Store.holdWrites = false;
             Config.holdWrites = false;

@@ -20,7 +20,9 @@ import qs.modules
 //    modules/Launcher.qml    Super+R        (`qs -c frame ipc call launcher toggle`)
 //    modules/Screenshot.qml  Print          (`qs -c frame ipc call screenshot area`)
 //    modules/EmojiPicker.qml Super+.        (`qs -c frame ipc call emoji toggle`)
-//    modules/OnScreenKeyboard.qml  Super+\  (`qs -c frame ipc call keyboard toggle`)
+//    modules/OnScreenKeyboard.qml  Super+\  out of the dock, in Overlay.qml (the keys:
+//                            services/Osk.qml, `qs -c frame ipc call keyboard toggle`)
+//    modules/SpeechOverlay.qml  hold Super+Backspace: speech to text (services/Speech.qml)
 //    modules/HyprSync.qml    gives the window border width / cornerRadius to Hyprland's windows
 //    modules/PowerConfirm.qml  "Shut down?" / "Restart?" / "Log out?"
 //    modules/Curtain.qml     logging out: the screen fades to black
@@ -59,7 +61,7 @@ ShellRoot {
     Launcher {}
     Screenshot {}    // Print / Shift + Print
     EmojiPicker {}   // SUPER + .
-    OnScreenKeyboard {}  // SUPER + \
+    SpeechOverlay {}     // hold SUPER + Backspace: speech to text
     UiIpc {}
     HyprSync {}
     PowerConfirm {}

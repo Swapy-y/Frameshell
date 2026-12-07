@@ -14,8 +14,8 @@ import qs
 //              the login theme's assets/avatar.jpg; a new one is cut square in
 //              the middle, 512 px, and saved to ~/.face and to the login screen's
 //              copy (Settings.qml does the cutting: it needs a window); taken away
-//              (resetPicture), the lock and login screen show the first letter of
-//              your name again
+//              (resetPicture), the lock and login screen show your initials
+//              again
 //    name      your full name in /etc/passwd (else your user name), like SDDM:
 //              a new one with pkexec usermod, which asks for your password
 // ═══════════════════════════════════════════════════════════════════════════
@@ -127,7 +127,7 @@ Singleton {
     property bool loginCopied: false
 
     // no picture any more: ~/.face and ~/.face.icon go to the trash, the login screen's
-    // copy is emptied (it then shows the first letter of your name too)
+    // copy is emptied (it then shows your initials too)
     function resetPicture() {
         if (busy) {
             refreshed();

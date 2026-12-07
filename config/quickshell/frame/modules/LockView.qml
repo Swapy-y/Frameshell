@@ -1,31 +1,41 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Widgets
 import qs
 import qs.components
 import qs.services
+import "../components/shapes.js" as Shapes
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  LockView.qml - what the lock screen shows: the Pixie login screen
-//  (github.com/xCaptaiN09/pixie-sddm, MIT) redrawn for the shell, using the
-//  wallpaper, colours and fonts of the installed theme.
+//  LockView.qml - what the lock screen shows: the login screen (the SDDM theme
+//  in Config.lockTheme, frameshell's rework of Pixie - extras/pixie-sddm)
+//  redrawn for the shell, with the wallpaper, colours and fonts of that theme.
 //
-//  Pixie draws for 1920x1080; everything here is multiplied by `s` (screen
-//  height / 1080), exactly like install.sh scales the SDDM login screen, so
+//  The login screen draws for 1920x1080; everything here is multiplied by `s`
+//  (screen height / 1080), exactly like install.sh scales the login screen, so
 //  both look the same on any screen.
 //
-//  Two states, like Pixie:
-//    clock   stacked clock, date, power buttons, "Press any key to unlock"
-//    login   blurred wallpaper with the card: avatar, name, password, arrow
-//  Any key or a click opens the card, Escape goes back, Enter unlocks.
+//    top           the time, big, on one line in Apple's SF Pro Rounded when it
+//                  is installed (else the theme's rounded font); no date
+//    bottom        the password field, a notch in the bottom edge like the shell's;
+//                  it grows out of the middle of the edge once a key is pressed -
+//                  type and press Enter; Esc empties and hides it, a wrong
+//                  password just empties it (plain black)
+//    bottom left   the shell's power button, coming out of the corner while the
+//                  pointer is on it; a click opens the shell's power menu
+//                  (Config.lockPowerButtons): Shut down, Restart, Log out
+//    corners       rounded like the shell's (its Corner rounding)
+//  The wallpaper stays sharp (no blur), a little darker at the top and the
+//  bottom so the text reads well. The notch, the menu and the corners are solid
+//  black (the theme's backgroundColor).
 //
-//  Restart and Shut down (top right) ask first, like the shell's power menu: a
-//  "Restart?" / "Shut down?" card in the middle over the dimmed lock screen
-//  (`asking`). Enter or the white button goes ahead; Esc, "Cancel" or a click
-//  outside says no. Suspend does not ask.
+//  All three ask first, like the shell's power menu: a "Shut down?" / "Restart?" /
+//  "Log out?" sheet that grows down out of the middle of the top edge, like the
+//  shell's pop-ups out of the island (`asking`). Enter or the white button goes
+//  ahead; Esc, "Cancel" or a click outside says no.
 // ═══════════════════════════════════════════════════════════════════════════
 Item {
     id: view
@@ -33,27 +43,32 @@ Item {
     required property var lock          // Lock.qml: theme, colours, state, submit()
 
     readonly property real s: height > 0 ? height / 1080 : 1
-    // space between the date / the power buttons and the screen edges (top row)
-    readonly property real edgeGap: px(38)
+    // space between the buttons in the corners and the screen edges
+    readonly property real edgeGap: px(40)
     function px(v) {
         return Math.round(v * s);
     }
 
-    // ── "Restart?" / "Shut down?" (those two buttons ask first) ──────────
+    // ── "Restart?" / "Shut down?" (those two ask first) ──────────────────
     readonly property var askKinds: ({
             reboot: {
-                icon: "restart",
                 title: "Restart?",
-                text: "The computer will restart. Unsaved work in open apps may be lost.",
+                text: "Save your work before restarting.",
                 button: "Restart",
                 cmd: ["systemctl", "reboot"]
             },
             poweroff: {
-                icon: "power",
                 title: "Shut down?",
-                text: "The computer will turn off. Unsaved work in open apps may be lost.",
+                text: "Save your work before shutting down.",
                 button: "Shut down",
                 cmd: ["systemctl", "poweroff"]
+            },
+            // the shell's log out (scripts/power.sh: closes every app, quits Hyprland)
+            logout: {
+                title: "Log out?",
+                text: "Save your work before logging out.",
+                button: "Log out",
+                cmd: ["bash", Quickshell.shellPath("scripts/power.sh"), "logout"]
             }
         })
     property string asking: ""          // "reboot" / "poweroff" while its card shows
@@ -68,8 +83,24 @@ Item {
     }
     function cancelAsk() {
         asking = "";
-        if (view.lock.loginVisible)
-            passwordField.forceActiveFocus();
+        passwordField.forceActiveFocus();
+    }
+
+    // an empty field, and no red after a wrong password
+    function clearField() {
+        passwordField.text = "";
+        view.lock.failed = false;
+        fieldShown = false;
+    }
+    property bool fieldShown: false         // a key was pressed: the password field shows
+    // the field, empty, hides again after 10 s
+    Timer {
+        interval: 10000
+        running: view.fieldShown && passwordField.text.length === 0 && !view.lock.loggingIn
+        onTriggered: {
+            view.fieldShown = false;
+            view.lock.failed = false;
+        }
     }
     function confirmAsk() {
         const k = askKinds[asking];
@@ -77,17 +108,22 @@ Item {
         if (k)
             Quickshell.execDetached(k.cmd);
     }
-    // unlocked meanwhile: not asking any more (nor the next time it locks)
+    // unlocked meanwhile: not asking any more, menu closed (nor the next time it locks);
+    // locked again while it still faded out: an empty field (the right password was in it)
     Connections {
         target: view.lock
         function onUnlockedChanged() {
-            if (view.lock.unlocked)
+            if (view.lock.unlocked) {
                 view.asking = "";
+            } else {
+                view.clearField();
+                passwordField.forceActiveFocus();
+            }
         }
     }
 
     focus: true
-    Component.onCompleted: forceActiveFocus()
+    Component.onCompleted: passwordField.forceActiveFocus()
 
     // ── fonts of the theme ────────────────────────────────────────────────
     readonly property string fontDir: lock.themeFound ? "file://" + lock.themeDir + "/assets/fonts/" : ""
@@ -96,7 +132,7 @@ Item {
         source: view.fontDir.length > 0 ? view.fontDir + "FlexRounded-R.ttf" : ""
     }
     FontLoader {
-        id: fontMedium          // the clock's weight (Medium) of the same family
+        id: fontMedium          // Medium and Bold: the same family, other weights
         source: view.fontDir.length > 0 ? view.fontDir + "FlexRounded-M.ttf" : ""
     }
     FontLoader {
@@ -109,29 +145,40 @@ Item {
     }
     readonly property bool iconsLoaded: iconFont.status === FontLoader.Ready
 
-    // theme.conf fontFamily if it is installed, else the theme's font, else the shell's
-    readonly property string activeFontRegular: {
+    // Apple's SF Pro Rounded when it is installed (AUR apple-fonts - not bundled: Apple's
+    // licence). Some packages name each weight as its own family: then the regular one.
+    readonly property string sfRounded: {
+        const fams = Qt.fontFamilies();
+        for (const n of ["SF Pro Rounded", "SF Pro Rounded Regular", "SF Pro Rounded Medium"])
+            if (fams.indexOf(n) >= 0)
+                return n;
+        return "";
+    }
+    // the text: theme.conf fontFamily if it is installed, else SF Pro Rounded, else the
+    // theme's rounded font, else the shell's
+    readonly property string uiFont: {
         const f = lock.fontFamily;
         if (f.length > 0 && Qt.fontFamilies().indexOf(f) >= 0)
             return f;
+        if (sfRounded.length > 0)
+            return sfRounded;
         return fontRegular.status === FontLoader.Ready ? fontRegular.name : Theme.font;
     }
-    readonly property string activeFontBold: {
-        const f = lock.fontFamily;
-        if (f.length > 0 && Qt.fontFamilies().indexOf(f) >= 0)
-            return f;
-        return fontBold.status === FontLoader.Ready ? fontBold.name : Theme.font;
+    // the clock: theme.conf clockFont if it is installed, else the same font
+    readonly property string clockFont: {
+        const f = lock.theme.clockFont || "";
+        return f.length > 0 && Qt.fontFamilies().indexOf(f) >= 0 ? f : uiFont;
     }
-    // the password field's font: the one the login screen (SDDM) draws it in - your
-    // system's sans font ("Sans Serif" is the name Qt gives it there). The shell's own
-    // font (what Qt apps get from qt6ct) has no "●", so the dots came from another,
-    // taller font and the field grew when you started typing.
+    // bolder: SF Pro Rounded Semibold (the bundled font has Medium and Bold: Medium)
+    readonly property int clockWeight: sfRounded.length > 0 && uiFont === sfRounded ? Font.DemiBold : Font.Medium
+    // the password dots: the font the login screen (SDDM) draws them in - your system's
+    // sans font ("Sans Serif" is the name Qt gives it there). The rounded font has no "●",
+    // so the dots would come from another, taller font.
     readonly property string fieldFont: "Sans Serif"
 
     // ── colours ───────────────────────────────────────────────────────────
     readonly property color accent: lock.accent
-    readonly property color corners: lock.cornerColor      // the date, the power icons, the battery
-    readonly property color field: lock.fieldColor          // the password field's border, the round button
+    readonly property color glass: lock.baseColor           // the field, the button, the menu (solid)
     // the clock and the controls appear once the accent is known (never wait
     // more than 2 s, a broken wallpaper must not hide the password field)
     property bool waitedEnough: false
@@ -147,7 +194,7 @@ Item {
         precision: SystemClock.Minutes
     }
 
-    // ── wallpaper ─────────────────────────────────────────────────────────
+    // ── wallpaper, sharp ──────────────────────────────────────────────────
     Image {
         id: backgroundImage
         anchors.fill: parent
@@ -163,37 +210,25 @@ Item {
         }
     }
 
-    MultiEffect {
-        anchors.fill: parent
-        source: backgroundImage
-        blurEnabled: true
-        blurMax: Math.min(64, Math.round(32 * view.s))
-        blur: view.lock.loginVisible ? 1.0 : 0.0
-        opacity: view.lock.loginVisible ? 1.0 : 0.0
-        visible: opacity > 0            // no blur work while the clock shows
-        autoPaddingEnabled: false
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 400
-                easing.type: Easing.InOutQuad
-            }
-        }
-        Behavior on blur {
-            NumberAnimation {
-                duration: 400
-                easing.type: Easing.InOutQuad
-            }
-        }
-    }
-
+    // a little darker at the top and the bottom, where the text is
     Rectangle {
         anchors.fill: parent
-        color: "black"
-        opacity: view.lock.loginVisible ? 0.6 : 0.4
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 400
+        gradient: Gradient {
+            GradientStop {
+                position: 0.0
+                color: Qt.rgba(0, 0, 0, 0.34)
+            }
+            GradientStop {
+                position: 0.34
+                color: Qt.rgba(0, 0, 0, 0.10)
+            }
+            GradientStop {
+                position: 0.62
+                color: Qt.rgba(0, 0, 0, 0.12)
+            }
+            GradientStop {
+                position: 1.0
+                color: Qt.rgba(0, 0, 0, 0.50)
             }
         }
     }
@@ -300,283 +335,663 @@ Item {
         }
     }
 
-    // a Text whose ink (the visible shape), not its line box, is centred on its row
-    component InkText: Text {
-        id: inkText
-        readonly property rect inkRect: inkMetrics.tightBoundingRect
-        readonly property real advance: inkMetrics.advanceWidth
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: height / 2 - baselineOffset - (inkRect.y + inkRect.height / 2)
-        TextMetrics {
-            id: inkMetrics
-            font: inkText.font
-            text: inkText.text
-        }
+    // a click anywhere else: back to the password field
+    MouseArea {
+        anchors.fill: parent
+        onClicked: passwordField.forceActiveFocus()
     }
 
-    // ── power buttons (top right) ─────────────────────────────────────────
-    // On the date's line (centred on its capital letters); the space right of
-    // them is the same as the space above them.
-    Row {
-        id: powerRow
-        y: dateText.y + dateText.baselineOffset + dateCaps.tightBoundingRect.y + dateCaps.tightBoundingRect.height / 2 - height / 2
-        anchors.right: parent.right
-        anchors.rightMargin: y + (height - inkHeight) / 2 - rightInset
-        spacing: view.px(20)
-        height: view.px(30)
-        z: 100
-        opacity: view.uiReady ? 1 : 0
-        Behavior on opacity {
+    // a soft shadow under the white text, so it reads on a light wallpaper
+    component SoftShadow: MultiEffect {
+        shadowEnabled: true
+        shadowColor: "black"
+        shadowOpacity: 0.3
+        shadowBlur: 0.7
+        shadowVerticalOffset: 2
+        autoPaddingEnabled: true
+    }
+
+    // ── the time ──────────────────────────────────────────────────────────
+    // one line, 9:41 (12-hour, no leading zero) or 09:41; the item is exactly
+    // as big as the digits' ink, the text inside is moved to match
+    Item {
+        id: bigClock
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(view.height * 0.17)
+        width: Math.ceil(textInk.tightBoundingRect.width)
+        height: Math.ceil(digitsInk.tightBoundingRect.height)
+        // it steps aside while "Shut down?" grows down out of the top edge (askCard), gone
+        // before the sheet reaches it
+        property real readyOpacity: view.uiReady ? 0.96 : 0
+        Behavior on readyOpacity {
             NumberAnimation {
                 duration: 300
             }
         }
+        opacity: readyOpacity * (1 - Shapes.clamp(askCard.p / 0.5, 0, 1))
 
-        // empty space right of the last icon's ink
-        readonly property real rightInset: {
-            if (!Config.lockPowerButtons)
-                return 0;
-            if (!view.iconsLoaded)
-                return (view.px(20) - view.px(18)) / 2;
-            return lastInk.advanceWidth - lastInk.tightBoundingRect.x - lastInk.tightBoundingRect.width;
-        }
-        // height of the tallest button
-        readonly property real inkHeight: view.iconsLoaded ? allInk.tightBoundingRect.height : view.px(18)
-        TextMetrics {
-            id: allInk
-            font.family: iconFont.name
-            font.pixelSize: view.px(20)
-            text: "󰤄󰑐󰐥"                 // suspend, restart, shut down
-        }
-        TextMetrics {
-            id: lastInk
-            font.family: iconFont.name
-            font.pixelSize: view.px(20)
-            text: "󰐥"                 // the last button, shut down
-        }
-        // battery (laptops only)
-        Row {
-            spacing: view.px(5)
-            visible: Battery.present
-            anchors.verticalCenter: parent.verticalCenter
-
-            InkText {
-                text: Math.round(Battery.level * 100) + "%"
-                color: view.corners
-                font.pixelSize: view.px(14)
-                font.weight: Font.Medium
+        readonly property string hourText: {
+            let h = clock.hours;
+            if (!view.lock.use24h) {
+                h = h % 12;
+                if (h === 0)
+                    h = 12;
+                return "" + h;
             }
-            InkText {
-                visible: view.iconsLoaded
-                text: Battery.charging ? "󱐋" : "󰁹"
-                color: view.corners
-                font.pixelSize: view.px(18)
-                font.family: iconFont.name
+            return (h < 10 ? "0" : "") + h;
+        }
+        readonly property string minuteText: (clock.minutes < 10 ? "0" : "") + clock.minutes
+        readonly property string plainText: hourText + ":" + minuteText
+
+        // theme.conf hourColor / minuteColor, else Pixie's colour made from the accent
+        readonly property color smartColor: {
+            const b = view.accent;
+            if (b.hsvSaturation < 0.15)
+                return Qt.lighter(b, 1.3);
+            if (b.hsvValue < 0.5)
+                return Qt.hsva(b.hsvHue, 0.7, 0.9, 1);
+            if (b.hsvValue > 0.8 && b.hsvSaturation < 0.2)
+                return Qt.hsva(b.hsvHue, 0.8, 0.7, 1);
+            return Qt.hsva(b.hsvHue, Math.min(1, b.hsvSaturation * 1.3), 0.95, 1);
+        }
+        readonly property color hourColor: view.lock.hourColor !== "" ? view.lock.hourColor : smartColor
+        readonly property color minuteColor: view.lock.minuteColor !== "" ? view.lock.minuteColor : hourColor
+        readonly property bool oneColour: Qt.colorEqual(hourColor, minuteColor)
+
+        TextMetrics {
+            id: digitsInk
+            font: clockText.font
+            text: "0123456789"
+        }
+        TextMetrics {
+            id: textInk
+            font: clockText.font
+            text: bigClock.plainText
+        }
+
+        Text {
+            id: clockText
+            // the colon takes the hours' colour
+            text: bigClock.oneColour ? bigClock.plainText : "<font color=\"" + bigClock.hourColor + "\">" + bigClock.hourText + ":</font><font color=\"" + bigClock.minuteColor + "\">" + bigClock.minuteText + "</font>"
+            textFormat: bigClock.oneColour ? Text.PlainText : Text.StyledText
+            color: bigClock.hourColor
+            font.family: view.clockFont
+            font.pixelSize: view.px(224)
+            font.weight: view.clockWeight
+            x: -textInk.tightBoundingRect.x
+            y: -(baselineOffset + digitsInk.tightBoundingRect.y)
+            antialiasing: true
+            // drawn from the font's exact curves: smooth edges at this size (Qt 6.7+)
+            renderType: Text.CurveRendering !== undefined ? Text.CurveRendering : Text.QtRendering
+            layer.enabled: true
+            layer.smooth: true
+            layer.effect: SoftShadow {
+                shadowOpacity: 0.28
+                shadowBlur: 0.9
+            }
+        }
+    }
+
+    // ── the password field: a notch in the bottom edge ───────────────────
+    // drawn like the shell's notches: black, rounded top corners and concave "ears" just
+    // as round where it meets the edge of the screen. No placeholder, no caret. Hidden
+    // until a key is pressed (that key already goes into it); then it grows out of the
+    // middle of the bottom edge, like the shell's island with auto hide (wider and
+    // taller together, the corners shrunk to fit while it is small, the shell's panel
+    // timing, its content fading in), and shrinks back
+    // into it on Esc or after 10 s left empty. The Caps Lock sign on its left; after a
+    // wrong password it is just empty again (plain black).
+    Item {
+        id: fieldBox
+        readonly property int bodyW: view.px(300)
+        readonly property int bodyH: view.px(46)
+        readonly property real radius: Theme.panelRadius    // top corners and ears alike (the shell's), shrunk to fit below
+        readonly property bool shown: view.uiReady && (view.fieldShown || passwordField.text.length > 0 || view.lock.loggingIn || view.lock.failed)
+        // 0 = gone into the edge, 1 = open; the size follows it (fractional while it
+        // moves, so the edges glide)
+        property real grow: 0
+        onShownChanged: {
+            growAnim.stop();
+            growAnim.to = shown ? 1 : 0;
+            // the shell's panel timing (PanelAnim): out quickly with a long soft landing,
+            // back in easing off and then landing softly in the edge
+            growAnim.duration = shown ? Theme.durOpen : Theme.durClose;
+            growAnim.easing.bezierCurve = shown ? Theme.curveDecel : Theme.curveAccel;
+            growAnim.start();
+        }
+        NumberAnimation {
+            id: growAnim
+            target: fieldBox
+            property: "grow"
+            easing.type: Easing.BezierSpline
+        }
+        readonly property real fw: bodyW * grow
+        readonly property real fh: bodyH * grow
+        // the radius, shrunk while the notch is too small for it (like the shell's shapes)
+        readonly property real r: radius * Math.min(1, fh / (2 * radius), fw / (2 * radius))
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        width: fw + 2 * r
+        height: fh
+        property real shakeX: 0
+        transform: Translate { x: fieldBox.shakeX }
+
+        // the outline: ears from the screen's edge up into the sides, rounded top corners
+        // (it reaches 2 px below the screen, so no line shows along the edge)
+        readonly property string notchPath: {
+            if (fw < 0.5 || fh < 0.5)
+                return "";
+            const e = r, w = width, h = height, x0 = r, x1 = width - r;
+            return "M0," + (h + 2) + " L0," + h
+                 + " A" + e + "," + e + " 0 0 0 " + x0 + "," + (h - e)
+                 + " L" + x0 + "," + r
+                 + " A" + r + "," + r + " 0 0 1 " + (x0 + r) + ",0"
+                 + " L" + (x1 - r) + ",0"
+                 + " A" + r + "," + r + " 0 0 1 " + x1 + "," + r
+                 + " L" + x1 + "," + (h - e)
+                 + " A" + e + "," + e + " 0 0 0 " + w + "," + h
+                 + " L" + w + "," + (h + 2) + " Z";
+        }
+
+        Shape {
+            anchors.fill: parent
+            visible: fieldBox.fw >= 0.5
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: view.glass
+                strokeColor: "transparent"
+                strokeWidth: 0
+                Behavior on fillColor { ColorAnimation { duration: 200 } }
+                PathSvg { path: fieldBox.notchPath }
             }
         }
 
-        Repeater {
-            // Pixie's suspend / restart / shut down; Config.lockPowerButtons hides them
-            model: Config.lockPowerButtons ? [
-                {
-                    glyph: "󰤄",
-                    icon: "moon",
-                    cmd: ["systemctl", "suspend"]
-                },
-                {
-                    glyph: "󰑐",
-                    icon: "restart",
-                    ask: "reboot"
-                },
-                {
-                    glyph: "󰐥",
-                    icon: "power",
-                    ask: "poweroff"
-                }
-            ] : []
+        // what is in it: a body of the full size, cut off at the notch while it grows,
+        // so nothing moves or reflows inside
+        Item {
+            x: fieldBox.r
+            width: fieldBox.fw
+            height: fieldBox.fh
+            clip: true
 
             Item {
-                id: powerButton
-                required property var modelData
-                width: view.iconsLoaded ? glyph.advance : view.px(20)
-                height: view.px(30)
-                anchors.verticalCenter: parent.verticalCenter
+                id: fieldBody
+                width: fieldBox.bodyW
+                height: fieldBox.bodyH
+                x: (parent.width - width) / 2
+                y: parent.height - height
+                // fading in as the notch opens, like a shell panel's content
+                opacity: Math.max(0, Math.min(1, (fieldBox.grow - 0.3) / 0.7))
 
-                InkText {
-                    id: glyph
-                    visible: view.iconsLoaded
-                    text: powerButton.modelData.glyph
-                    color: view.corners
-                    font.pixelSize: view.px(20)
-                    font.family: iconFont.name
-                }
-                // without the theme's icon font: the shell's own icons
-                Icon {
-                    anchors.centerIn: parent
-                    visible: !view.iconsLoaded
-                    size: view.px(18)
-                    name: powerButton.modelData.icon
-                    color: view.corners
-                }
-                MouseArea {
+                TextField {
+                    id: passwordField
                     anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    // restart and shut down ask first (the card at the bottom of this file)
-                    onClicked: {
-                        if (powerButton.modelData.ask)
-                            view.ask(powerButton.modelData.ask);
+                    leftPadding: view.px(42)
+                    rightPadding: view.px(42)
+                    topPadding: 0
+                    bottomPadding: 0
+                    echoMode: TextInput.Password
+                    passwordCharacter: "\u25CF"
+                    horizontalAlignment: TextInput.AlignHCenter
+                    verticalAlignment: TextInput.AlignVCenter
+                    // dimmer while the password is checked
+                    color: view.lock.loggingIn ? Qt.rgba(view.lock.textColor.r, view.lock.textColor.g, view.lock.textColor.b, 0.45) : view.lock.textColor
+                    selectionColor: Qt.rgba(1, 1, 1, 0.3)
+                    font.family: view.fieldFont
+                    font.pixelSize: view.px(13)
+                    font.letterSpacing: view.px(2)
+                    enabled: !view.lock.loggingIn
+                    selectByMouse: false
+                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                    background: Item {}
+                    cursorDelegate: Item {}         // no caret
+
+                    onTextChanged: {
+                        if (text.length > 0)
+                            view.lock.failed = false;
+                    }
+                    onAccepted: {
+                        if (text.length > 0)
+                            view.lock.submit(text);
                         else
-                            Quickshell.execDetached(powerButton.modelData.cmd);
+                            shake.restart();
+                    }
+                    // any key shows the field (and still goes into it); Esc empties and hides it.
+                    // Caps Lock turns on when it is pressed but off only when it is let go.
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Escape) {
+                            // Esc closes an open power menu first
+                            if (powerPanel.expanded)
+                                powerPanel.expanded = false;
+                            else
+                                view.clearField();
+                            event.accepted = true;
+                            return;
+                        }
+                        view.fieldShown = true;
+                        if (event.key === Qt.Key_CapsLock)
+                            view.lock.checkCapsLock();
+                        event.accepted = false;
+                    }
+                    Keys.onReleased: event => {
+                        if (event.key === Qt.Key_CapsLock)
+                            view.lock.checkCapsLock();
                     }
                 }
-            }
-        }
-    }
 
-    // ── date (top left) ───────────────────────────────────────────────────
-    Text {
-        id: dateText
-        text: Qt.formatDateTime(clock.date, "dddd, MMMM d")
-        color: view.corners
-        font.pixelSize: view.px(22)
-        font.family: view.activeFontRegular
-        anchors.top: parent.top
-        anchors.left: parent.left
-        // the date's ink is exactly edgeGap from the top and the left edge
-        anchors.topMargin: view.edgeGap - (dateText.baselineOffset + dateInk.tightBoundingRect.y)
-        anchors.leftMargin: view.edgeGap - dateInk.tightBoundingRect.x
-        opacity: view.uiReady ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 300
-            }
-        }
-    }
-    // where the date's ink is (for the power buttons above)
-    TextMetrics {
-        id: dateCaps
-        font: dateText.font
-        text: "H"
-    }
-    TextMetrics {
-        id: dateInk
-        font: dateText.font
-        text: dateText.text
-    }
-
-    // ── clock state ───────────────────────────────────────────────────────
-    Item {
-        id: lockState
-        anchors.fill: parent
-        visible: !view.lock.loginVisible
-        opacity: visible ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 400
-            }
-        }
-
-        // the stacked clock: hours on top, minutes below, two tones of the accent
-        Item {
-            id: bigClock
-            anchors.centerIn: parent
-            opacity: view.uiReady ? 1 : 0
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: 300
-                }
-            }
-
-            readonly property string timeStr: {
-                let h = clock.hours;
-                if (!view.lock.use24h) {
-                    h = h % 12;
-                    if (h === 0)
-                        h = 12;
-                }
-                const m = clock.minutes;
-                return (h < 10 ? "0" + h : "" + h) + (m < 10 ? "0" + m : "" + m);
-            }
-
-            // Pixie's colour rules for the two tones
-            readonly property var tones: {
-                const b = view.accent;
-                if (b.hsvSaturation < 0.15)
-                    return [Qt.lighter(b, 1.3), Qt.darker(b, 1.4)];
-                if (b.hsvValue < 0.5)
-                    return [Qt.hsva(b.hsvHue, 0.7, 0.9, 1), Qt.hsva(b.hsvHue, 0.45, 0.85, 1)];
-                if (b.hsvValue > 0.8 && b.hsvSaturation < 0.2)
-                    return [Qt.hsva(b.hsvHue, 0.8, 0.7, 1), Qt.hsva(b.hsvHue, 0.5, 0.75, 1)];
-                return [Qt.hsva(b.hsvHue, Math.min(1, b.hsvSaturation * 1.3), 0.95, 1), Qt.hsva(b.hsvHue, Math.min(1, b.hsvSaturation * 0.75), 0.92, 1)];
-            }
-
-            // Tabular digits ("tnum", the clock figures of the font): each one is
-            // as wide as a column (130 px) and drawn centred in it, so the hours
-            // stand exactly above the minutes.
-            // Pixie overlaps the two rows by 130 px (made for its own font);
-            // with another font (theme missing) keep the same distance between rows
-            FontMetrics {
-                id: clockMetrics
-                font.family: view.activeFontRegular
-                font.pixelSize: view.px(200)
-                font.weight: Font.Medium
-            }
-            readonly property real rowSpacing: view.lock.themeFound ? -view.px(130) : Math.round(view.px(215) - clockMetrics.height)
-
-            Row {
-                anchors.centerIn: parent
-                spacing: 0
-
-                Repeater {
-                    model: 2        // two columns: first and second digit
-
-                    Column {
-                        id: digitColumn
-                        required property int index
-                        spacing: bigClock.rowSpacing
-
-                        Repeater {
-                            model: 2    // hour digit above, minute digit below
-
-                            Text {
-                                required property int index
-                                text: bigClock.timeStr.charAt(index * 2 + digitColumn.index)
-                                // hours (index 0) and minutes: theme.conf hourColor / minuteColor, else
-                                // Pixie's tone (the minutes as white as the hours)
-                                color: index === 0 ? (view.lock.hourColor !== "" ? view.lock.hourColor : bigClock.tones[0])
-                                                   : (view.lock.minuteColor !== "" ? view.lock.minuteColor : bigClock.tones[0])
-                                font.pixelSize: view.px(200)
-                                font.family: view.activeFontRegular
-                                font.weight: Font.Medium
-                                font.features: ({ "tnum": 1 })
-                                width: view.px(130)
-                                horizontalAlignment: Text.AlignHCenter
-                                antialiasing: true
-                            }
+                // Caps Lock is on
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: view.px(16)
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: view.iconsLoaded
+                    text: "\u{F0632}"                    // apple-keyboard-caps
+                    color: view.lock.textColor
+                    font.family: iconFont.name
+                    font.pixelSize: view.px(18)
+                    opacity: view.lock.capsLock ? 0.85 : 0
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 180
                         }
                     }
                 }
             }
         }
 
-        Text {
-            text: "Press any key to unlock"
-            color: view.lock.textColor
-            font.pixelSize: view.px(16)
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottomMargin: view.px(100)
-            opacity: 0.5
+        SequentialAnimation {
+            id: shake
+            NumberAnimation {
+                target: fieldBox
+                property: "shakeX"
+                to: -view.px(12)
+                duration: 50
+                easing.type: Easing.OutQuad
+            }
+            NumberAnimation {
+                target: fieldBox
+                property: "shakeX"
+                to: view.px(11)
+                duration: 70
+                easing.type: Easing.InOutQuad
+            }
+            NumberAnimation {
+                target: fieldBox
+                property: "shakeX"
+                to: -view.px(8)
+                duration: 65
+                easing.type: Easing.InOutQuad
+            }
+            NumberAnimation {
+                target: fieldBox
+                property: "shakeX"
+                to: view.px(5)
+                duration: 60
+                easing.type: Easing.InOutQuad
+            }
+            NumberAnimation {
+                target: fieldBox
+                property: "shakeX"
+                to: 0
+                duration: 55
+                easing.type: Easing.OutQuad
+            }
         }
 
-        MouseArea {
-            anchors.fill: parent
-            onClicked: view.lock.showLogin()
+        // a wrong password: the notch just empties - plain black, no red, no shake
+        Connections {
+            target: view.lock
+            function onShake() {
+                passwordField.text = "";
+                passwordField.forceActiveFocus();
+            }
         }
     }
 
-    // any key opens the card - and is used up by that, like on the login screen: it
-    // does not go into the password (a space to wake the screen is not its first letter)
+    // ── the screen's rounded corners, like the shell's (its Corner rounding) ──
+    Shape {
+        anchors.fill: parent
+        visible: Config.cornerRounding > 0
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: -1
+            strokeColor: "transparent"
+            fillColor: view.glass
+            fillRule: ShapePath.WindingFill
+            PathSvg {
+                path: Shapes.ringPath(view.width, view.height, 0, 0, Config.cornerRounding)
+            }
+        }
+    }
+
+    // ── bottom left: the power menu ───────────────────────────────────────
+    // The shell's power menu (modules/PowerMenu.qml: the same rows, its power button
+    // in the corner under them), growing out of the corner while the pointer is on
+    // it: Shut down, Restart and Log out - each asks first. Config.lockPowerButtons
+    // false: none.
+    readonly property var powerActions: [
+        {
+            label: "Shut down",
+            icon: "power",
+            ask: "poweroff",
+            red: true
+        },
+        {
+            label: "Restart",
+            icon: "restart",
+            ask: "reboot",
+            red: false
+        },
+        {
+            label: "Log out",
+            icon: "logout",
+            ask: "logout",
+            red: false
+        }
+    ]
+    FontMetrics {
+        id: rowMetrics
+        font.family: Theme.font
+        font.pixelSize: Theme.px(15)
+        font.weight: Font.Medium
+    }
+    readonly property real powerLabelW: Math.ceil(Math.max.apply(null, powerActions.map(a => rowMetrics.advanceWidth(a.label))))
+
+    // A corner that works like the shell's dock in notch mode (PowerCorner.qml +
+    // PowerMenu.qml): while the pointer is on the bottom-left corner a small block comes
+    // out of it (the power button); a click on it opens the whole menu, which grows out
+    // of the same corner over it. A click on the block again, anywhere else or Esc
+    // closes it; the block goes back once the pointer has left. Both are drawn like the
+    // shell's panels (Panel.qml + Flap.qml): black, a rounded corner on the free side,
+    // concave ears where they meet the screen's edges, the shell's timing. Their
+    // content sits in a body of the full size that the growing shape only reveals.
+    component CornerPanel: Item {
+        id: panel
+        property bool active: true
+        property real blockW: 50                // the small block (and the corner the pointer opens it from)
+        property real blockH: 42
+        property real fullW: 160                // the whole menu
+        property real fullH: 200
+        property color fillColor: "black"
+        property bool expanded: false
+        readonly property bool blockPressed: blockMouse.pressed
+        default property alias content: menuBody.data
+        property alias block: blockBody.data
+
+        // the block: out while the pointer is on the corner / the block / the menu (it goes
+        // a moment after the pointer left: the shell's HoverLatch) or the menu is open
+        readonly property bool pointerOn: blockHover.hovered || menuHover.hovered
+        property bool hovering: false
+        onPointerOnChanged: {
+            if (pointerOn) {
+                closeDelay.stop();
+                hovering = true;
+            } else {
+                closeDelay.restart();
+            }
+        }
+        Timer {
+            id: closeDelay
+            interval: Theme.hoverClose
+            onTriggered: panel.hovering = false
+        }
+        readonly property bool blockOut: active && (hovering || expanded)
+        onActiveChanged: {
+            if (!active)
+                expanded = false;
+        }
+
+        // 0 = in the corner, 1 = out: the shell's PanelAnim
+        property real pb: 0
+        property real pm: 0
+        function animate(anim, out) {
+            anim.stop();
+            anim.to = out ? 1 : 0;
+            anim.duration = out ? Theme.durOpen : Theme.durClose;
+            anim.easing.bezierCurve = out ? Theme.curveDecel : Theme.curveAccel;
+            anim.start();
+        }
+        onBlockOutChanged: animate(blockAnim, blockOut)
+        onExpandedChanged: animate(menuAnim, expanded)
+        NumberAnimation {
+            id: blockAnim
+            target: panel
+            property: "pb"
+            easing.type: Easing.BezierSpline
+        }
+        NumberAnimation {
+            id: menuAnim
+            target: panel
+            property: "pm"
+            easing.type: Easing.BezierSpline
+        }
+
+        readonly property real bw: blockW * pb
+        readonly property real bh: blockH * pb
+        readonly property real mw: fullW * pm
+        readonly property real mh: fullH * pm
+        function shapeFor(w, h) {
+            return Shapes.flapPath({
+                W: panel.width,
+                H: panel.height,
+                F: 0,
+                B: 0,
+                x: 0,
+                y: panel.height - h,
+                w: w,
+                h: h,
+                top: false,
+                bottom: true,
+                left: true,
+                right: false,
+                rb: Theme.panelRadius,
+                re: Theme.earRadius
+            });
+        }
+
+        // both shapes in one colour: the menu grows out of the corner over the block
+        Shape {
+            anchors.fill: parent
+            visible: panel.pb > 0.001 || panel.pm > 0.001
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: -1
+                strokeColor: "transparent"
+                fillColor: panel.fillColor
+                PathSvg {
+                    path: panel.shapeFor(panel.bw, panel.bh)
+                }
+            }
+            ShapePath {
+                strokeWidth: -1
+                strokeColor: "transparent"
+                fillColor: panel.fillColor
+                PathSvg {
+                    path: panel.shapeFor(panel.mw, panel.mh)
+                }
+            }
+        }
+
+        // what the menu shows of its content
+        Item {
+            y: panel.height - height
+            width: panel.mw
+            height: panel.mh
+            clip: true
+            visible: panel.pm > 0.001
+            HoverHandler {
+                id: menuHover
+            }
+            Item {
+                id: menuBody
+                width: panel.fullW
+                height: panel.fullH
+                y: parent.height - height
+                opacity: Math.max(0, Math.min(1, (panel.pm - 0.3) / 0.7))
+            }
+        }
+
+        // the block: its place in the corner is also where the pointer brings it out
+        Item {
+            y: panel.height - height
+            width: panel.blockW
+            height: panel.blockH
+            HoverHandler {
+                id: blockHover
+            }
+            Item {
+                y: parent.height - height
+                width: panel.bw
+                height: panel.bh
+                clip: true
+                Item {
+                    id: blockBody
+                    width: panel.blockW
+                    height: panel.blockH
+                    y: parent.height - height
+                    opacity: Math.max(0, Math.min(1, (panel.pb - 0.3) / 0.7))
+                }
+            }
+            // a click on the block opens the menu, or closes it
+            MouseArea {
+                id: blockMouse
+                anchors.fill: parent
+                enabled: panel.pb > 0.5
+                cursorShape: Qt.PointingHandCursor
+                onClicked: panel.expanded = !panel.expanded
+            }
+        }
+    }
+
+    CornerPanel {
+        id: powerPanel
+        anchors.fill: parent
+        z: 40
+        active: Config.lockPowerButtons && !view.lock.unlocked && view.asking === ""
+        fillColor: view.glass
+        // the shell's sizes: rows 47, circles 32, 12 between circle and label, about 15
+        // all round, the bar's height under the rows (where the power button is)
+        readonly property real rowH: Theme.px(47)
+        readonly property real ringSize: Theme.px(32)
+        readonly property real gap: Theme.px(12)
+        readonly property real padLeft: Theme.edge + Theme.px(12)
+        readonly property real padRight: Theme.px(15)
+        readonly property real padTop: Theme.px(9)
+        readonly property real rowW: ringSize + gap + view.powerLabelW + Theme.px(16)
+        blockW: Theme.px(8) + Theme.px(32) + Theme.px(10)
+        blockH: Theme.bar
+        fullW: padLeft + rowW + padRight
+        fullH: padTop + view.powerActions.length * rowH + Theme.px(4) + Theme.bar
+
+        // the block: the shell's power button (the logo, or the power sign: the Settings
+        // app's "Use Frameshell logo as power button")
+        block: RingButton {
+            x: Theme.px(8)
+            y: Math.round((Theme.bar - height) / 2)
+            width: Theme.px(32)
+            icon: Store.powerLogo ? "power-logo" : "power"
+            iconSize: Store.powerLogo ? Theme.px(16) : Theme.px(18)
+            iconColor: Config.frameColors.text
+            outline: false
+            offColor: "transparent"
+            hoverColor: "transparent"
+            interactive: false
+            down: powerPanel.blockPressed
+        }
+
+        Column {
+            x: powerPanel.padLeft
+            y: powerPanel.padTop
+            width: powerPanel.rowW
+
+            Repeater {
+                model: view.powerActions
+
+                Item {
+                    id: row
+                    required property var modelData
+                    required property int index
+                    readonly property color tint: modelData.red ? Config.frameColors.warning : Config.frameColors.text
+                    readonly property real cellH: height - 1
+                    width: powerPanel.rowW
+                    height: powerPanel.rowH
+
+                    // hover highlight behind the circle and the label
+                    Rectangle {
+                        y: Theme.px(2)
+                        width: parent.width
+                        height: row.cellH - 2 * Theme.px(2)
+                        radius: Theme.px(10)
+                        color: Config.frameColors.controlBackground
+                        opacity: rowArea.containsMouse ? 1 : 0
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: Theme.durFast
+                            }
+                        }
+                    }
+                    // the icon on a soft grey circle; under the pointer it fills (white,
+                    // red for Shut down) and the icon turns dark
+                    RingButton {
+                        y: Math.round((row.cellH - height) / 2)
+                        width: powerPanel.ringSize
+                        icon: row.modelData.icon
+                        iconSize: Theme.px(16)
+                        iconColor: row.tint
+                        onColor: row.tint
+                        fillOnHover: true
+                        outline: false
+                        edge: true
+                        offColor: Config.frameColors.controlBackground
+                        interactive: false
+                        hot: rowArea.containsMouse
+                        down: rowArea.pressed
+                    }
+                    Txt {
+                        x: powerPanel.ringSize + powerPanel.gap
+                        y: Math.round((row.cellH - height) / 2)
+                        text: row.modelData.label
+                        font.pixelSize: Theme.px(15)
+                        font.weight: Font.Medium
+                        color: row.tint
+                    }
+                    // thin line between the rows
+                    Rectangle {
+                        visible: row.index < view.powerActions.length - 1
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: 1
+                        color: Config.frameColors.divider
+                    }
+                    MouseArea {
+                        id: rowArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            powerPanel.expanded = false;
+                            view.ask(row.modelData.ask);
+                        }
+                    }
+                }
+            }
+        }
+
+    }
+
+    // the open menu: a click anywhere else closes it (like the shell's popups)
+    MouseArea {
+        anchors.fill: parent
+        z: 39
+        enabled: powerPanel.expanded
+        onClicked: {
+            powerPanel.expanded = false;
+            passwordField.forceActiveFocus();
+        }
+    }
+
+    // keys that reach the view: the "Restart?" / "Shut down?" card's, else back to the field
     Keys.onPressed: event => {
         // "Restart?" / "Shut down?": Esc says no, Enter goes ahead, other keys do nothing
         if (view.asking !== "") {
@@ -587,426 +1002,223 @@ Item {
             event.accepted = true;
             return;
         }
-        if (view.lock.loginVisible)
+        if (view.lock.unlocked || passwordField.activeFocus)
             return;
-        view.lock.showLogin();
-        event.accepted = true;
-    }
-
-    // ── login state: the card ─────────────────────────────────────────────
-    Item {
-        id: loginState
-        anchors.fill: parent
-        visible: view.lock.loginVisible
-        opacity: visible ? 1 : 0
-        z: 10
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 400
-            }
-        }
-
-        onVisibleChanged: {
-            if (visible) {
-                passwordField.forceActiveFocus();
-            } else {
-                passwordField.text = "";
-                view.forceActiveFocus();
-            }
-        }
-
-        SequentialAnimation {
-            id: shakeAnimation
-            loops: 2
-            readonly property real cx: (loginState.width - loginCard.width) / 2
-            PropertyAnimation {
-                target: loginCard
-                property: "x"
-                from: shakeAnimation.cx
-                to: shakeAnimation.cx - view.px(10)
-                duration: 50
-                easing.type: Easing.InOutQuad
-            }
-            PropertyAnimation {
-                target: loginCard
-                property: "x"
-                from: shakeAnimation.cx - view.px(10)
-                to: shakeAnimation.cx + view.px(10)
-                duration: 50
-                easing.type: Easing.InOutQuad
-            }
-            PropertyAnimation {
-                target: loginCard
-                property: "x"
-                from: shakeAnimation.cx + view.px(10)
-                to: shakeAnimation.cx
-                duration: 50
-                easing.type: Easing.InOutQuad
-            }
-            onStopped: view.lock.failed = false
-        }
-
-        Connections {
-            target: view.lock
-            function onShake() {
-                passwordField.text = "";
-                passwordField.forceActiveFocus();
-                shakeAnimation.restart();
-            }
-        }
-
-        Rectangle {
-            id: loginCard
-            width: view.px(380)
-            // grows when "Caps Lock is on" shows
-            height: view.px(480 + (capsLockIndicator.visible ? 40 : 0))
-            x: (parent.width - width) / 2
-            y: (parent.height - view.px(480)) / 2
-            color: view.lock.failed ? view.lock.errorColor : view.lock.baseColor
-            opacity: 0.7
-            radius: view.px(32)
-
-            Behavior on color {
-                ColorAnimation {
-                    duration: 200
-                }
-            }
-            Behavior on height {
-                NumberAnimation {
-                    duration: 300
-                    easing.type: Easing.InOutQuad
-                }
-            }
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: view.px(40)
-                spacing: view.px(15)
-
-                // avatar: the picture, or the first letter of the user name
-                Item {
-                    Layout.preferredWidth: view.px(120)
-                    Layout.preferredHeight: view.px(120)
-                    Layout.alignment: Qt.AlignHCenter
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: view.lock.surfaceColor
-                        radius: width / 2
-                        visible: avatar.status !== Image.Ready
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: view.lock.user.charAt(0).toUpperCase()
-                            color: view.accent
-                            font.pixelSize: view.px(48)
-                            font.family: view.activeFontBold
-                            font.weight: Font.Bold
-                        }
-                    }
-
-                    ClippingRectangle {
-                        anchors.fill: parent
-                        radius: width / 2
-                        color: "transparent"
-                        visible: avatar.status === Image.Ready
-
-                        Image {
-                            id: avatar
-                            anchors.fill: parent
-                            source: view.lock.avatar.length > 0 ? "file://" + view.lock.avatar + "?" + view.lock.avatarStamp : ""
-                            fillMode: Image.PreserveAspectCrop
-                            sourceSize.width: view.px(240)
-                            sourceSize.height: view.px(240)
-                            smooth: true
-                            mipmap: true
-                        }
-                    }
-                }
-
-                // the name (real name from /etc/passwd, like SDDM)
-                Item {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: userNameLabel.width + view.px(40)
-                    Layout.preferredHeight: userNameLabel.height + view.px(20)
-                    Layout.topMargin: view.px(10)
-
-                    Text {
-                        id: userNameLabel
-                        anchors.centerIn: parent
-                        text: view.lock.shownName
-                        color: "white"
-                        font.pixelSize: view.px(24)
-                        font.weight: Font.Bold
-                        font.family: view.activeFontRegular
-                    }
-                }
-
-                // the session (on the login screen you can pick it; here it is the running one)
-                Rectangle {
-                    visible: view.lock.sessionCount > 1
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: view.px(180)
-                    Layout.preferredHeight: view.px(36)
-                    color: view.lock.surfaceColor
-                    radius: view.px(18)
-                    border.width: Math.max(1, view.px(1))
-                    border.color: view.lock.surfaceVariantColor
-
-                    RowLayout {
-                        anchors.centerIn: parent
-                        spacing: view.px(8)
-                        Text {
-                            visible: view.iconsLoaded
-                            text: "󰟀"
-                            color: view.accent
-                            font.pixelSize: view.px(16)
-                            font.family: iconFont.name
-                        }
-                        Text {
-                            text: view.lock.sessionName
-                            color: "white"
-                            font.pixelSize: view.px(13)
-                            font.weight: Font.Medium
-                        }
-                    }
-                }
-
-                TextField {
-                    id: passwordField
-                    Layout.topMargin: view.px(30)
-                    Layout.fillWidth: true
-                    // always as tall as the font's line: the dots (which can come from a
-                    // taller font) never make it grow
-                    Layout.preferredHeight: Math.ceil(fieldMetrics.height) + topPadding + bottomPadding
-                    echoMode: TextInput.Password
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: TextInput.AlignVCenter
-                    padding: view.px(4)            // Qt's default (Fusion) padding, scaled
-                    font.family: view.fieldFont
-                    font.pixelSize: view.px(18)
-                    color: "white"
-                    enabled: !view.lock.loggingIn
-                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-
-                    background: Rectangle {
-                        color: view.lock.surfaceColor
-                        radius: view.px(16)
-                        border.width: passwordField.activeFocus ? view.px(2) : 0
-                        border.color: view.field
-                        opacity: passwordField.enabled ? 1.0 : 0.5
-                    }
-
-                    FontMetrics {
-                        id: fieldMetrics
-                        font: passwordField.font
-                    }
-
-                    Text {
-                        text: "Enter Password"
-                        color: "gray"
-                        font.family: view.fieldFont
-                        font.pixelSize: view.px(16)
-                        visible: !passwordField.text
-                        anchors.centerIn: parent
-                        opacity: 0.5
-                    }
-
-                    onAccepted: view.lock.submit(text)
-                    Keys.onEscapePressed: view.lock.hideLogin()
-                    // Caps Lock turns on when it is pressed but off only when it is let go
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_CapsLock)
-                            view.lock.checkCapsLock();
-                    }
-                    Keys.onReleased: event => {
-                        if (event.key === Qt.Key_CapsLock)
-                            view.lock.checkCapsLock();
-                    }
-                }
-
-                Text {
-                    id: capsLockIndicator
-                    text: "Caps Lock is on"
-                    color: view.accent
-                    font.pixelSize: view.px(14)
-                    font.family: view.activeFontRegular
-                    font.weight: Font.Medium
-                    Layout.alignment: Qt.AlignHCenter
-                    // fades in and out; it leaves the card (which then shrinks) only once
-                    // it has faded out
-                    opacity: view.lock.capsLock ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: 200
-                        }
-                    }
-                }
-
-                RoundButton {
-                    id: loginButton
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: view.px(64)
-                    Layout.preferredHeight: view.px(64)
-                    focusPolicy: Qt.NoFocus
-                    enabled: !view.lock.loggingIn
-
-                    contentItem: Text {
-                        text: view.lock.loggingIn ? "⋯" : "→"
-                        color: view.lock.loggingIn ? "white" : view.lock.accentTextColor
-                        font.pixelSize: view.px(32)
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-
-                    background: Rectangle {
-                        color: view.lock.loggingIn ? view.lock.surfaceVariantColor : (loginButton.pressed ? Qt.darker(view.field, 1.1) : view.field)
-                        radius: width / 2
-                        opacity: view.lock.loggingIn ? 0.5 : 1.0
-                    }
-
-                    onClicked: view.lock.submit(passwordField.text)
-                }
-
-                Item {
-                    Layout.fillHeight: true
-                }
-            }
+        passwordField.forceActiveFocus();
+        if (event.key !== Qt.Key_Escape)
+            view.fieldShown = true;
+        if (event.text.length > 0 && event.text.charCodeAt(0) >= 32 && passwordField.enabled) {
+            passwordField.insert(passwordField.cursorPosition, event.text);
+            event.accepted = true;
         }
     }
 
-    // ── "Restart?" / "Shut down?" ─────────────────────────────────────────
-    // drawn like the shell's (modules/PowerConfirm.qml): a black card in the middle
-    // over the dimmed lock screen, in the shell's font and the frame's colours
+    // ── "Restart?" / "Shut down?" / "Log out?" ───────────────────────────
+    // drawn exactly like the shell's (modules/PowerConfirm.qml, components/IslandSheet.qml):
+    // the same title, text and buttons, no icon - a black sheet that grows down out of the middle of the top edge - like the shell's
+    // island with auto hide, there being no notch here - with concave ears where it meets
+    // the edge, the shell's sheet timing (out fast, a soft landing; back into the edge like
+    // a panel), its content fading in once it is most of the way out. The clock steps
+    // aside while it is out (`p`), as the island's top row does for the shell's sheets.
+    // No dimming: a click anywhere else says no.
     Item {
         id: askCard
         readonly property bool open: view.asking !== "" && !view.lock.unlocked
         anchors.fill: parent
         z: 200
-        visible: opacity > 0
-        opacity: open ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation {
-                duration: askCard.open ? Theme.durSmall : Theme.durFast
-                easing.type: Easing.OutCubic
-            }
-        }
+        visible: shown
 
-        // dimmed lock screen; a click outside the card says no
-        Rectangle {
-            anchors.fill: parent
-            color: "black"
-            opacity: 0.35
+        // 0 = in the edge, 1 = out
+        property real p: 0
+        onOpenChanged: {
+            askAnim.stop();
+            askAnim.to = open ? 1 : 0;
+            askAnim.duration = open ? Theme.durSheet : Theme.durClose;
+            askAnim.easing.bezierCurve = open ? Theme.curveSheet : Theme.curveAccel;
+            askAnim.start();
         }
+        NumberAnimation {
+            id: askAnim
+            target: askCard
+            property: "p"
+            easing.type: Easing.BezierSpline
+        }
+        readonly property bool shown: p > 0.001
+
+        // the shape: from nothing in the middle of the top edge to the sheet's size; its
+        // width keeps the screen's odd/even-ness, so it rests on whole pixels
+        readonly property real openW: Shapes.sameParity(askBox.width, width)
+        readonly property real fw: openW * p
+        readonly property real fh: askBox.height * p
+        readonly property real fx: (width - fw) / 2
+        readonly property string sheetPath: Shapes.flapPath({
+            W: askCard.width,
+            H: askCard.height,
+            F: 0,
+            B: 0,
+            x: askCard.fx,
+            y: 0,
+            w: askCard.fw,
+            h: askCard.fh,
+            top: true,
+            bottom: false,
+            left: false,
+            right: false,
+            rb: Theme.panelRadius,
+            re: Theme.earRadius
+        })
+
+        // a click outside the sheet says no
         MouseArea {
             anchors.fill: parent
             enabled: askCard.open
             onPressed: view.cancelAsk()
         }
 
-        Rectangle {
-            id: askBox
-            readonly property real pad: Theme.px(24)
-            width: Theme.px(380)
-            height: askColumn.height + 2 * pad
-            anchors.centerIn: parent
-            radius: Theme.px(26)
-            color: Config.frameColors.background
-            scale: askCard.open ? 1 : 0.96
-            Behavior on scale {
-                NumberAnimation {
-                    duration: Theme.durSmall
-                    easing.type: Easing.OutCubic
-                }
-            }
+        // soft shadow: a blurred copy of the shape, as under the shell's sheets
+        Item {
+            anchors.fill: parent
+            visible: Config.shadows && Config.shadowStrength > 0 && askCard.shown
+            opacity: Shapes.clamp(askCard.p / 0.25, 0, 1)
 
-            // swallow clicks so they do not reach the backdrop
-            MouseArea {
+            ShaderEffectSource {
+                id: askShadowSource
                 anchors.fill: parent
+                sourceItem: askShape
+                textureSize: Qt.size(Math.max(1, width / 2), Math.max(1, height / 2))
+                live: parent.visible
+                visible: false
             }
+            MultiEffect {
+                anchors.fill: parent
+                source: askShadowSource
+                shadowEnabled: true
+                shadowColor: "#000000"
+                shadowOpacity: Math.min(1, Config.shadowStrength)
+                shadowBlur: 1.0
+                blurMax: 64
+                shadowVerticalOffset: Theme.px(3)
+                shadowHorizontalOffset: 0
+            }
+        }
 
-            Column {
-                id: askColumn
-                x: askBox.pad
-                y: askBox.pad
-                width: askBox.width - 2 * askBox.pad
-                spacing: Theme.px(10)
+        Shape {
+            id: askShape
+            anchors.fill: parent
+            visible: askCard.sheetPath.length > 0
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: -1
+                strokeColor: "transparent"
+                fillColor: view.glass
+                PathSvg {
+                    path: askCard.sheetPath
+                }
+            }
+        }
 
-                Icon {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    size: Theme.px(30)
-                    name: view.askKind.icon
-                    color: Config.frameColors.text
+        // what the sheet shows of its content: a body of the full size, cut off at the
+        // sheet while it grows, so nothing moves or reflows inside
+        Item {
+            id: askClip
+            x: Math.round(askCard.fx)
+            width: Math.round(askCard.fw)
+            height: Math.round(askCard.fh)
+            clip: true
+            opacity: Shapes.clamp((askCard.p - 0.3) / 0.5, 0, 1)
+            visible: opacity > 0.01
+
+            Item {
+                id: askBox
+                readonly property real pad: Theme.px(24)
+                x: Math.round((askCard.width - askCard.openW) / 2) - askClip.x
+                width: Theme.px(380)
+                height: askColumn.height + 2 * pad
+
+                // swallow clicks so they do not reach the backdrop
+                MouseArea {
+                    anchors.fill: parent
                 }
-                Txt {
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    text: view.askKind.title
-                    color: Config.frameColors.text
-                    font.pixelSize: Theme.px(24)
-                    font.family: Theme.fontDisplay
-                    font.weight: Font.Medium
-                }
-                Txt {
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    text: view.askKind.text
-                    wrapMode: Text.Wrap
-                    color: Config.frameColors.textSecondary
-                    font.pixelSize: Theme.px(17)
-                }
-                Item {
-                    width: 1
-                    height: Theme.px(8)
-                }
-                Row {
-                    width: parent.width
+
+                Column {
+                    id: askColumn
+                    x: askBox.pad
+                    y: askBox.pad
+                    width: askBox.width - 2 * askBox.pad
                     spacing: Theme.px(10)
 
-                    Repeater {
-                        model: [false, true]          // Cancel, then Restart / Shut down
+                    // only the title on top, like the shell's (no icon)
+                    Txt {
+                        width: parent.width
+                        height: Theme.px(30)
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignHCenter
+                        text: view.askKind.title
+                        color: Config.frameColors.text
+                        font.pixelSize: Theme.px(24)
+                        font.family: Theme.fontDisplay
+                        font.weight: Font.Medium
+                    }
+                    Txt {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: view.askKind.text
+                        wrapMode: Text.Wrap
+                        color: Config.frameColors.textSecondary
+                        font.pixelSize: Theme.px(17)
+                    }
+                    Item {
+                        width: 1
+                        height: Theme.px(8)
+                    }
+                    Row {
+                        width: parent.width
+                        spacing: Theme.px(10)
 
-                        Rectangle {
-                            id: askButton
-                            required property bool modelData
-                            readonly property bool primary: modelData
-                            width: (parent.width - parent.spacing) / 2
-                            height: Theme.px(42)
-                            radius: Theme.px(14)
-                            color: primary ? Config.frameColors.text : (askArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground)
-                            border.width: primary ? 0 : Theme.outlineW
-                            border.color: Theme.outlineColor
-                            scale: askArea.pressed ? 0.97 : 1
-                            Behavior on color {
-                                ColorAnimation {
-                                    duration: Theme.durFast
-                                }
-                            }
-                            Behavior on scale {
-                                NumberAnimation {
-                                    duration: Theme.durFast
-                                }
-                            }
+                        Repeater {
+                            model: [false, true]          // Cancel, then Restart / Shut down
 
-                            Txt {
-                                anchors.centerIn: parent
-                                text: askButton.primary ? view.askKind.button : "Cancel"
-                                color: askButton.primary ? Config.frameColors.background : Config.frameColors.text
-                                font.pixelSize: Theme.px(17)
-                                font.weight: Font.Medium
-                            }
-                            MouseArea {
-                                id: askArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                enabled: askCard.open
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (askButton.primary)
-                                        view.confirmAsk();
-                                    else
-                                        view.cancelAsk();
+                            Rectangle {
+                                id: askButton
+                                required property bool modelData
+                                readonly property bool primary: modelData
+                                width: (parent.width - parent.spacing) / 2
+                                height: Theme.px(38)
+                                radius: Theme.px(14)
+                                color: primary ? Config.frameColors.text : (askArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground)
+                                border.width: primary ? 0 : Theme.outlineW
+                                border.color: Theme.outlineColor
+                                scale: askArea.pressed ? 0.97 : 1
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: Theme.durFast
+                                    }
+                                }
+                                Behavior on scale {
+                                    NumberAnimation {
+                                        duration: Theme.durFast
+                                    }
+                                }
+
+                                Txt {
+                                    anchors.centerIn: parent
+                                    text: askButton.primary ? view.askKind.button : "Cancel"
+                                    color: askButton.primary ? Config.frameColors.background : Config.frameColors.text
+                                    font.pixelSize: Theme.px(17)
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    id: askArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: askCard.open
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (askButton.primary)
+                                            view.confirmAsk();
+                                        else
+                                            view.cancelAsk();
+                                    }
                                 }
                             }
                         }

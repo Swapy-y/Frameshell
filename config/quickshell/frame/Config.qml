@@ -91,28 +91,16 @@ Singleton {
     property bool appearanceRead: false
 
     // Switches of the Settings app kept in ~/.local/state/frameshell/experimental.json (below) -
-    // the Appearance page's (Frame overlay and its cards for the media / sliders, the island's
-    // icons and the app switcher), the Island page's (10 workspaces, Island popups), the Dock
-    // page's (Clean dock) and the Experimental page's (Click to expand). dynamicPopups is on until
-    // you switch it off, the
-    // others off until you switch them on:
-    //   frameOverlay      "Frame overlay": a dark frame round the left, top and right edges of
-    //                     the screen (Theme.frame), the island and the panels growing out of
-    //                     it. Off (framelessOutline below): no frame - the wallpaper reaches
-    //                     those edges and only the screen's four corners stay rounded off;
-    //                     the island moves up into the frame's place and keeps its shape
-    //                     (Theme.notchShift), and so do the panels on the left, top and
-    //                     right edges (Theme.frameShift). Switched, the frame glides away / back
-    //                     (Theme.frameless)
+    // the Appearance page's (its cards for the media / sliders, the island's icons and the
+    // app switcher), the Island page's (10 workspaces),
+    // the Dock page's (Clean dock) and the Experimental page's (Click to expand) - all off
+    // until you switch them on:
     //   tenWorkspaces     workspaces up to 10: SUPER + Left / Right go on past the 5th, SUPER + 6 ... 9
     //                     and 0 go to 6 ... 10. The island keeps five pills: the 5th, always the
     //                     lighter grey of a workspace without tiling, stands for 5 ... 10 and is
     //                     the big white one on any of them (services/Spaces.qml). hyprland.lua
     //                     reads it when Hyprland starts; the shell hands a change to Hyprland
     //                     right away (modules/HyprSync.qml)
-    //   dynamicPopups     the pop-ups (launcher, app switcher, Wi-Fi / Bluetooth card, "Shut
-    //                     down?", the password dialog, the emoji picker) grow out of the
-    //                     island; off: cards in the middle of the screen (components/IslandSheet.qml)
     //   cleanDock         the bar's power button (bottom left) and date (bottom right) only show
     //                     while the pointer is on their corner (or their panel is open); a click
     //                     opens the power menu / calendar as always (modules/BottomBar.qml)
@@ -143,10 +131,13 @@ Singleton {
     //                     smaller text under the app name (Firefox: the tab you are on), so two
     //                     windows of one app can be told apart (modules/Switcher.qml,
     //                     components/AppRow.qml; switcherWindowInfo below is the other way round)
-    property alias frameOverlay: experimental.frameOverlay
-    readonly property bool framelessOutline: !frameOverlay        // no frame (what the shapes go by)
+    // No frame round the left, top and right edges of the screen: the wallpaper reaches them
+    // and only the screen's four corners are rounded off; the island and the panels on those
+    // edges sit a frame's width further out, keeping their shape (Theme.notchShift /
+    // frameShift). What the shapes go by - always true now (the Settings app's "Frame
+    // overlay", which drew a dark frame there, is gone).
+    readonly property bool framelessOutline: true
     property alias tenWorkspaces: experimental.tenWorkspaces
-    property alias dynamicPopups: experimental.dynamicPopups
     property alias cleanDock: experimental.cleanDock
     property alias detailedMedia: experimental.detailedMedia
     property alias flatSliders: experimental.flatSliders
@@ -232,6 +223,33 @@ Singleton {
     property bool shadows: true
     property real shadowStrength: 0.6       // 0 = invisible ... 1 = strong
 
+    // ── Speech to text (hold Super + Backspace) ────────────────────────────
+    // Hold SUPER + Backspace and talk; let go and what you said is typed into the window
+    // you are in (services/Speech.qml). OpenAI's Whisper turns it into text, run on this
+    // computer by whisper.cpp (the whisper-cpp package; GPU through ggml-vulkan) - nothing
+    // is sent anywhere. Switch it off in the Settings app (Speech to text).
+
+    // The Whisper model: the file ggml-<speechModel>.bin in speechModelDir. Get another one
+    // with  ~/.config/quickshell/frame/scripts/speech-model.sh <name>  (--list shows them).
+    //   "large-v3-turbo-q5_0"  547 MB, very accurate, quick with a GPU (the default)
+    //   "small" / "small.en"   466 MB, good, quick on the CPU too
+    //   "base" / "base.en"     142 MB, quickest, less accurate
+    // (".en": English only, a little better at it; the others ~100 languages)
+    property string speechModel: "large-v3-turbo-q5_0"
+    property string speechModelDir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/frameshell/whisper"
+    // The language you speak: "en", "pl", "de", "fr" ... or "auto" to detect it each time
+    // (short phrases are sometimes taken for another language - one fixed is surer).
+    property string speechLanguage: "en"
+    // Seconds the model stays loaded after you last used it (the next time is quicker);
+    // it loads again on the next SUPER + Backspace, while you talk. 0 = load it every time.
+    property int speechKeepLoaded: 300
+    // A space after the text, so the next one you say doesn't stick to it.
+    property bool speechSpace: true
+    // How dark the rest of the screen gets while you talk: 0 = not at all, 1 = black.
+    property real speechDim: 0.45
+    // The longest you can talk in one go, in seconds (then it is typed as if you let go).
+    property int speechMaxSeconds: 120
+
     // ── Animations ─────────────────────────────────────────────────────────
 
     // 1 = normal, 2 = twice as fast, 0.5 = twice as slow, 0 = no animations.
@@ -280,8 +298,8 @@ Singleton {
     property real popupScale: 1
 
     // Rows shown before the list becomes scrollable. Fewer apps = a smaller panel.
-    property int switcherMaxRows: 6
-    property int launcherMaxRows: 8
+    property int switcherMaxRows: 5
+    property int launcherMaxRows: 6
 
     // ── Notifications ──────────────────────────────────────────────────────
 
@@ -306,16 +324,16 @@ Singleton {
 
     // ── Lock screen (Super+Escape, "Lock" in the power menu, after 5 min idle) ──
 
-    // The lock screen is the Pixie login screen, drawn by the shell. It takes
-    // the wallpaper and fonts from this SDDM theme folder (install.sh puts Pixie
-    // there) and, like the login screen, the login colours - the same in every
-    // colour theme (loginCard ... below: the shell writes them into the
-    // folder's theme.conf.user, which wins over its theme.conf). Without the
-    // folder: the desktop wallpaper and those colours.
+    // The lock screen is the login screen (frameshell's Apple-style rework of
+    // Pixie), drawn by the shell. It takes the wallpaper and fonts from this SDDM
+    // theme folder (install.sh puts it there) and, like the login screen, the
+    // login colours - the same in every colour theme (loginCard ... below: the
+    // shell writes them into the folder's theme.conf.user, which wins over its
+    // theme.conf). Without the folder: the desktop wallpaper and those colours.
     property string lockTheme: "/usr/share/sddm/themes/pixie"
 
-    // Suspend / restart / shut down buttons at the top right, like Pixie.
-    // false = hide them, so nobody can turn the computer off while it is locked.
+    // The power menu that grows out of the bottom-left corner (Shut down, Restart,
+    // Log out). false = none, so nobody can turn the computer off while it is locked.
     property bool lockPowerButtons: true
 
     // ── Colours ────────────────────────────────────────────────────────────
@@ -345,7 +363,7 @@ Singleton {
             controlBackground: "#2a2a2a",     // buttons (Cancel, Done ...), text fields, round icons, a switch when off, a selected row
             controlHover: "#313131",          // a button under the pointer
             controlDisabled: "#3a3a3a",       // a button that cannot be used yet (Wi-Fi's Join before a password is typed)
-            border: "#313131",                // the edge of the frame's shapes, the on-screen keyboard and the screenshot screen's menu (with Follow theme); the big icon on a Settings page
+            border: "#313131",                // the edge of the frame's shapes and the screenshot screen's menu (with Follow theme); the big icon on a Settings page
             divider: "#313131",               // the thin lines between rows (the power menu, the calendar's weekdays, the emoji picker)
             // text
             text: "#ffffff",                  // text and icons
@@ -667,22 +685,23 @@ Singleton {
     readonly property color warning: themeColor(theme, "warning")
     // the login screen (SDDM, Pixie) and the lock screen: the same in every colour theme
     // (Noir's); the shell writes them into the Pixie folder's theme.conf.user
-    readonly property color loginCard: "#000000"            // the card (the password field: a little lighter)
-    readonly property color loginText: "#ffffff"            // its text
-    readonly property color loginAccent: "#ffffff"          // the avatar letter, the session icon
+    readonly property color loginCard: "#000000"            // the background of the password field, buttons, menus
+    readonly property color loginText: "#ffffff"            // the name, the password dots, the menus' text
+    readonly property color loginAccent: "#ffffff"          // what the colours below fall back to
     readonly property color loginClockHours: "#ffffff"      // the clock's hours
     readonly property color loginClockMinutes: "#ffffff"    // the clock's minutes
-    readonly property color loginCornerText: "#c4c4c4"      // the date and the power icons and labels in the top corners
-    readonly property color loginField: "#060606"           // the password field's border and the round button
-    readonly property color loginButtonArrow: "#ffffff"     // the arrow on the round button
-    readonly property color loginErrorCard: "#0e0606"       // the card after a wrong password (it shakes)
+    readonly property color loginCornerText: "#c4c4c4"      // not used any more (the corner panels take the frame's colours)
+    readonly property color loginField: "#060606"           // not used any more (the field has no arrow button)
+    readonly property color loginButtonArrow: "#ffffff"     // not used any more
+    readonly property color loginErrorCard: "#0e0606"       // not used any more (a wrong password leaves the notch black)
 
     // ── the frame's colours ──────────────────────────────────────────────
     // The frame, the island, the bar and the panels that slide out of them (Overlay.qml:
     // the quick note, the clipboard, the sliders, the notifications, the power menu, the
     // calendar ...) are one colour in every theme: #000000, their edge too (no border of
-    // another colour). In them #060606 is the buttons, fields and rows (and the thin lines)
-    // and #1a1a1a the unlit parts of icons - Noir's. Only their text and icons (`text`), a
+    // another colour). In them #060606 is the buttons and rows (and the thin lines), #040404
+    // the quick note's and the clipboard's fields and entries (`fieldBackground`), and
+    // #1a1a1a the unlit parts of icons - Noir's. Only their text and icons (`text`), a
     // notification's text (`notificationText`) and the sliders (`sliderFill`) follow the theme. So do the launcher and the app switcher,
     // which grow out of the island (components/IslandSheet.qml). Everything else - the
     // Settings app, the pop-ups - keeps the theme's colours. The keys are the themes' (see
@@ -693,6 +712,9 @@ Singleton {
             divider: "#060606",
             controlBackground: "#060606",
             cardBackground: "#060606",
+            fieldBackground: "#040404",       // the quick note's text, the clipboard's search field and entries
+            fieldHover: "#090909",            // a clipboard entry under the pointer
+            fieldOutline: "#0c0c0c",          // the 1 px line round those fields
             controlHover: "#0c0c0c",
             controlDisabled: "#3a3a3a",
             textSecondary: "#8c8c8c",
@@ -729,9 +751,8 @@ Singleton {
     // the colours for something in `window`: the frame's in the frame (Overlay.qml's window
     // says so: framePalette), the theme's anywhere else - components/ use it as
     //    readonly property var pal: Config.paletteFor(QsWindow.window)
-    // the cards in the middle of the screen (Wi-Fi / Bluetooth, "Shut down?", the password
-    // dialog, the emoji picker) are black like the frame, in every theme: their fill, see-through
-    // with the shell's blur like Config.surface
+    // black like the frame, in every theme, see-through with the shell's blur like
+    // Config.surface (the Wi-Fi / Bluetooth card's fading edge, modules/NetPopup.qml)
     readonly property color frameSurface: Qt.rgba(0, 0, 0, shellAlpha)
 
     function paletteFor(window) {
@@ -786,33 +807,20 @@ Singleton {
         }
     }
 
-    // the switches above (Appearance, Island, Dock): frameOverlay /
-    // tenWorkspaces ... above
+    // the switches above (Appearance, Island, Dock): tenWorkspaces ... above
     FileView {
         path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/frameshell/experimental.json"
         printErrors: false
-        // read before anything is drawn: the frame and the notch never change shape at start
+        // read before anything is drawn: the island's switches never change at start
         blockLoading: true
         atomicWrites: true
         onAdapterUpdated: writeAdapter()
-        onLoaded: {
-            // the switch used to be the other way round ("Frameless overlay", on at first):
-            // switched off back then, the frame is kept - once (framelessOutline is then put
-            // back to its old default, so it never does it again)
-            if (!experimental.framelessOutline) {
-                experimental.framelessOutline = true;
-                experimental.frameOverlay = true;
-            }
-            config.experimentalRead = true;
-        }
+        onLoaded: config.experimentalRead = true
         onLoadFailed: config.experimentalRead = true
 
         adapter: JsonAdapter {
             id: experimental
-            property bool frameOverlay: false
-            property bool framelessOutline: true        // only read: the old switch (onLoaded)
             property bool tenWorkspaces: false
-            property bool dynamicPopups: true
             property bool cleanDock: false
             property bool detailedMedia: false
             property bool flatSliders: false

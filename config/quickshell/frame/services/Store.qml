@@ -39,6 +39,9 @@ import qs
 //    showAllWallpapers the Settings app's Wallpaper page ("Show all wallpapers"): the wallpaper
 //                      switcher and the Wallpaper page list the pictures of every theme, not
 //                      only the theme in use's (services/Wallpapers.qml)
+//    speechDisabled    the Settings app's Speech to text page ("Disable speech to text"):
+//                      holding SUPER + Backspace does nothing and nothing of it runs
+//                      (services/Speech.qml)
 // ═══════════════════════════════════════════════════════════════════════════
 Singleton {
     id: root
@@ -60,6 +63,7 @@ Singleton {
     property alias iconPack: adapter.iconPack
     property alias powerLogo: adapter.powerLogo
     property alias showAllWallpapers: adapter.showAllWallpapers
+    property alias speechDisabled: adapter.speechDisabled
 
     // While holdWrites is true a change is not written at once: a preset sets several of them in
     // one go (services/Presets.qml), then calls write() - see Config.holdWrites for why.
@@ -102,6 +106,7 @@ Singleton {
             property string iconPack: ""
             property bool powerLogo: true
             property bool showAllWallpapers: false
+            property bool speechDisabled: false
         }
     }
 }

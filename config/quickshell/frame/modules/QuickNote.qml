@@ -126,8 +126,10 @@ Panel {
         width: Theme.noteW - 2 * root.edge
         height: root.contentH - root.titleBlock - root.edge
         radius: Theme.px(12)
-        color: Config.frameColors.controlBackground
-        // (no outline: a field, not a button)
+        color: Config.frameColors.fieldBackground
+        // a field's thin line (not the buttons' outline: "No outline buttons" leaves it)
+        border.width: 1
+        border.color: Config.frameColors.fieldOutline
 
         // a click anywhere on the card (around the text too) starts typing at the end
         MouseArea {

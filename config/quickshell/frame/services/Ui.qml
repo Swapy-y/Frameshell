@@ -23,7 +23,7 @@ Singleton {
     property bool revealed: false
     property bool revealInstant: false
 
-    property string netPage: ""             // "wifi" / "bluetooth": the card in the middle of the screen (modules/NetPopup.qml)
+    property string netPage: ""             // "wifi" / "bluetooth": the card out of the island (modules/NetPopup.qml)
     property bool wallpaperOpen: false      // the wallpaper switcher in the island (SUPER + CTRL + Left / Right, modules/Island.qml)
     property bool themeOpen: false          // the theme switcher in the island (SUPER + CTRL + Up / Down, the same place)
     property bool settingsOpen: false       // the Settings app's window (modules/Settings.qml)

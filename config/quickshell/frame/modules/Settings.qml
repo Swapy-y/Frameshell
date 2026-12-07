@@ -63,9 +63,8 @@ import "../components/search.js" as Search
 //  (Config.clickToExpand - the island and the hover panels peek, a click opens them).
 //  experimental.json keeps the switches of the Appearance page's sections
 //  (Config.detailedMedia, flatSliders, minimalSliders, detailedBattery, glowingIcons,
-//  noButtonOutline, lessSwitcherInfo), the Experimental page's (clickToExpand) and four
-//  more: the Appearance page's "Frame overlay" (Config.frameOverlay), the Island page's "10 workspaces"
-//  (tenWorkspaces) and "Island popups" (dynamicPopups), and the Dock page's "Clean dock"
+//  noButtonOutline, lessSwitcherInfo), the Experimental page's (clickToExpand) and two
+//  more: the Island page's "10 workspaces" (tenWorkspaces) and the Dock page's "Clean dock"
 //  (cleanDock) - all of them are part of a preset (services/Presets.qml).
 // ═══════════════════════════════════════════════════════════════════════════
 Scope {
@@ -91,7 +90,7 @@ Scope {
             name: "Island",
             icon: "set-island",
             description: "The notch at the top of the screen and what it shows when you hover it.",
-            keywords: "notch auto hide disable disabled off remove workspace workspaces 10 ten pill pills more popups pop-ups popup dynamic launcher switcher middle centre center",
+            keywords: "notch auto hide disable disabled off remove workspace workspaces 10 ten pill pills more",
             settings: [
                 {
                     key: "islandDisabled",
@@ -109,12 +108,6 @@ Scope {
                     owner: "config",
                     name: "10 workspaces",
                     description: "Go on past the 5th workspace up to the 10th: Super + Left / Right at the edge, Super + 6 ... 9 and 0. The island keeps five pills - the 5th is lighter and stands for workspaces 5 to 10."
-                },
-                {
-                    key: "dynamicPopups",
-                    owner: "config",
-                    name: "Island popups",
-                    description: "The pop-ups slide down out of the island - the app launcher, the app switcher, Wi-Fi and Bluetooth, Shut down / Restart / Log out, the password dialog and the emoji picker. Off: they open in the middle of the screen."
                 }
             ]
         },
@@ -195,8 +188,8 @@ Scope {
             key: "appearance",
             name: "Appearance",
             icon: "set-appearance",
-            description: "The border round the windows, the frame, the rounding of the corners, the gap round the windows, the media controls and the sliders, the island's icons, the power button, the app switcher and the app icons.",
-            keywords: "border width thickness outline ring frame frameless overlay edge edges window look corner corners rounding round rounded radius gap gaps space spacing margin padding icon icons pack theme yamis adwaita papirus app apps power button logo frameshell media music player controls detailed time times length flat square sliders slider bar ends minimal minimalistic sound volume brightness block battery seamless gap signal glow glowing shine halo island icons button buttons outline outlines border edge line no less app switcher alt tab window title tab info details names",
+            description: "The border round the windows, the rounding of the corners, the gap round the windows, the media controls and the sliders, the island's icons, the power button, the app switcher and the app icons.",
+            keywords: "border width thickness outline ring edge edges window look corner corners rounding round rounded radius gap gaps space spacing margin padding icon icons pack theme yamis adwaita papirus app apps power button logo frameshell media music player controls detailed time times length flat square sliders slider bar ends minimal minimalistic sound volume brightness block battery seamless gap signal glow glowing shine halo island icons button buttons outline outlines border edge line no less app switcher alt tab window title tab info details names",
             settings: [
                 {
                     key: "windowBorder",
@@ -206,12 +199,6 @@ Scope {
                     unit: "px",
                     name: "Window border",
                     description: "The ring round every window - light on the focused one, dark on the others."
-                },
-                {
-                    key: "frameOverlay",
-                    owner: "config",
-                    name: "Frame overlay",
-                    description: "A dark frame round the left, top and right edges of the screen, the island and the blocks on the edges growing out of it. Off: the wallpaper reaches the edges and only the corners stay rounded."
                 },
                 {
                     key: "cornerRounding",
@@ -387,6 +374,20 @@ Scope {
                     key: "screenshotFollowTheme",
                     name: "Follow theme",
                     description: "The screenshot screen in the colours of the theme in use, the line round the area in the focused window's border colour. Off: Noir's black and white in every theme."
+                }
+            ]
+        },
+        {
+            key: "speech",
+            name: "Speech to text",
+            icon: "set-speech",
+            description: "Hold Super + Backspace and talk. Let go, and what you said is typed into the window you are in - worked out on this computer, nothing is sent anywhere.",
+            keywords: "speech text voice dictation dictate talk speak microphone mic whisper transcribe transcription typing ai model offline backspace",
+            settings: [
+                {
+                    key: "speechDisabled",
+                    name: "Disable speech to text",
+                    description: "Super + Backspace does nothing, and nothing of it runs in the background."
                 }
             ]
         },
@@ -883,13 +884,17 @@ Scope {
                 // The thumbnails of the Wallpaper and Theme pages are as big as in a window that
                 // fills half the screen beside another one (tiled); a wider window (maximized,
                 // fullscreen) fits more of them in a row, not bigger ones. halfCard: the width
-                // of a page's card in such a window - half the screen less the frame's sides
-                // (Theme.inset), the gaps round and between the windows (Config.windowGap) and
-                // the window border; less the sidebar and the margins.
-                readonly property real windowGap: Math.max(0, Config.windowGap)
+                // of a page's card in such a window - half the screen less the gaps round and
+                // between the windows and the window border; less the sidebar and the margins.
+                // The gap, the border and the frame are the ones the shell comes with (15 px,
+                // 2 px, no frame), not the ones set now: a few pixels more room (a smaller Window
+                // gap) fitted one more thumbnail in a row, and then all of them and the whole
+                // page got smaller. So the Appearance page's settings never resize this.
+                readonly property real refGap: 15
+                readonly property real refBorder: 2
                 readonly property real halfCard: {
                     const s = win.screen || Quickshell.screens[0];
-                    const halfWindow = ((s ? s.width : 1920) - 2 * Theme.inset - 3 * windowGap) / 2 - 2 * Math.max(0, Config.windowBorder);
+                    const halfWindow = ((s ? s.width : 1920) - 3 * refGap) / 2 - 2 * refBorder;
                     return Math.max(Theme.px(200), Math.floor(halfWindow) - 3 * pad - sideW);
                 }
                 // the thumbnails' card: its margin, the gap between them, their width (as in a
@@ -2718,7 +2723,7 @@ Scope {
                 }
 
                 // ── Profile (System) ─────────────────────────────────────
-                // Your picture and your name, as the lock and login screen show them
+                // Your picture and your name,
                 // (services/Profile.qml). Change picture opens a file dialog: the picture is
                 // cut square in the middle, 512 px, and saved to ~/.face and the login
                 // screen's copy. With a picture set, a red bin on a dark circle sits in its
@@ -2958,7 +2963,7 @@ Scope {
                             Txt {
                                 width: parent.width
                                 elide: Text.ElideRight
-                                text: Profile.busy ? Profile.busyText : (pcard.editing ? "The name on the lock and login screen." : Profile.user)
+                                text: Profile.busy ? Profile.busyText : (pcard.editing ? "Your full name." : Profile.user)
                                 font.pixelSize: Theme.px(13)
                                 font.weight: Font.Medium
                                 color: Config.textSecondary

@@ -29,11 +29,10 @@ Singleton {
     }
 
     // ── frame ──────────────────────────────────────────────────────────────
-    // A dark frame round the left, top and right of the screen (`edge` wide): the
-    // Settings app's "Frame overlay" (Appearance, Config.frameOverlay). Off (at first;
-    // Config.framelessOutline) there is none: the wallpaper reaches those edges and only
-    // the screen's corners are rounded off; the bar, the notch and the panels stay dark
-    // shapes.
+    // No dark frame round the left, top and right of the screen (Config.framelessOutline,
+    // always on): the wallpaper reaches those edges and only the screen's corners are
+    // rounded off; the bar, the notch and the panels stay dark shapes. The sizes below
+    // still describe the frame they would hang from (`edge` wide), so they keep their shape.
     readonly property int edge: Math.max(2, px(3))        // the strip along the left / top / right edges: the dark frame - or, frameless, only a place that reacts to the pointer (the hot corners and edges)
     readonly property int bar: px(42)                     // dark bar at the bottom
     readonly property int cornerRadius: Config.cornerRadius
@@ -46,10 +45,9 @@ Singleton {
     // fills that pixel. Its colour is the frame's (Config.frameColors.border).
     readonly property int border: 1
 
-    // 0 = the frame, 1 = frameless (Config.framelessOutline: "Frame overlay" off). Flipping
-    // the Settings app's switch glides from one to the other: the frame narrows away into the screen's edges
-    // (or grows back out of them) and the island moves with it. What windows keep free
-    // (inset, notchShiftTo: Reserve.qml) switches at once, so they move only once.
+    // 0 = the frame, 1 = frameless (Config.framelessOutline - always 1 now: the Settings
+    // app's "Frame overlay" switch is gone). Kept as a number, as everything is measured
+    // from it.
     property real frameless: Config.framelessOutline ? 1 : 0
     Behavior on frameless {
         NumberAnimation {
@@ -70,7 +68,7 @@ Singleton {
 
     // How far the panels (components/Panel.qml: the sliders, the colour picker, the
     // clipboard, the quick note, the calendar, the power menu ...) move towards the left /
-    // top / right edge they sit on with "Frame overlay" off, like the island
+    // top / right edge they sit on without a frame, like the island
     // (notchShift): the frame they grow out of is gone, so they move into its place and
     // keep their shape exactly - the same panel, a frame's width further out - instead of
     // their concave curves growing out to the edge of the screen. 0 with the frame.
@@ -100,7 +98,7 @@ Singleton {
     // components/shapes.js). 324 x 38 at 1080p.
     readonly property int notchW: px(324)
     readonly property int notchH: px(38)
-    // How far the island moves up with "Frame overlay" off: the frame it hangs from is
+    // How far the island moves up without a frame: the frame it would hang from is
     // gone, so the notch - and everything in it, open or closed - moves up into its place
     // (the frame's `edge`) and keeps its shape exactly, instead of growing up to the edge.
     // 0 with the frame.

@@ -1,260 +1,56 @@
 import QtQuick
 import QtQuick.Shapes
-import Quickshell
-import Quickshell.Io
-import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs
 import qs.services
 import qs.components
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  OnScreenKeyboard.qml - the on-screen keyboard (SUPER + \): an English (US)
-//  keyboard floating over the windows, in the middle near the bottom of the
-//  screen with the focused window.
+//  keyboard that grows up out of the dock in the middle of the bottom edge, like
+//  the shell's other panels (components/Panel.qml): black like the frame, rounded
+//  top corners, concave ears where it meets the bar. In notch mode (the dock is a
+//  notch, Store.dockNotch) it grows out of the bottom edge round the dock's notch,
+//  the dock's apps under the keys; with the dock hidden (auto hide, Disable dock)
+//  straight out of the bottom edge. It rides up and down with the dock as it comes
+//  out and goes.
 //
-//  A click on a key types it into the focused window, as if pressed on the
-//  keyboard; held, it repeats (at the Settings app's Repeat delay / rate).
-//  The keyboard never takes the focus itself and is not a window Hyprland
-//  tiles: everything beside it stays clickable, so click the window you want
-//  to type into, then the keys.
-//  Shift, Ctrl and Alt hold for the next key (click again to let go), Caps
-//  stays until clicked again. The key next to the arrows hides the keyboard,
-//  like SUPER + \ again.
-//
-//  The keys go to Hyprland (hl.dsp.send_shortcut: the key with Shift / Ctrl /
-//  Alt, to the window with the keyboard focus), so it needs hyprland.lua (Lua
-//  Hyprland).
-//
-//  Started by hyprland.lua with an event on Hyprland's socket
-//  ("custom>>frameshell-osk toggle"), or by hand:
-//    qs -c frame ipc call keyboard toggle | open | close
+//  It is drawn in the overlay (Overlay.qml) on the screen with the focused window;
+//  what the keys do - and the keys themselves - is services/Osk.qml. The keyboard
+//  never takes the focus and is not a window Hyprland tiles: everything beside it
+//  stays clickable, so click the window you want to type into, then the keys.
 // ═══════════════════════════════════════════════════════════════════════════
-Scope {
+Panel {
     id: root
 
-    property bool open: false
-    property string screenName: ""          // the screen it is on
+    property string screenName: ""          // the screen of this overlay
+    // how far the dock comes up from the bottom edge (Overlay.qml's dockTop: the bar, the
+    // notch, or only the frame while it hides): the keys sit on top of it
+    property real dockTop: Theme.bar
+    // notch mode: how wide the dock's notch is - the keyboard is never narrower, so the
+    // notch stays inside it
+    property real dockNotchW: 0
 
-    // the modifiers held for the next key
-    property bool shift: false
-    property bool caps: false
-    property bool ctrl: false
-    property bool alt: false
+    open: Osk.open && Osk.screenName === screenName
+    attachBottom: true
+    // it follows the dock at once (the dock has its own animation)
+    resizeDuration: 0
 
-    // ── the keys: 15 units wide, five rows ───────────────────────────────
-    //   k      the key (an xkb key name: Hyprland finds it on the keyboard layout)
-    //   l / s  its label, and with Shift
-    //   kind   "char" (types something), "key" (Esc, Enter, arrows ...), "shift", "caps",
-    //          "ctrl", "alt", "hide"
-    //   icon   drawn instead of a label (KeyIcon below)
-    //   w      width in units (1 = a letter)
-    readonly property var rows: {
-        function chars(list) {
-            return list.map(c => ({
-                        k: c[0],
-                        l: c[1],
-                        s: c[2],
-                        kind: "char",
-                        letter: false,
-                        w: 1
-                    }));
-        }
-        function letters(str) {
-            return str.split("").map(c => ({
-                        k: c,
-                        l: c,
-                        s: c.toUpperCase(),
-                        kind: "char",
-                        letter: true,
-                        w: 1
-                    }));
-        }
-        function key(k, w, extra) {
-            return Object.assign({
-                k: k,
-                l: "",
-                s: "",
-                kind: "key",
-                letter: false,
-                w: w
-            }, extra || {});
-        }
-        return [chars([["grave", "`", "~"], ["1", "1", "!"], ["2", "2", "@"], ["3", "3", "#"], ["4", "4", "$"], ["5", "5", "%"], ["6", "6", "^"], ["7", "7", "&"], ["8", "8", "*"], ["9", "9", "("], ["0", "0", ")"], ["minus", "-", "_"], ["equal", "=", "+"]]).concat([key("BackSpace", 2, {
-                    icon: "backspace"
-                })]), [key("Tab", 1.5, {
-                    icon: "tab"
-                })].concat(letters("qwertyuiop"), chars([["bracketleft", "[", "{"], ["bracketright", "]", "}"], ["backslash", "\\", "|"]])).map((c, i) => i === 13 ? Object.assign({}, c, {
-                        w: 1.5
-                    }) : c), [key("", 1.75, {
-                    kind: "caps",
-                    icon: "caps"
-                })].concat(letters("asdfghjkl"), chars([["semicolon", ";", ":"], ["apostrophe", "'", "\""]]), [key("Return", 2.25, {
-                        icon: "enter"
-                    })]), [key("", 2.5, {
-                    kind: "shift",
-                    icon: "shift"
-                })].concat(letters("zxcvbnm"), chars([["comma", ",", "<"], ["period", ".", ">"], ["slash", "/", "?"]]), [key("Up", 1.25, {
-                        icon: "up"
-                    }), key("", 1.25, {
-                        kind: "shift",
-                        icon: "shift"
-                    })]), [key("Escape", 1.25, {
-                    l: "Esc",
-                    s: "Esc"
-                }), key("", 1.25, {
-                    kind: "ctrl",
-                    l: "Ctrl",
-                    s: "Ctrl"
-                }), key("", 1.25, {
-                    kind: "alt",
-                    l: "Alt",
-                    s: "Alt"
-                }), key("space", 6.25), key("", 1.25, {
-                    kind: "hide",
-                    icon: "hide"
-                }), key("Left", 1.25, {
-                    icon: "left"
-                }), key("Down", 1.25, {
-                    icon: "down"
-                }), key("Right", 1.25, {
-                    icon: "right"
-                })]];
-    }
+    readonly property real unit: Theme.px(46)          // one key and the gap after it
+    readonly property real gap: Theme.px(6)
+    readonly property real keyH: Theme.px(44)
+    readonly property real pad: Theme.px(16)           // round the keys (above the dock too)
+    readonly property real keysW: Osk.unitsWide * unit - gap
+    readonly property real keysH: Osk.rows.length * keyH + (Osk.rows.length - 1) * gap
 
-    // every key with its place: {key, row, x (units)}
-    readonly property var keys: {
-        const out = [];
-        for (let r = 0; r < rows.length; r++) {
-            let x = 0;
-            for (const k of rows[r]) {
-                out.push({
-                    key: k,
-                    row: r,
-                    x: x
-                });
-                x += k.w;
-            }
-        }
-        return out;
-    }
-
-    function show() {
-        const names = Quickshell.screens.map(s => s.name);
-        const fm = Hyprland.focusedMonitor;
-        screenName = fm && names.indexOf(fm.name) >= 0 ? fm.name : (names.length ? names[0] : "");
-        open = true;
-    }
-
-    function hide() {
-        open = false;
-        held.stop();
-        shift = false;
-        ctrl = false;
-        alt = false;
-    }
-
-    function toggle() {
-        if (open)
-            hide();
-        else
-            show();
-    }
-
-    // a letter in capitals (Caps or Shift, not both)
-    readonly property bool upper: caps !== shift
-
-    // the modifiers to send with a key: a letter gets Shift for a capital (Caps only without
-    // Ctrl / Alt: Ctrl + C stays Ctrl + C), anything else with Shift held
-    function modsFor(k) {
-        const m = [];
-        if (k.letter ? (ctrl || alt ? shift : upper) : shift)
-            m.push("SHIFT");
-        if (ctrl)
-            m.push("CTRL");
-        if (alt)
-            m.push("ALT");
-        return m.join(" ");
-    }
-
-    // the key to the window with the keyboard focus (through Hyprland)
-    function send(mods, name) {
-        if (Hyprland.usingLua)
-            Hyprland.dispatch('hl.dsp.send_shortcut({ mods = "' + mods + '", key = "' + name + '" })');
-    }
-
-    // a key pressed: a modifier switches, any other key is sent (and lets go of Shift / Ctrl / Alt)
-    function press(k) {
-        if (k.kind === "shift") {
-            shift = !shift;
-        } else if (k.kind === "caps") {
-            caps = !caps;
-        } else if (k.kind === "ctrl") {
-            ctrl = !ctrl;
-        } else if (k.kind === "alt") {
-            alt = !alt;
-        } else if (k.kind === "hide") {
-            hide();
-        } else {
-            const mods = modsFor(k);
-            send(mods, k.k);
-            shift = false;
-            ctrl = false;
-            alt = false;
-            // held: it repeats, with the same modifiers (Esc does not)
-            if (k.k !== "Escape" && Config.repeatRate > 0) {
-                held.mods = mods;
-                held.name = k.k;
-                held.interval = Math.max(100, Math.round(Config.repeatDelay));
-                held.restart();
-            }
-        }
-    }
-
-    // a held key repeating
-    Timer {
-        id: held
-        property string mods: ""
-        property string name: ""
-        repeat: true
-        onTriggered: {
-            interval = Math.max(10, Math.round(1000 / Config.repeatRate));
-            root.send(mods, name);
-        }
-    }
-
-    IpcHandler {
-        target: "keyboard"
-
-        function toggle(): void {
-            root.toggle();
-        }
-
-        function open(): void {
-            root.show();
-        }
-
-        function close(): void {
-            root.hide();
-        }
-    }
-
-    // SUPER + \ (hyprland.lua): "custom>>frameshell-osk toggle"
-    Connections {
-        target: Hyprland
-
-        function onRawEvent(event) {
-            if (event.name === "custom" && event.data === "frameshell-osk toggle")
-                root.toggle();
-        }
-    }
+    contentW: Math.max(keysW + 2 * pad, dockNotchW)
+    contentH: pad + keysH + pad + dockTop
 
     // a key's picture: 18 x 18, drawn with lines
     component KeyIcon: Item {
         id: ki
 
         property string name: ""
-        property color tint: Config.text
+        property color tint: Config.frameColors.text
         property bool filled: false
         readonly property var paths: ({
                 "backspace": "M6.5 4 L16 4 L16 14 L6.5 14 L2 9 Z M8.8 6.8 L13.2 11.2 M13.2 6.8 L8.8 11.2",
@@ -271,6 +67,11 @@ Scope {
 
         implicitWidth: Theme.px(18)
         implicitHeight: Theme.px(18)
+        // drawn as a picture: a Shape lying wholly outside the panel's clip can still be
+        // drawn, so while the panel grows the icons of keys not yet uncovered would float
+        // beside it - a layer is clipped like any picture
+        layer.enabled: true
+        layer.smooth: true
 
         Shape {
             width: 18
@@ -293,113 +94,58 @@ Scope {
         }
     }
 
-    // one window per screen, only the one on root.screenName shows
-    Variants {
-        model: Quickshell.screens
+    // the keys, in the middle of the panel above the dock
+    Item {
+        id: keyArea
+        x: Math.round((root.w - width) / 2)
+        y: root.pad
+        width: root.keysW
+        height: root.keysH
 
-        PanelWindow {
-            id: win
-            required property var modelData
-            readonly property bool here: modelData.name === root.screenName
-            // room for the shadow round the card: CardShadow reaches its blur + its offset down
-            // (Theme.pop(34) + Theme.pop(8)) past the card
-            readonly property real shadowPad: Theme.pop(34) + Theme.pop(8) + Theme.px(4)
-            // the card's lower edge is this far above the bottom of the screen; the room for its
-            // shadow below it comes out of that (all of it, unless it is less)
-            readonly property real lift: Theme.insetBottom + Theme.px(48)
-            readonly property real below: Math.min(shadowPad, lift)
-
-            screen: modelData
-            // Hyprland fades it in and out (hyprland.lua, "frame-osk-fade"): the whole window as
-            // one - card, keys, shadow and the blur behind it together
-            visible: here && root.open
-
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "frame-osk"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None     // the keys go to the focused window
-            exclusionMode: ExclusionMode.Ignore
-            color: "transparent"
-            // only the bottom edge: Hyprland centres it from left to right
-            anchors.bottom: true
-            margins.bottom: lift - below
-            implicitWidth: card.width + 2 * shadowPad
-            implicitHeight: shadowPad + card.height + below
-
-            // only the card takes clicks (not its shadow)
-            mask: Region {
-                item: card
-            }
+        Repeater {
+            model: Osk.keys
 
             Rectangle {
-                id: card
+                id: keyItem
+                required property var modelData
+                readonly property var k: modelData.key
+                readonly property bool latched: Osk.latched(k)
+                readonly property color ink: latched ? Config.frameColors.background : Config.frameColors.text
 
-                readonly property real unit: Theme.px(46)          // one key and the gap after it
-                readonly property real gap: Theme.px(6)
-                readonly property real keyH: Theme.px(44)
-                readonly property real pad: Theme.px(12)
+                x: modelData.x * root.unit
+                y: modelData.row * (root.keyH + root.gap)
+                width: k.w * root.unit - root.gap
+                height: root.keyH
+                radius: Theme.px(10)
+                // the frame's buttons: dark on the black, a modifier that is on white
+                color: latched ? Config.frameColors.text : (keyMouse.pressed ? Config.frameColors.inactive : (keyMouse.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground))
+                border.width: latched ? 0 : Theme.outlineW
+                border.color: Theme.outlineColor
 
-                x: win.shadowPad
-                y: win.shadowPad
-                width: 2 * pad + 15 * unit - gap
-                height: 2 * pad + 5 * keyH + 4 * gap
-                radius: Theme.px(20)
-                color: Config.surface               // see-through with the shell's blur
-                border.width: Theme.border
-                border.color: Config.border
-
-                // soft shadow (follows the card while it fades)
-                Loader {
-                    z: -1
-                    anchors.fill: parent
-                    active: Config.shadows && Config.shadowStrength > 0
-                    source: "../components/CardShadow.qml"
+                Txt {
+                    visible: !keyItem.k.icon
+                    anchors.centerIn: parent
+                    text: Osk.label(keyItem.k)
+                    color: keyItem.ink
+                    font.pixelSize: keyItem.k.kind === "char" ? Theme.px(17) : Theme.px(14)
+                    font.weight: Font.Medium
+                }
+                KeyIcon {
+                    visible: !!keyItem.k.icon
+                    anchors.centerIn: parent
+                    name: keyItem.k.icon || ""
+                    tint: keyItem.ink
+                    filled: keyItem.latched
                 }
 
-                Repeater {
-                    model: root.keys
-
-                    Rectangle {
-                        id: keyItem
-                        required property var modelData
-                        readonly property var k: modelData.key
-                        // a modifier that is on
-                        readonly property bool latched: (k.kind === "shift" && root.shift) || (k.kind === "caps" && root.caps) || (k.kind === "ctrl" && root.ctrl) || (k.kind === "alt" && root.alt)
-                        readonly property color ink: latched ? Config.background : Config.text
-
-                        x: card.pad + modelData.x * card.unit
-                        y: card.pad + modelData.row * (card.keyH + card.gap)
-                        width: k.w * card.unit - card.gap
-                        height: card.keyH
-                        radius: Theme.px(10)
-                        color: latched ? Config.text : (keyArea.pressed ? Config.inactive : (keyArea.containsMouse ? Config.controlHover : Config.controlBackground))
-                        border.width: latched ? 0 : Theme.outlineW
-                        border.color: Theme.outlineColor
-
-                        Txt {
-                            visible: !keyItem.k.icon
-                            anchors.centerIn: parent
-                            text: keyItem.k.kind !== "char" ? keyItem.k.l : (keyItem.k.letter ? (root.upper ? keyItem.k.s : keyItem.k.l) : (root.shift ? keyItem.k.s : keyItem.k.l))
-                            color: keyItem.ink
-                            font.pixelSize: keyItem.k.kind === "char" ? Theme.px(17) : Theme.px(14)
-                            font.weight: Font.Medium
-                        }
-                        KeyIcon {
-                            visible: !!keyItem.k.icon
-                            anchors.centerIn: parent
-                            name: keyItem.k.icon || ""
-                            tint: keyItem.ink
-                            filled: keyItem.latched
-                        }
-
-                        MouseArea {
-                            id: keyArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onPressed: root.press(keyItem.k)
-                            onReleased: held.stop()
-                            onCanceled: held.stop()
-                        }
-                    }
+                MouseArea {
+                    id: keyMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: root.open
+                    onPressed: Osk.press(keyItem.k)
+                    onReleased: Osk.release()
+                    onCanceled: Osk.release()
                 }
             }
         }

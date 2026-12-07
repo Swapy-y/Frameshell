@@ -7,10 +7,10 @@ import qs.components
 // ═══════════════════════════════════════════════════════════════════════════
 //  AuthDialog.qml - the password dialog for apps that need admin rights
 //  (pkexec, saving a system file, installing software). It is drawn like the
-//  launcher: a black rounded card that grows out of the island
-//  (components/IslandSheet.qml), or with Island popups off (Config.dynamicPopups)
-//  sits in the middle of the screen over a dimmed desktop, with only the lock, "Authentication required", the password field
-//  and the two buttons (the password is asked for the account polkit picks).
+//  launcher: a black card that grows out of the island
+//  (components/IslandSheet.qml), with only "Authentication required" (no icon,
+//  like the other pop-ups), the password field and the two buttons (the password
+//  is asked for the account polkit picks).
 //
 //  Type the password and press Enter (or Authenticate); Esc or Cancel says no.
 //  A wrong password shakes the card and you can try again.
@@ -126,38 +126,28 @@ Scope {
                 focusTimer.restart();
         }
 
-        // dimmed desktop; it catches every click while the dialog is open
-        Rectangle {
+        // it catches every click while the dialog is open
+        MouseArea {
             anchors.fill: parent
-            color: "black"
-            opacity: root.open && sheet.centered ? 0.35 : 0      // (out of the island: no dimming)
-            Behavior on opacity {
-                Anim {
-                    duration: root.open ? Theme.durSmall : Theme.durFast
-                }
-            }
-            MouseArea {
-                anchors.fill: parent
-                onPressed: input.forceActiveFocus()
-            }
+            onPressed: input.forceActiveFocus()
         }
 
-        // the card: out of the island, or in the middle (Island popups, components/IslandSheet.qml)
+        // the card, out of the island (components/IslandSheet.qml)
         IslandSheet {
             id: sheet
             open: root.open
             sheetW: card.width
             sheetH: sheet.contentTop + card.height
-            cardRadius: Theme.px(22)
 
             Item {
                 id: card
 
-                readonly property real pad: Theme.px(20)
+                // the sizes of the other pop-ups ("Shut down?", the Wi-Fi / Bluetooth card)
+                readonly property real pad: Theme.px(24)
                 readonly property real innerW: width - 2 * pad
                 property real shakeX: 0
 
-                width: Theme.px(360)
+                width: Theme.px(380)
                 height: column.height + 2 * pad
                 x: Math.round(shakeX)
                 y: sheet.contentTop
@@ -185,20 +175,16 @@ Scope {
                     x: card.pad
                     y: card.pad
                     width: card.innerW
-                    spacing: Theme.px(8)
+                    spacing: Theme.px(10)
 
-                    Icon {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        size: Theme.px(26)
-                        name: "lock"
-                        color: Config.text
-                    }
-
+                    // only the title on top, like the other pop-ups (no icon)
                     Txt {
                         width: parent.width
+                        height: Theme.px(30)
+                        verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignHCenter
                         text: "Authentication required"
-                        font.pixelSize: Theme.px(20)
+                        font.pixelSize: Theme.px(24)
                         font.family: Theme.fontDisplay
                         font.weight: Font.Medium
                     }
@@ -266,7 +252,7 @@ Scope {
 
                     Row {
                         width: parent.width
-                        spacing: Theme.px(8)
+                        spacing: Theme.px(10)
 
                         Repeater {
                             model: [
@@ -280,8 +266,8 @@ Scope {
                                 readonly property bool usable: !modelData.primary || (input.text.length > 0 && !root.busy)
 
                                 width: (parent.width - parent.spacing) / 2
-                                height: Theme.px(36)
-                                radius: Theme.px(12)
+                                height: Theme.px(38)
+                                radius: Theme.px(14)
                                 color: modelData.primary
                                     ? Config.text
                                     : (buttonArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground)
@@ -308,7 +294,7 @@ Scope {
                                     anchors.centerIn: parent
                                     text: button.modelData.label
                                     color: button.modelData.primary ? Config.frameColors.background : Config.text
-                                    font.pixelSize: Theme.px(15)
+                                    font.pixelSize: Theme.px(17)
                                     font.weight: Font.Medium
                                 }
 

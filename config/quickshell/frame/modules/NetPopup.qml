@@ -8,16 +8,16 @@ import qs.components
 // ═══════════════════════════════════════════════════════════════════════════
 //  NetPopup.qml - the Wi-Fi / Bluetooth card. The Wi-Fi and Bluetooth buttons
 //  of the island open it (Ui.netPage). Drawn like "Shut down?": a black card
-//  that grows out of the island (components/IslandSheet.qml), or with Dynamic
-//  popups off (Config.dynamicPopups) sits in the middle of the screen over a
-//  dimmed desktop. Esc, "Done" or a click
-//  outside the card closes it.
+//  that grows out of the island (components/IslandSheet.qml). Esc, "Done" or a
+//  click outside the card closes it.
 //
-//  Wi-Fi:      on/off switch, the cable connection (if any), then the networks:
+//  On top only the title, with the on/off switch on its right.
+//
+//  Wi-Fi:      the cable connection (if any), then the networks:
 //              connected first, saved ones, then by signal. Click a network to
 //              connect (a password field opens when it needs one), click the
 //              connected one to disconnect; saved networks show "Forget" on hover.
-//  Bluetooth:  on/off switch, then the devices: connected, paired, then new ones
+//  Bluetooth:  the devices: connected, paired, then new ones
 //              found while the card is open. Click to connect / disconnect; a new
 //              device is paired first (put it in pairing mode), then trusted.
 //
@@ -106,30 +106,19 @@ Scope {
             }
         }
 
-        // dimmed desktop; a click outside the card closes it
-        Rectangle {
+        // a click outside the card closes it
+        MouseArea {
             anchors.fill: parent
-            color: "black"
-            opacity: root.open && sheet.centered ? 0.35 : 0      // (out of the island: no dimming)
-            Behavior on opacity {
-                Anim {
-                    duration: root.open ? Theme.durSmall : Theme.durFast
-                }
-            }
-            MouseArea {
-                anchors.fill: parent
-                enabled: root.open
-                onPressed: root.close()
-            }
+            enabled: root.open
+            onPressed: root.close()
         }
 
-        // the card: out of the island, or in the middle (Island popups, components/IslandSheet.qml)
+        // the card, out of the island (components/IslandSheet.qml)
         IslandSheet {
             id: sheet
             open: root.open
             sheetW: card.width
             sheetH: sheet.contentTop + card.height
-            cardRadius: Theme.px(26)
 
             Item {
                 id: card
@@ -150,60 +139,34 @@ Scope {
                     onPressed: keys.forceActiveFocus()
                 }
 
-                // ── icon, title, what is connected, the on/off switch ─────────
-                Column {
+                // ── the title, with the on/off switch on its right ────────────
+                Item {
                     id: top
                     x: root.pad
                     y: root.pad
                     width: root.listW
-                    spacing: Theme.px(10)
-
-                    Item {
-                        width: parent.width
-                        height: Theme.px(30)
-
-                        // the island's icons: Wi-Fi is wider than tall, Bluetooth taller than wide
-                        Icon {
-                            anchors.centerIn: parent
-                            size: root.page === "wifi" ? Theme.px(36) : Theme.px(30)
-                            name: root.page === "wifi" ? "wifi" : "bluetooth"
-                            color: Config.text
-                        }
-
-                        Toggle {
-                            anchors.right: parent.right
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: root.page === "wifi" ? wifiPage.hasDevice : btPage.ready
-                            enabled: root.page === "wifi" ? wifiPage.hasDevice && wifiPage.w.hardwareEnabled : btPage.ready && !btPage.b.busy
-                            checked: root.page === "wifi" ? wifiPage.hasDevice && wifiPage.w.enabled : btPage.on
-                            onToggled: on => {
-                                if (root.page === "wifi")
-                                    wifiPage.w.setEnabled(on);
-                                else
-                                    btPage.b.setEnabled(on);
-                            }
-                        }
-                    }
+                    height: Theme.px(30)
 
                     Txt {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
+                        anchors.centerIn: parent
                         text: root.page === "wifi" ? "Wi-Fi" : "Bluetooth"
                         font.pixelSize: Theme.px(24)
                         font.family: Theme.fontDisplay
                         font.weight: Font.Medium
                     }
 
-                    Txt {
-                        readonly property string summary: root.page === "wifi" ? wifiPage.summary : btPage.summary
-                        width: parent.width
-                        visible: summary.length > 0
-                        horizontalAlignment: Text.AlignHCenter
-                        text: summary
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        color: Config.frameColors.textSecondary
-                        font.pixelSize: Theme.px(17)
+                    Toggle {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.page === "wifi" ? wifiPage.hasDevice : btPage.ready
+                        enabled: root.page === "wifi" ? wifiPage.hasDevice && wifiPage.w.hardwareEnabled : btPage.ready && !btPage.b.busy
+                        checked: root.page === "wifi" ? wifiPage.hasDevice && wifiPage.w.enabled : btPage.on
+                        onToggled: on => {
+                            if (root.page === "wifi")
+                                wifiPage.w.setEnabled(on);
+                            else
+                                btPage.b.setEnabled(on);
+                        }
                     }
                 }
 
@@ -248,8 +211,6 @@ Scope {
                         readonly property real extraH: wifiPage.ready ? (w.askNet !== null ? Theme.px(46) : 0) + (w.errorNet !== null && w.errorText.length > 0 ? Theme.px(22) : 0) : 0
                         readonly property real listH: Math.min(wifiList.contentHeight, root.maxListH + extraH)
                         readonly property real wantH: listH + (message.length > 0 ? Theme.px(34) : 0)
-                        // under the title: what you are connected to
-                        readonly property string summary: !ready ? "" : w.current !== null ? "Connected to " + w.current.name : w.wiredConnected ? "Connected by cable" : !hasDevice ? "" : !w.enabled ? "Off" : "Not connected"
 
                         ListView {
                             id: wifiList
@@ -462,15 +423,6 @@ Scope {
                         readonly property var devs: on ? b.devices : []
                         readonly property real listH: Math.min(btList.contentHeight, root.maxListH + (ready && b.errorDev !== null && b.errorText.length > 0 ? Theme.px(22) : 0))
                         readonly property real wantH: listH + (message.length > 0 ? Theme.px(34) : 0)
-                        // under the title: what is connected
-                        readonly property string summary: {
-                            if (!ready)
-                                return "";
-                            if (!on)
-                                return "Off";
-                            const c = b.connectedDevices;
-                            return c.length === 1 ? "Connected to " + b.label(c[0]) : c.length > 1 ? c.length + " devices connected" : "On";
-                        }
 
                         ListView {
                             id: btList
@@ -550,7 +502,7 @@ Scope {
                     x: root.pad
                     y: pages.y + pages.height + Theme.px(18)
                     width: root.listW
-                    height: Theme.px(42)
+                    height: Theme.px(38)
                     radius: Theme.px(14)
                     color: doneArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground
                     border.width: Theme.outlineW

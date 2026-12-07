@@ -11,8 +11,7 @@ import "../components/emoji.js" as Emoji
 // ═══════════════════════════════════════════════════════════════════════════
 //  EmojiPicker.qml - the emoji picker (SUPER + .): the launcher's look, a grid
 //  of emoji under a search field, on the screen with the focused window - out of
-//  the island like the launcher, or a card in the middle (Island popups off,
-//  components/IslandSheet.qml).
+//  the island like the launcher (components/IslandSheet.qml).
 //
 //  Type to search, by name and by keywords ("heart", "thumbsup", "flag
 //  poland"; several words must all match). The arrow keys move through the
@@ -307,13 +306,12 @@ Scope {
                 }
             }
 
-            // the card: out of the island, or in the middle (Island popups, components/IslandSheet.qml)
+            // the card, out of the island (components/IslandSheet.qml)
             IslandSheet {
                 id: sheet
                 open: root.open && win.here
                 sheetW: panel.width
                 sheetH: sheet.contentTop + panel.height
-                cardRadius: Theme.pop(24)
 
                 Item {
                     id: panel

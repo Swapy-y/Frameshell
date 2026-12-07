@@ -9,8 +9,7 @@ import qs.components
 //  PowerConfirm.qml - "Shut down?", "Restart?" and "Log out?" before it happens
 //  (Shut down / Restart / Log out in the power menu, SUPER + M open it: Ui.ask()).
 //  Drawn like the password dialog: a black card that grows out of the island
-//  (components/IslandSheet.qml), or with Island popups off (Config.dynamicPopups)
-//  sits in the middle of the screen over a dimmed desktop. No countdown: nothing happens until you choose.
+//  (components/IslandSheet.qml). No countdown: nothing happens until you choose.
 //
 //  Enter or the white button goes ahead; Esc, "Cancel" or a click outside the
 //  card closes it. Logging out fades the screen to black first
@@ -24,21 +23,18 @@ Scope {
     // what the card says; kept while it fades out, so the text never jumps
     readonly property var kinds: ({
             shutdown: {
-                icon: "power",
                 title: "Shut down?",
-                text: "The computer will turn off. Unsaved work in open apps may be lost.",
+                text: "Save your work before shutting down.",
                 button: "Shut down"
             },
             reboot: {
-                icon: "restart",
                 title: "Restart?",
-                text: "The computer will restart. Unsaved work in open apps may be lost.",
+                text: "Save your work before restarting.",
                 button: "Restart"
             },
             logout: {
-                icon: "logout",
                 title: "Log out?",
-                text: "All your apps will close and the login screen comes back. Unsaved work in open apps may be lost.",
+                text: "Save your work before logging out.",
                 button: "Log out"
             }
         })
@@ -117,30 +113,19 @@ Scope {
             }
         }
 
-        // dimmed desktop; a click outside the card says no
-        Rectangle {
+        // a click outside the card says no
+        MouseArea {
             anchors.fill: parent
-            color: "black"
-            opacity: root.open && sheet.centered ? 0.35 : 0      // (out of the island: no dimming)
-            Behavior on opacity {
-                Anim {
-                    duration: root.open ? Theme.durSmall : Theme.durFast
-                }
-            }
-            MouseArea {
-                anchors.fill: parent
-                enabled: root.open
-                onPressed: root.cancel()
-            }
+            enabled: root.open
+            onPressed: root.cancel()
         }
 
-        // the card: out of the island, or in the middle (Island popups, components/IslandSheet.qml)
+        // the card, out of the island (components/IslandSheet.qml)
         IslandSheet {
             id: sheet
             open: root.open
             sheetW: card.width
             sheetH: sheet.contentTop + card.height
-            cardRadius: Theme.px(26)
 
             Item {
                 id: card
@@ -166,15 +151,11 @@ Scope {
                     width: card.width - 2 * card.pad
                     spacing: Theme.px(10)
 
-                    Icon {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        size: Theme.px(30)
-                        name: root.kind.icon
-                        color: Config.text
-                    }
-
+                    // only the title on top (like the Wi-Fi / Bluetooth card)
                     Txt {
                         width: parent.width
+                        height: Theme.px(30)
+                        verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignHCenter
                         text: root.kind.title
                         font.pixelSize: Theme.px(24)
@@ -216,7 +197,7 @@ Scope {
                                 readonly property bool primary: !modelData.cancel
 
                                 width: (parent.width - parent.spacing) / 2
-                                height: Theme.px(42)
+                                height: Theme.px(38)
                                 radius: Theme.px(14)
                                 color: primary ? Config.text : (buttonArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground)
                                 border.width: primary ? 0 : Theme.outlineW

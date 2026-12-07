@@ -7,14 +7,12 @@ import "shapes.js" as Shapes
 // ═══════════════════════════════════════════════════════════════════════════
 //  IslandSheet.qml - the shell's pop-ups: the launcher (SUPER + R), the app
 //  switcher (SUPER + Space), the Wi-Fi / Bluetooth card, "Shut down?" / "Restart?" / "Log out?",
-//  the password dialog and the emoji picker. Two ways to show them, by the
-//  Settings app's "Island popups" (Island page, Config.dynamicPopups):
+//  the password dialog and the emoji picker: each grows out of the island.
 //
-//  On (the default): it grows out of the island. Drawn in the pop-up's own window
-//  (above everything, so it also opens over a fullscreen app), but it looks like
-//  the island itself growing: it starts as the closed notch - its exact shape and
-//  place (Theme.notchW / notchH / notchShift; with auto hide: nothing at the top
-//  edge) - and grows down and out to `sheetW` x `sheetH`, with the same concave
+//  Drawn in the pop-up's own window (above everything, so it also opens over a
+//  fullscreen app), but it looks like the island itself growing: it starts as the
+//  closed notch - its exact shape and place (Theme.notchW / notchH / notchShift; with
+//  auto hide: nothing at the top edge) - and grows down and out to `sheetW` x `sheetH`, with the same concave
 //  ears, the same black (Config.frameColors) and the same soft shadow as the
 //  island (Overlay.qml). Closing, it shrinks back into the notch. The shape never
 //  fades: it is solid all the way, one black with the notch. So that the notch it
@@ -23,20 +21,13 @@ import "shapes.js" as Shapes
 //  starts growing right after; closing, the row comes back once the sheet is back
 //  in the notch.
 //
-//  Off: a card in the middle of the screen - black like the frame, rounded, with
-//  a soft shadow and no border - that fades in while it grows from 94 % to its
-//  size, and fades out again.
-//
 //  Put it in a full-screen window (anchors.fill) and the content into it (it goes
-//  into `contentItem`, `sheetW` wide and `sheetH` tall). Grown out of the island,
-//  `contentItem`'s top is the top of the screen - put the content from
-//  `contentTop` (under the frame; none, frameless) down; as a card it is the
-//  card's top, and `contentTop` is 0. The content never reflows: it is revealed as
-//  the sheet grows (fading in once the sheet is most of the way open), or comes
-//  with the card.
+//  into `contentItem`, `sheetW` wide and `sheetH` tall). `contentItem`'s top is the
+//  top of the screen - put the content from `contentTop` (under the frame; none,
+//  frameless) down. The content never reflows: it is revealed as the sheet grows
+//  (fading in once the sheet is most of the way open).
 //
 //    open        true = open               sheetW, sheetH   its size open
-//    centered    shown as a card in the middle (Island popups off); cardRadius its corners
 //    area        the sheet on the screen right now (the window's input area while
 //                it closes)
 //    shown       still on the screen (open, or closing)
@@ -48,22 +39,19 @@ Item {
     property bool open: false
     property real sheetW: Theme.px(600)
     property real sheetH: Theme.px(300)
-    property bool centered: !Config.dynamicPopups
-    property real cardRadius: Theme.px(26)      // the card's corners (in the middle)
 
     default property alias content: body.data
     readonly property Item contentItem: body
-    readonly property Item area: centered ? cardBox : areaItem
-    readonly property real contentTop: centered ? 0 : Theme.frame
+    readonly property Item area: areaItem
+    readonly property real contentTop: Theme.frame
 
-    // grown out of the island: the island's top row fades away (Theme.durHandOff)
-    // before it starts to grow - until then it waits, not yet drawn (no wait with
-    // auto hide: no notch to start from; none as a card)
+    // the island's top row fades away (Theme.durHandOff) before it starts to grow -
+    // until then it waits, not yet drawn (no wait with auto hide: no notch to start from)
     property bool growing: false
     onOpenChanged: {
         if (!open)
             growing = false;
-        else if (centered || Store.islandHidden || Theme.durHandOff === 0)
+        else if (Store.islandHidden || Theme.durHandOff === 0)
             growing = true;
         else
             handOffWait.restart();
@@ -74,30 +62,28 @@ Item {
         onTriggered: root.growing = root.open
     }
 
-    // 0 = closed, 1 = open. Out of the island it shoots out - most of the way in a
-    // third of Theme.durSheet - and lands softly on its size, never past it
-    // (Theme.curveSheet); closing it eases back into the notch like a panel. As a
-    // card, the cards' own timing (Theme.durOpen, curveDecel / durClose, curveAccel).
+    // 0 = closed, 1 = open. It shoots out - most of the way in a third of
+    // Theme.durSheet - and lands softly on its size, never past it (Theme.curveSheet);
+    // closing it eases back into the notch like a panel.
     property real p: open && growing ? 1 : 0
     Behavior on p {
         NumberAnimation {
-            duration: root.open ? (root.centered ? Theme.durOpen : Theme.durSheet) : Theme.durClose
+            duration: root.open ? Theme.durSheet : Theme.durClose
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: root.open ? (root.centered ? Theme.curveDecel : Theme.curveSheet) : Theme.curveAccel
+            easing.bezierCurve: root.open ? Theme.curveSheet : Theme.curveAccel
         }
     }
     readonly property bool shown: p > 0.001
 
-    // counted in Ui.islandSheets while it grows out of the island, open or still
-    // closing: the island's top row stays away meanwhile (a card leaves it alone)
-    readonly property bool handingOff: !centered && (open || shown)
+    // counted in Ui.islandSheets while it is open or still closing: the island's top
+    // row stays away meanwhile
+    readonly property bool handingOff: open || shown
     onHandingOffChanged: Ui.islandSheets += handingOff ? 1 : -1
     Component.onDestruction: {
         if (handingOff)
             Ui.islandSheets -= 1;
     }
 
-    // ── grown out of the island ───────────────────────────────────────────
     // the shape: from the closed notch to the open size. Its top sits off the screen like
     // the island's (Theme.notchShift); its width keeps the screen's odd/even-ness, so it
     // rests on whole pixels
@@ -124,7 +110,7 @@ Item {
     Item {
         id: shadowLayer
         anchors.fill: parent
-        visible: !root.centered && Config.shadows && Config.shadowStrength > 0 && root.shown
+        visible: Config.shadows && Config.shadowStrength > 0 && root.shown
         opacity: root.shadowIn
 
         ShaderEffectSource {
@@ -159,7 +145,7 @@ Item {
     Item {
         id: surfaces
         anchors.fill: parent
-        visible: !root.centered && root.shown
+        visible: root.shown
         opacity: Config.shellAlpha
         layer.enabled: opacity < 1
 
@@ -193,50 +179,21 @@ Item {
         height: areaItem.height
         clip: true
         opacity: Shapes.clamp((root.p - 0.3) / 0.5, 0, 1)
-        visible: !root.centered && opacity > 0.01
-    }
+        visible: opacity > 0.01
 
-    // ── as a card in the middle ───────────────────────────────────────────
-    Item {
-        id: cardBox
-        width: root.openW
-        height: Math.round(root.sheetH)
-        x: Math.round((root.width - width) / 2)
-        y: Math.round((root.height - height) / 2)
-        visible: root.centered && opacity > 0.01
-        // fades in over the first part of opening, grows from 94 % all the way
-        opacity: root.centered ? Shapes.clamp(root.p / 0.4, 0, 1) : 0
-        scale: 0.94 + 0.06 * root.p
+        // the content at its open place, so it stays still while the sheet grows round it
+        Item {
+            id: body
+            x: Math.round((root.width - root.openW) / 2) - clipper.x
+            y: 0
+            width: root.openW
+            height: Math.round(root.sheetH)
 
-        Rectangle {
-            id: cardShape
-            anchors.fill: parent
-            radius: root.cardRadius
-            color: Config.frameSurface           // black like the frame (see-through with the shell's blur)
-
-            Loader {
-                z: -1
+            // clicks on the sheet stay on it (they would close it on the backdrop behind)
+            MouseArea {
                 anchors.fill: parent
-                active: Config.shadows && Config.shadowStrength > 0
-                source: "CardShadow.qml"
+                acceptedButtons: Qt.AllButtons
             }
-        }
-    }
-
-    // the content: in the card, or (grown out of the island) at its open place,
-    // under the clipper
-    Item {
-        id: body
-        parent: root.centered ? cardBox : clipper
-        x: root.centered ? 0 : Math.round((root.width - root.openW) / 2) - clipper.x
-        y: 0
-        width: root.openW
-        height: Math.round(root.sheetH)
-
-        // clicks on the sheet stay on it (they would close it on the backdrop behind)
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.AllButtons
         }
     }
 }

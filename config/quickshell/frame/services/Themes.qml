@@ -137,9 +137,31 @@ Singleton {
             "hourColor=" + hex(Config.loginClockHours) + "\n" +
             "minuteColor=" + hex(Config.loginClockMinutes) + "\n" +
             "errorColor=" + hex(Config.loginErrorCard) + "\n" +
-            "accentTextColor=" + hex(Config.loginButtonArrow) + "\n";
+            "accentTextColor=" + hex(Config.loginButtonArrow) + "\n" +
+            "# the shell's shapes, in screen pixels: the screen's corners (Corner rounding), the\n" +
+            "# panels and notches (cornerRadius); and its power button (the logo or the sign)\n" +
+            "cornerRounding=" + Config.cornerRounding + "\n" +
+            "cornerRadius=" + Config.cornerRadius + "\n" +
+            "powerLogo=" + (Store.powerLogo ? "true" : "false") + "\n";
         if (loginConf.text() !== text)
             loginConf.setText(text);
+    }
+
+    // the login screen follows the Settings app's Corner rounding and power button too
+    Connections {
+        target: Config
+        function onCornerRoundingChanged() {
+            root.writeLogin();
+        }
+        function onCornerRadiusChanged() {
+            root.writeLogin();
+        }
+    }
+    Connections {
+        target: Store
+        function onPowerLogoChanged() {
+            root.writeLogin();
+        }
     }
 
     // GTK and Qt apps (and the remembered name) follow the theme in use, and the

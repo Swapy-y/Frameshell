@@ -18,7 +18,7 @@ import "../components/shapes.js" as Shapes
 //             progress bar, its times and the media buttons, and the notifications
 //             capsule.
 //
-//  A click on Wi-Fi or Bluetooth opens its card in the middle of the screen
+//  A click on Wi-Fi or Bluetooth opens its card, grown out of the island
 //  (modules/NetPopup.qml).
 //
 //  Click to expand (Config.clickToExpand, the Settings app's Experimental page):
@@ -49,6 +49,13 @@ import "../components/shapes.js" as Shapes
 //  Themes.qml, Config.themes): each one a card in its own colours - a row of
 //  them and its name. Up goes to the next one (right), Down to the previous.
 //  Enter, Esc and the clicks as with the wallpapers.
+//
+//  Speech to text (hold SUPER + Backspace, services/Speech.qml): the notch grows
+//  wider and a little taller, its top row makes way, and your voice shows in it -
+//  a waveform scrolling in from the right while you talk, a row of dots with a
+//  light running over it while the words are worked out, a short sentence when
+//  there is something to say (components/SpeechWave.qml). It shrinks back into
+//  the notch when the text is in. Hovering doesn't open the island meanwhile.
 // ═══════════════════════════════════════════════════════════════════════════
 Item {
     id: root
@@ -58,6 +65,8 @@ Item {
 
     // the pointer is on the top edge of the screen above the island (auto hide)
     property bool hot: false
+    // the screen it is on (speech to text shows on the screen you talk on)
+    property string screenName: ""
 
     // ── glow of the closed notch ──────────────────────────────────────────
     // How strongly the white parts of the closed notch glow (0 = no glow at all):
@@ -131,10 +140,24 @@ Item {
         }
     }
 
+    // speech to text: your voice in the island (services/Speech.qml)
+    readonly property bool speaking: Speech.screenName === screenName && (Speech.phase === "listening" || Speech.phase === "working" || Speech.phase === "message")
+    property real sp: speaking ? 1 : 0          // 0 = notch, 1 = the voice
+    Behavior on sp {
+        PanelAnim {
+            opening: root.speaking
+        }
+    }
+    // its size: wide enough for the waveform, or the message (in the island's middle)
+    readonly property real speechWaveW: Theme.px(312)
+    readonly property real speechPad: Theme.px(44)
+    readonly property real speechWidth: Shapes.lerp(Shapes.sameParity(speechWaveW + 2 * speechPad, parent.width), Shapes.sameParity(Math.max(notchWidth, speechWave.messageW + 2 * Theme.px(34)), parent.width), speechWave.msgP)
+    readonly property real speechHeight: Theme.px(52)
+
     // Click to expand: the island was clicked while it peeked (until the pointer leaves it)
     property bool clicked: false
-    readonly property bool expanded: latch.open && !switching && (!Config.clickToExpand || clicked)
-    readonly property bool peeking: Config.clickToExpand && latch.open && !clicked && !switching
+    readonly property bool expanded: latch.open && !switching && !speaking && (!Config.clickToExpand || clicked)
+    readonly property bool peeking: Config.clickToExpand && latch.open && !clicked && !switching && !speaking
     // ... how far it grows then: 12 px taller than the notch - with auto hide (no notch) as
     // tall as the frame's width and 14 px, like a panel's peek (components/Panel.qml)
     readonly property real peekH: Math.max(notchHeight + Theme.px(12), Theme.edge + Theme.px(14))
@@ -188,9 +211,9 @@ Item {
     // auto hide: the notch shrinks into the middle of the top edge (and grows out
     // of it again), like a panel - the quick note, the clipboard
     readonly property real notchShown: notchWidth * (1 - hidden)
-    readonly property real fw: Shapes.lerp(Shapes.lerp(notchShown, islandWidth, p), switchWidth, sw)
+    readonly property real fw: Shapes.lerp(Shapes.lerp(Shapes.lerp(notchShown, islandWidth, p), switchWidth, sw), speechWidth, sp)
     readonly property real notchHeight: Theme.notchH * (1 - hidden)
-    readonly property real fh: Shapes.lerp(Shapes.lerp(notchHeight, fullH, p), Theme.wallSwitchH, sw)
+    readonly property real fh: Shapes.lerp(Shapes.lerp(Shapes.lerp(notchHeight, fullH, p), Theme.wallSwitchH, sw), speechHeight, sp)
 
     width: Math.round(fw)
     height: Math.round(fh)
@@ -272,8 +295,8 @@ Item {
             height: root.fullH
             x: Math.round((root.parent.width - width) / 2) - root.x
             y: 0
-            // gone while the wallpaper switcher is open
-            opacity: 1 - Shapes.clamp(root.sw / 0.4, 0, 1)
+            // gone while the wallpaper switcher is open, and while you talk
+            opacity: (1 - Shapes.clamp(root.sw / 0.4, 0, 1)) * (1 - Shapes.clamp(root.sp / 0.4, 0, 1))
             visible: opacity > 0.01
 
             readonly property real cx: width / 2
@@ -557,8 +580,8 @@ Item {
 
             // ── Bluetooth and Wi-Fi (left, visible when expanded) ─────────────
             // Round buttons: white with a dark icon = on, a grey circle with a white
-            // icon = off (or not available). A click opens the list of devices / networks in a card in
-            // the middle of the screen (modules/NetPopup.qml).
+            // icon = off (or not available). A click opens the list of devices / networks in a card
+            // grown out of the island (modules/NetPopup.qml).
             Item {
                 id: netCol
                 x: 0
@@ -1147,6 +1170,34 @@ Item {
             anchors.fill: cardOutline
             cursorShape: Qt.PointingHandCursor
             onClicked: card.picked(Math.round(card.d))
+        }
+    }
+
+    // ── speech to text: your voice ────────────────────────────────────────
+    // In the middle of the grown notch, fading in once the top row has made way
+    // (like the switcher's pictures), and out before it shrinks back.
+    SpeechWave {
+        id: speechWave
+        x: 0
+        // the middle of what shows of the island (frameless, its top is off the screen)
+        y: Math.round(Theme.notchShift / 2)
+        width: root.width
+        height: root.height
+        opacity: Shapes.clamp((root.sp - 0.35) / 0.65, 0, 1)
+        visible: root.sp > 0.01
+        running: visible
+        clip: true
+        phase: root.speaking ? Speech.phase : "idle"
+        message: Speech.message
+        waveW: root.speechWaveW
+        maxH: Theme.px(26)
+
+        Connections {
+            target: Speech
+            function onLevel(value) {
+                if (root.speaking)
+                    speechWave.push(value);
+            }
         }
     }
 

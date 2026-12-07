@@ -128,9 +128,9 @@ Panel {
     // ── the title and the search ─────────────────────────────────────────
     // Closed: "Clipboard" and a round magnifier button (the island's buttons:
     // a soft grey circle, a little bigger under the pointer), the
-    // two in the middle. A click widens the circle into the search field and
-    // the title moves to the left; Esc, folding the panel or leaving the field
-    // empty turns it back into the button.
+    // two in the middle. A click widens the circle into a short search field,
+    // the title and the field still in the middle together; Esc, folding the
+    // panel or leaving the field empty turns it back into the button.
     property bool searchOpen: false
     property real sp: searchOpen ? 1 : 0          // 0 = the button, 1 = the search field
     Behavior on sp {
@@ -142,10 +142,12 @@ Panel {
     readonly property real headerGap: Theme.px(10)
     readonly property real searchH: Theme.px(28)
     readonly property real titleW: Math.ceil(title.width)
-    // the title's place: with the button, in the middle (between the edge of the
-    // screen and the panel's border); with the field, on the left
+    // the title's place: with the button or the field after it, the two in the middle
+    // (between the edge of the screen and the panel's border)
+    // as long as its "Search" (the magnifier, the word, the same gap after it as before the magnifier)
+    readonly property real searchWOpen: Math.min(Theme.px(27) + Math.ceil(placeholder.implicitWidth) + Theme.px(9), Theme.clipW - 2 * edge - titleW - headerGap)
     readonly property real titleXClosed: Math.round((Theme.clipW - (titleW + headerGap + searchH)) / 2)
-    readonly property real searchWOpen: Theme.clipW - edge - (leftPad + titleW + headerGap)
+    readonly property real titleXOpen: Math.round((Theme.clipW - (titleW + headerGap + searchWOpen)) / 2)
 
     function openSearch() {
         searchOpen = true;
@@ -155,7 +157,7 @@ Panel {
     // the panel's name, like the calendar's month
     Txt {
         id: title
-        x: Math.round(Shapes.lerp(root.titleXClosed, root.leftPad, root.sp))
+        x: Math.round(Shapes.lerp(root.titleXClosed, root.titleXOpen, root.sp))
         y: Math.round(search.y + (search.height - height) / 2)
         text: "Clipboard"
         font.pixelSize: Theme.px(21)
@@ -172,10 +174,10 @@ Panel {
         // a circle that turns into a rounded field
         radius: Shapes.lerp(height / 2, Theme.px(9), root.sp)
         antialiasing: true
-        // lighter only while you type in it
-        color: field.activeFocus ? Config.frameColors.border : Config.frameColors.controlBackground
+        // a button's grey, a field's darker one; lighter only while you type in it
+        color: field.activeFocus ? Config.frameColors.border : (root.searchOpen ? Config.frameColors.fieldBackground : Config.frameColors.controlBackground)
         // the small buttons' outline while it is a button ("No outline buttons" takes it away);
-        // none as a field
+        // none once it has widened into the search field
         border.width: root.searchOpen ? 0 : Theme.outlineSmallW
         border.color: Theme.outlineSmallColor
         // the button dips when pressed
@@ -211,6 +213,7 @@ Panel {
         }
 
         Txt {
+            id: placeholder
             x: field.x
             y: Math.round((parent.height - height) / 2)
             visible: field.text.length === 0 && opacity > 0.01
@@ -394,8 +397,10 @@ Panel {
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.px(12)
-                color: area.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground
-                // (no outline: a field, not a button)
+                color: area.containsMouse ? Config.frameColors.fieldHover : Config.frameColors.fieldBackground
+                // a field's thin line (not the buttons' outline)
+                border.width: 1
+                border.color: Config.frameColors.fieldOutline
                 scale: area.pressed ? 0.98 : 1
 
                 Behavior on color {

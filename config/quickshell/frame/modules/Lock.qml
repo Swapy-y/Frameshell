@@ -6,9 +6,9 @@ import Quickshell.Services.Pam
 import qs
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  Lock.qml - the lock screen. It is the Pixie login screen (SDDM theme
-//  "pixie", installed by install.sh) drawn by Quickshell: same wallpaper,
-//  colours, fonts, stacked clock and login card, so locking and logging in
+//  Lock.qml - the lock screen. It is the login screen (SDDM theme "pixie",
+//  installed by install.sh) drawn by Quickshell: same wallpaper, colours,
+//  fonts, clock, picture, name and password field, so locking and logging in
 //  look the same. LockView.qml draws it, this file has the logic.
 //
 //  It runs as its own small Quickshell process (lock.qml), separate from the
@@ -81,13 +81,13 @@ Scope {
     property string extractedFor: ""
     readonly property bool accentReady: !autoColor || extractedFor === background
     readonly property color accent: autoColor && accentReady ? extracted : configuredAccent
-    // the date and the power icons (cornerColor) and the password field's border and the
-    // round button (fieldColor): like Pixie, the accent when theme.conf(.user) leaves them
-    // empty or picks the colours from the wallpaper (autoColor=true)
+    // the power button in the corner (cornerColor; fieldColor is not used any more): like
+    // Pixie, the accent when theme.conf(.user) leaves it empty or picks the colours from
+    // the wallpaper (autoColor=true)
     readonly property color cornerColor: !autoColor && theme.cornerColor ? theme.cornerColor : (themeFound ? accent : Config.loginCornerText)
     readonly property color fieldColor: !autoColor && theme.fieldColor ? theme.fieldColor : (themeFound ? accent : Config.loginField)
     // the clock's hours and minutes (hourColor / minuteColor): "" = like Pixie, the colour
-    // LockView makes from the accent; the card after a wrong password (errorColor)
+    // LockView makes from the accent; the password field after a wrong password (errorColor)
     readonly property string hourColor: !autoColor && theme.hourColor ? theme.hourColor : (themeFound ? "" : String(Config.loginClockHours))
     readonly property string minuteColor: !autoColor && theme.minuteColor ? theme.minuteColor : (themeFound ? "" : String(Config.loginClockMinutes))
     readonly property color errorColor: theme.errorColor || (themeFound ? "#442222" : Config.loginErrorCard)
@@ -175,34 +175,25 @@ Scope {
     // file read again
     property string avatar: ""
     property string avatarStamp: ""
-    // the session pill shows when the login screen has more than one session to pick
-    property int sessionCount: 0
-    readonly property string sessionName: {
-        const d = Quickshell.env("XDG_SESSION_DESKTOP") || Quickshell.env("XDG_CURRENT_DESKTOP") || "Hyprland";
-        const s = d.split(":")[0].replace(/[-_]/g, " ");
-        return s.charAt(0).toUpperCase() + s.slice(1);
-    }
 
     Process {
         id: probe
-        // line 1: the avatar file (or nothing), line 2: how many sessions SDDM can offer,
-        // line 3: the avatar's time
-        command: ["sh", "-c", 'a=""; for f in "$HOME/.face" "$HOME/.face.icon" "$1/assets/avatar.jpg"; do ' + 'if [ -r "$f" ] && [ -s "$f" ]; then a="$f"; break; fi; done; printf "%s\\n" "$a"; ' + 'ls /usr/share/wayland-sessions/*.desktop /usr/share/xsessions/*.desktop 2>/dev/null | wc -l; ' + '[ -n "$a" ] && stat -c %Y "$a" 2>/dev/null', "sh", root.themeDir]
+        // line 1: the avatar file (or nothing), line 2: its time
+        command: ["sh", "-c", 'a=""; for f in "$HOME/.face" "$HOME/.face.icon" "$1/assets/avatar.jpg"; do ' + 'if [ -r "$f" ] && [ -s "$f" ]; then a="$f"; break; fi; done; printf "%s\\n" "$a"; ' + '[ -n "$a" ] && stat -c %Y "$a" 2>/dev/null', "sh", root.themeDir]
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.split("\n");
                 root.avatar = lines[0].trim();
-                root.sessionCount = parseInt(lines[1]) || 0;
-                root.avatarStamp = (lines[2] || "").trim();
+                root.avatarStamp = (lines[1] || "").trim();
             }
         }
     }
 
-    // Caps Lock state, from Hyprland (the card says "Caps Lock is on", like the
-    // login screen): read when the screen locks, when the card shows, when Caps
-    // Lock is pressed and released (it turns ON on the press but OFF only on the
-    // release), and every second while the card is up (another keyboard, a key
-    // event the card did not get)
+    // Caps Lock state, from Hyprland (the password field shows the Caps Lock
+    // sign, like the login screen): read when the screen locks, when Caps Lock
+    // is pressed and released (it turns ON on the press but OFF only on the
+    // release), and every second while locked (another keyboard, a key event
+    // the field did not get)
     property bool capsLock: false
     Timer {
         interval: 1000
@@ -273,7 +264,7 @@ Scope {
                 wake.stop();
                 fadeOut.stop();
                 fadeOutAnyway.stop();
-                loginVisible = false;
+                loginVisible = true;
                 failed = false;
                 writeState("locked");
                 if (now)
@@ -296,7 +287,7 @@ Scope {
         busy = false;
         failed = false;
         pending = "";
-        loginVisible = false;
+        loginVisible = true;
         fadingOut = false;
         waking = false;
         fadeStarted = false;
@@ -362,13 +353,15 @@ Scope {
     }
 
     // ── state ─────────────────────────────────────────────────────────────
-    property bool loginVisible: false            // false = clock, true = password card
+    // the password field shows the whole time (Pixie's "clock first, card after a key" is
+    // gone); the name is kept for the Caps Lock check above
+    property bool loginVisible: true
     property bool busy: false                    // PAM is checking the password
-    property bool failed: false                  // wrong password (red card, shake)
+    property bool failed: false                  // wrong password (the field shakes)
     property bool unlocked: false
     // the password was sent: PAM checks it, or it was right and the lock screen
-    // fades out. The card keeps its "logging in" look (greyed field without the
-    // outline, the "⋯" button) all that time, like the login screen's
+    // fades out. The field keeps its "logging in" look (dimmed, with a spinner)
+    // all that time, like the login screen's
     readonly property bool loggingIn: busy || unlocked
     property string pending: ""                  // the password until PAM asks for it
     signal shake
@@ -377,13 +370,6 @@ Scope {
         if (!unlocked)
             loginVisible = true;
         checkCapsLock();
-    }
-
-    function hideLogin() {
-        if (busy)
-            return;
-        loginVisible = false;
-        failed = false;
     }
 
     function submit(password) {
@@ -645,6 +631,9 @@ Scope {
             // see-through, so the desktop shows while the lock screen fades
             // (Quickshell: transparent window + a coloured item on it)
             color: "transparent"
+            // the shell's buttons in it (RingButton) take the frame's black colours, like the
+            // power menu's (Config.paletteFor)
+            readonly property bool framePalette: true
 
             Item {
                 id: face

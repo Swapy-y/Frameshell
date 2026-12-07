@@ -1,80 +1,172 @@
 /**
- * Pixie SDDM
- * A minimal SDDM theme inspired by Pixel UI and Material Design 3.
- * Author: xCaptaiN09
- * GitHub: https://github.com/xCaptaiN09/pixie-sddm
+ * Pixie SDDM, reworked by frameshell into a calm, Apple-style login screen.
+ * Pixie: a minimal SDDM theme by xCaptaiN09 (MIT),
+ * https://github.com/xCaptaiN09/pixie-sddm - see SOURCE.txt for what changed.
+ *
+ *   top        the time, big, on one line in Apple's SF Pro Rounded when it is
+ *              installed (else the theme's rounded font); no date
+ *   bottom     the password field, a notch in the bottom edge like the shell's,
+ *              which grows out of the middle of the edge when a key is
+ *              pressed - type and press Enter. It logs in the user who logged
+ *              in last (SDDM remembers who that was)
+ *   corners    rounded like the shell's (its Corner rounding). Like the shell's
+ *              dock in notch mode, the pointer on a bottom corner brings out a
+ *              small block, and a click on it opens a panel: bottom left the
+ *              power button -> the power menu (Shut down, Restart), bottom
+ *              right the session's name -> the sessions (and the keyboard
+ *              layouts when there are several)
+ *
+ * The wallpaper stays sharp (no blur), only a little darker at the top and
+ * the bottom so the text reads well. The notch, the panels and the corners are
+ * solid black (theme.conf backgroundColor). Drawn for 1920x1080; install.sh scales
+ * it to the screen (QT_SCALE_FACTOR). The shell's lock screen
+ * (~/.config/quickshell/frame/modules/LockView.qml) draws the same screen.
  */
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import QtQuick.Effects
+import QtQuick.Shapes
 import "components"
+import "components/shapes.js" as Shapes
 
 Rectangle {
     id: container
     width: 1920
     height: 1080
-    color: config.backgroundColor
-    focus: !loginState.visible
+    color: "black"
+    focus: true             // keys reach Keys.onPressed below when nothing else has the focus
 
-    // User & Session Logic (Root Level)
-    property int userIndex: 0
+    // ── theme.conf (theme.conf.user wins) ────────────────────────────────
+    function conf(key) {
+        var v = config[key];
+        return (v === undefined || v === null) ? "" : String(v).trim();
+    }
+    readonly property bool autoColor: conf("autoColor") === "true"
+    readonly property bool use24h: conf("use24HourClock") === "true"
+
+    property color extractedAccent: conf("accentColor") || "#c4c4c4"
+    readonly property color accent: extractedAccent
+    readonly property color baseColor: conf("backgroundColor") || "#000000"   // the field, the buttons, the menus
+    readonly property color textColor: conf("textColor") || "#e3e3e3"
+    // the colour made from the accent (Pixie's clock colour)
+    function smartColor(base) {
+        if (base.hsvSaturation < 0.15)
+            return Qt.lighter(base, 1.3);
+        if (base.hsvValue < 0.5)
+            return Qt.hsva(base.hsvHue, 0.7, 0.9, 1.0);
+        if (base.hsvValue > 0.8 && base.hsvSaturation < 0.2)
+            return Qt.hsva(base.hsvHue, 0.8, 0.7, 1.0);
+        return Qt.hsva(base.hsvHue, Math.min(1.0, base.hsvSaturation * 1.3), 0.95, 1.0);
+    }
+    // a colour of theme.conf, or (empty, or autoColor=true) the one made from the accent
+    function themed(key, fallback) {
+        return (!autoColor && conf(key).length > 0) ? conf(key) : fallback;
+    }
+    readonly property color hourColor: themed("hourColor", smartColor(accent))
+    readonly property color minuteColor: themed("minuteColor", hourColor)
+    readonly property bool uiReady: !autoColor || colorExtractor.processed
+
+    // ── fonts ────────────────────────────────────────────────────────────
+    FontLoader { id: fontRegular; source: "assets/fonts/FlexRounded-R.ttf" }
+    FontLoader { id: fontMedium; source: "assets/fonts/FlexRounded-M.ttf" }
+    FontLoader { id: fontBold; source: "assets/fonts/FlexRounded-B.ttf" }
+    FontLoader { id: iconsFont; source: "assets/fonts/MaterialDesignIcons.ttf" }
+    // Apple's SF Pro Rounded when it is installed (AUR apple-fonts - not bundled: Apple's
+    // licence). Some packages name each weight as its own family: then the regular one.
+    function sfRounded() {
+        var fams = Qt.fontFamilies();
+        var names = ["SF Pro Rounded", "SF Pro Rounded Regular", "SF Pro Rounded Medium"];
+        for (var i = 0; i < names.length; i++)
+            if (fams.indexOf(names[i]) >= 0)
+                return names[i];
+        return "";
+    }
+    // the text: theme.conf fontFamily when it is installed, else SF Pro Rounded, else the
+    // bundled rounded font (one family, three weights)
+    readonly property string uiFont: {
+        var f = conf("fontFamily");
+        if (f.length > 0 && Qt.fontFamilies().indexOf(f) >= 0)
+            return f;
+        var sf = sfRounded();
+        return sf.length > 0 ? sf : fontRegular.name;
+    }
+    // the clock: theme.conf clockFont when it is installed, else the same font
+    readonly property string clockFont: (conf("clockFont").length > 0 && Qt.fontFamilies().indexOf(conf("clockFont")) >= 0)
+                                        ? conf("clockFont") : uiFont
+    // bolder: SF Pro Rounded Semibold (the bundled font has Medium and Bold: Medium)
+    readonly property int clockWeight: sfRounded().length > 0 && uiFont === sfRounded() ? Font.DemiBold : Font.Medium
+
+    // ── users and sessions ───────────────────────────────────────────────
+    // SDDM's roles: UserModel name +1, realName +2, homeDir +3, icon +4, needsPassword +5;
+    // SessionModel file +2, name +4
+    readonly property int userCount: typeof userModel !== "undefined" ? userModel.count : 0
+    readonly property int sessionCount: typeof sessionModel !== "undefined" ? sessionModel.count : 0
+    property int userIndex: 0               // who logs in: the user who logged in last
     property int sessionIndex: 0
     property bool isLoggingIn: false
+    property bool failed: false
+    property bool fieldShown: false         // a key was pressed: the password field shows
+
+    // the field, empty, hides again after 10 s
+    Timer {
+        interval: 10000
+        running: container.fieldShown && passwordField.text.length === 0 && !container.isLoggingIn
+        onTriggered: {
+            container.fieldShown = false;
+            container.failed = false;
+        }
+    }
 
     Component.onCompleted: {
-        if (typeof userModel !== "undefined" && userModel.lastIndex >= 0) userIndex = userModel.lastIndex;
-        if (typeof sessionModel !== "undefined" && sessionModel.lastIndex >= 0) sessionIndex = sessionModel.lastIndex;
+        if (userCount > 0 && userModel.lastIndex >= 0 && userModel.lastIndex < userCount)
+            userIndex = userModel.lastIndex;
+        if (sessionCount > 0 && sessionModel.lastIndex >= 0 && sessionModel.lastIndex < sessionCount)
+            sessionIndex = sessionModel.lastIndex;
+        passwordField.forceActiveFocus();
     }
 
+    function modelValue(model, count, i, role) {
+        if (i < 0 || i >= count)
+            return "";
+        var v = model.data(model.index(i, 0), role);
+        return (v === undefined || v === null) ? "" : String(v);
+    }
+    function userLogin(i) { return modelValue(userModel, userCount, i, Qt.UserRole + 1); }
     function cleanName(name) {
-        if (!name) return "";
-        var s = name.toString();
-        if (s.endsWith("/")) s = s.substring(0, s.length - 1);
-        if (s.indexOf("/") !== -1) s = s.substring(s.lastIndexOf("/") + 1);
-        if (s.indexOf(".desktop") !== -1) s = s.substring(0, s.indexOf(".desktop"));
-        s = s.replace(/[-_]/g, ' ');
+        var s = name ? String(name) : "";
+        if (s.endsWith("/"))
+            s = s.substring(0, s.length - 1);
+        if (s.indexOf("/") !== -1)
+            s = s.substring(s.lastIndexOf("/") + 1);
+        if (s.indexOf(".desktop") !== -1)
+            s = s.substring(0, s.indexOf(".desktop"));
+        s = s.replace(/[-_]/g, " ");
         return s.charAt(0).toUpperCase() + s.slice(1);
     }
+    function sessionTitle(i) {
+        var n = modelValue(sessionModel, sessionCount, i, Qt.UserRole + 4);
+        return n.length > 0 ? n : cleanName(modelValue(sessionModel, sessionCount, i, Qt.UserRole + 2));
+    }
 
+    // ── logging in ───────────────────────────────────────────────────────
     function doLogin() {
-        if (!loginState.visible || isLoggingIn) return;
-
-        var user = "";
-        if (typeof userModel !== "undefined" && userModel.count > 0) {
-            var idx = container.userIndex;
-            if (idx < 0 || idx >= userModel.count) idx = 0;
-
-            var edit = userModel.data(userModel.index(idx, 0), Qt.EditRole);
-            var nameRole = userModel.data(userModel.index(idx, 0), Qt.UserRole + 1);
-            var display = userModel.data(userModel.index(idx, 0), Qt.DisplayRole);
-
-            user = edit ? edit.toString() : (nameRole ? nameRole.toString() : (display ? display.toString() : ""));
+        if (isLoggingIn)
+            return;
+        var user = userLogin(userIndex);
+        if (!user)
+            user = sddm.lastUser ? String(sddm.lastUser) : "";
+        var needsPassword = modelValue(userModel, userCount, userIndex, Qt.UserRole + 5) !== "false";
+        if (!user || (needsPassword && passwordField.text.length === 0)) {
+            shake.restart();
+            return;
         }
-
-        if (!user || user === "" || user === "User") {
-            user = sddm.lastUser;
-        }
-
-        if (!user && typeof userModel !== "undefined" && userModel.count > 0) {
-            var firstEdit = userModel.data(userModel.index(0, 0), Qt.EditRole);
-            user = firstEdit ? firstEdit.toString() : "";
-        }
-
-        if (!user) return;
-
-        container.isLoggingIn = true;
-        var pass = passwordField.text;
-        var sess = container.sessionIndex;
-
-        if (typeof sessionModel !== "undefined") {
-            if (sess < 0 || sess >= sessionModel.count) sess = 0;
-        } else {
+        var sess = sessionIndex;
+        if (sess < 0 || sess >= sessionCount)
             sess = 0;
-        }
-
-        console.log("Pixie SDDM: Attempting login for user [" + user + "] session index [" + sess + "]");
-        sddm.login(user.trim(), pass, sess);
+        failed = false;
+        isLoggingIn = true;
+        console.log("Pixie SDDM: logging in [" + user + "], session " + sess);
+        sddm.login(user.trim(), passwordField.text, sess);
         loginTimeout.start();
     }
 
@@ -87,716 +179,563 @@ Rectangle {
     Connections {
         target: sddm
         function onLoginFailed() {
-            container.isLoggingIn = false
-            loginTimeout.stop()
-            loginState.isError = true
-            shakeAnimation.start()
-            passwordField.text = ""
-            passwordField.forceActiveFocus()
+            loginTimeout.stop();
+            container.isLoggingIn = false;
+            // a wrong password: the notch just empties - plain black, no red, no shake
+            container.failed = true;
+            passwordField.text = "";
+            passwordField.forceActiveFocus();
         }
         function onLoginSucceeded() {
-            loginTimeout.stop()
-            // frameshell: fade to black, the desktop then fades in from black
-            curtainIn.stop()
-            curtainOut.start()
-            curtainBack.start()
+            loginTimeout.stop();
+            // fade to black, the desktop then fades in from black
+            curtainIn.stop();
+            curtainOut.start();
+            curtainBack.start();
         }
     }
 
-    // frameshell: still here long after a successful login (the session did not
-    // start): show the login screen again
+    // still here long after a successful login (the session did not start): show the
+    // login screen again
     Timer {
         id: curtainBack
         interval: 15000
         onTriggered: {
-            container.isLoggingIn = false
-            curtainOut.stop()
-            curtainIn.start()
+            container.isLoggingIn = false;
+            curtainOut.stop();
+            curtainIn.start();
         }
     }
 
-    // Dynamic Color Configuration
-    property color extractedAccent: config.accentColor
-    property color baseColor: config.backgroundColor
-    property color surfaceColor: Qt.lighter(baseColor, 1.3)
-    property color surfaceVariantColor: Qt.lighter(baseColor, 1.6)
-    // frameshell: colour of the arrow on the round button (theme.conf accentTextColor, Pixie: white)
-    property color accentTextColor: (config.accentTextColor && config.accentTextColor.length > 0) ? config.accentTextColor : "white"
-    // frameshell: two more colours (theme.conf cornerColor / fieldColor): the date and the power
-    // icons and labels in the top corners, and the password field's border and the round
-    // button. Left empty - or with autoColor=true - they are the accent, like in Pixie.
-    property color cornerColor: (config.autoColor !== "true" && config.cornerColor && config.cornerColor.length > 0) ? config.cornerColor : extractedAccent
-    property color fieldColor: (config.autoColor !== "true" && config.fieldColor && config.fieldColor.length > 0) ? config.fieldColor : extractedAccent
-    // frameshell: the card after a wrong password (theme.conf errorColor; Pixie: #442222)
-    property color errorColor: (config.errorColor && config.errorColor.length > 0) ? config.errorColor : "#442222"
-    property bool uiReady: config.autoColor !== "true" || colorExtractor.processed
-
-    Timer {
-        id: colorDelay
-        interval: 1000 // Give it a full second
-        repeat: true   // Keep trying until we succeed
-        running: backgroundImage.status === Image.Ready && !colorExtractor.processed && config.autoColor === "true"
-        onTriggered: colorExtractor.requestPaint()
-    }
-
+    // ── accent from the wallpaper (autoColor=true, Pixie's method) ───────
+    // the most common vibrant hue of a 60x60 copy of the wallpaper
     Canvas {
         id: colorExtractor
-        width: 60; height: 60
-        x: -100; y: -100 // Off-screen but "visible" for reliable rendering
+        width: 60
+        height: 60
+        x: -100
+        y: -100
         z: -1
         renderTarget: Canvas.Image
         property bool processed: false
-        property int retries: 0 // Add this to track GPU sync delays
+        property int retries: 0
+
+        Timer {
+            interval: 1000
+            repeat: true
+            running: container.autoColor && backgroundImage.status === Image.Ready && !colorExtractor.processed
+            onTriggered: colorExtractor.requestPaint()
+        }
 
         onPaint: {
             var ctx = getContext("2d");
-            var res = 60;
-            ctx.clearRect(0, 0, res, res);
-            ctx.drawImage(backgroundImage, 0, 0, res, res);
-            var imgData = ctx.getImageData(0, 0, res, res).data;
-
-            if (!imgData || imgData.length === 0) return;
-
-            // 36 Buckets (10 degrees each) for high resolution hue detection
-            var histogram = new Array(36).fill(0);
-            var sampleColors = new Array(36).fill(null);
-            var vibrantFound = false;
-
-            // FIX: Check if canvas read pure black (GPU sync delay bug)
-            var pixelSum = 0;
-            for (var p = 0; p < imgData.length; p++) pixelSum += imgData[p];
-
-            if (pixelSum === 0) {
-                retries++;
-                if (retries > 3) {
-                    // If it's still pure black after 3 tries, it's a true black wallpaper
+            ctx.clearRect(0, 0, 60, 60);
+            ctx.drawImage(backgroundImage, 0, 0, 60, 60);
+            var img = ctx.getImageData(0, 0, 60, 60).data;
+            if (!img || img.length === 0)
+                return;
+            var sum = 0;
+            for (var p = 0; p < img.length; p++)
+                sum += img[p];
+            if (sum === 0) {                        // the GPU was not ready, or a black wallpaper
+                if (++retries > 3) {
                     container.extractedAccent = "#D0D0D0";
-                    console.log("Pixie SDDM: Pure black wallpaper detected. Using neutral contrast.");
                     processed = true;
                 }
-                return; // Keep trying if it's just a GPU delay
+                return;
             }
-
-            // Reset retries if we got pixels
             retries = 0;
-
-            for (var i = 0; i < imgData.length; i += 4) {
-                var r = imgData[i] / 255;
-                var g = imgData[i+1] / 255;
-                var b = imgData[i+2] / 255;
-                var pCol = Qt.rgba(r, g, b, 1.0);
-
-                // Filter: Must be colorful and not too dark
-                if (pCol.hsvSaturation > 0.3 && pCol.hsvValue > 0.15) {
-                    var h = pCol.hsvHue * 360;
-                    if (h < 0) continue;
-
-                    var bIdx = Math.floor(h / 10) % 36;
-                    var weight = pCol.hsvSaturation * pCol.hsvValue;
-                    histogram[bIdx] += weight;
-
-                    if (!sampleColors[bIdx] || weight > (sampleColors[bIdx].hsvSaturation * sampleColors[bIdx].hsvValue)) {
-                        sampleColors[bIdx] = pCol;
-                    }
-                    vibrantFound = true;
+            var histogram = new Array(36).fill(0);
+            var samples = new Array(36).fill(null);
+            var vibrant = false;
+            for (var i = 0; i < img.length; i += 4) {
+                var c = Qt.rgba(img[i] / 255, img[i + 1] / 255, img[i + 2] / 255, 1.0);
+                if (c.hsvSaturation > 0.3 && c.hsvValue > 0.15 && c.hsvHue >= 0) {
+                    var b = Math.floor(c.hsvHue * 36) % 36;
+                    var w = c.hsvSaturation * c.hsvValue;
+                    histogram[b] += w;
+                    if (!samples[b] || w > samples[b].hsvSaturation * samples[b].hsvValue)
+                        samples[b] = c;
+                    vibrant = true;
                 }
             }
-
-            if (!vibrantFound) {
-                // Calculate average brightness for monochrome wallpapers (greys/whites)
-                var totalBrightness = 0;
-                var pixelCount = imgData.length / 4;
-                for (var k = 0; k < imgData.length; k += 4) {
-                    var r_l = imgData[k] / 255;
-                    var g_l = imgData[k+1] / 255;
-                    var b_l = imgData[k+2] / 255;
-                    totalBrightness += (0.299 * r_l + 0.587 * g_l + 0.114 * b_l);
-                }
-                var avgBrightness = totalBrightness / pixelCount;
-
-                container.extractedAccent = avgBrightness < 0.5 ? "#D0D0D0" : "#404040";
-                console.log("Pixie SDDM: No vibrant colors. Avg brightness: " + avgBrightness.toFixed(2) + ". Using neutral contrast.");
+            if (!vibrant) {                          // greys: a light or dark neutral
+                var light = 0;
+                for (var k = 0; k < img.length; k += 4)
+                    light += (0.299 * img[k] + 0.587 * img[k + 1] + 0.114 * img[k + 2]) / 255;
+                container.extractedAccent = light / (img.length / 4) < 0.5 ? "#D0D0D0" : "#404040";
                 processed = true;
                 return;
             }
-
-            // Merge Red wrap (350-360 and 0-10)
-            histogram[0] += histogram[35];
-
-            // Find the most frequent vibrant hue (The Mode)
-            var maxCount = -1;
-            var winnerIdx = -1;
+            histogram[0] += histogram[35];          // red wraps around
+            var best = -1, winner = -1;
             for (var j = 0; j < 35; j++) {
-                if (histogram[j] > maxCount) {
-                    maxCount = histogram[j];
-                    winnerIdx = j;
+                if (histogram[j] > best) {
+                    best = histogram[j];
+                    winner = j;
                 }
             }
-
-            if (winnerIdx !== -1 && sampleColors[winnerIdx]) {
-                var finalColor = sampleColors[winnerIdx];
-                var h = finalColor.hsvHue;
-                var s = Math.max(0.35, Math.min(0.55, finalColor.hsvSaturation * 0.9));
-                container.extractedAccent = Qt.hsva(h, s, 0.95, 1.0);
-                console.log("Pixie SDDM: SUCCESS! Extracted Hue: " + (h * 360).toFixed(0) + "°");
+            if (winner !== -1 && samples[winner]) {
+                var f = samples[winner];
+                container.extractedAccent = Qt.hsva(f.hsvHue, Math.max(0.35, Math.min(0.55, f.hsvSaturation * 0.9)), 0.95, 1.0);
                 processed = true;
             }
         }
     }
 
-    Connections {
-        target: backgroundImage
-        function onStatusChanged() {
-            if (backgroundImage.status === Image.Ready) {
-                colorExtractor.processed = false;
-                colorDelay.start();
-            }
-        }
-    }
-
-    FontLoader { id: fontRegular; source: "assets/fonts/FlexRounded-R.ttf" }
-    FontLoader { id: fontMedium; source: "assets/fonts/FlexRounded-M.ttf" }
-    FontLoader { id: fontBold; source: "assets/fonts/FlexRounded-B.ttf" }
-
-    property var availableFonts: Qt.fontFamilies()
-    property string activeFontRegular: (config.fontFamily && config.fontFamily.length > 0 && availableFonts.indexOf(config.fontFamily) >= 0) ? config.fontFamily : fontRegular.name
-    property string activeFontBold:    (config.fontFamily && config.fontFamily.length > 0 && availableFonts.indexOf(config.fontFamily) >= 0) ? config.fontFamily : fontBold.name
-
+    // ── the wallpaper, sharp ─────────────────────────────────────────────
     Image {
         id: backgroundImage
+        anchors.fill: parent
         source: config.background
-        anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
+        onStatusChanged: {
+            if (status === Image.Ready) {
+                colorExtractor.processed = false;
+                colorExtractor.retries = 0;
+            }
+        }
     }
 
-    // High-Quality Standalone Blur (Qt6 Native)
-    MultiEffect {
-        id: backgroundBlur
-        anchors.fill: parent
-        source: backgroundImage
-        blurEnabled: true
-        blur: loginState.visible ? 1.0 : 0.0
-        opacity: loginState.visible ? 1.0 : 0.0
-        autoPaddingEnabled: false
-
-        Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.InOutQuad } }
-        Behavior on blur { NumberAnimation { duration: 400; easing.type: Easing.InOutQuad } }
-    }
-
+    // a little darker at the top and the bottom, where the text is
     Rectangle {
         anchors.fill: parent
-        color: "black"
-        opacity: loginState.visible ? 0.6 : 0.4
-        Behavior on opacity { NumberAnimation { duration: 400 } }
-    }
-
-    // frameshell: the icons sit on the date's line (centred on its capital
-    // letters); the space right of them is the same as the space above them
-    PowerBar {
-        id: powerBar
-        y: dateText.y + dateText.baselineOffset + dateCaps.tightBoundingRect.y + dateCaps.tightBoundingRect.height / 2 - height / 2
-        anchors {
-            right: parent.right
-            rightMargin: powerBar.y + (powerBar.height - powerBar.inkHeight) / 2 - powerBar.rightInset
-        }
-        textColor: container.cornerColor
-        z: 100
-        opacity: container.uiReady ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 300 } }
-    }
-
-    Shortcut {
-        sequence: "Escape"
-        enabled: loginState.visible
-        onActivated: {
-            loginState.visible = false;
-            loginState.isError = false;
-            passwordField.text = "";
-            container.focus = true;
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.34) }
+            GradientStop { position: 0.34; color: Qt.rgba(0, 0, 0, 0.10) }
+            GradientStop { position: 0.62; color: Qt.rgba(0, 0, 0, 0.12) }
+            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.50) }
         }
     }
 
-    Shortcut {
-        sequences: ["Return", "Enter"]
-        enabled: loginState.visible
-        onActivated: container.doLogin()
-    }
-
-    Text {
-        id: dateText
-        text: Qt.formatDateTime(new Date(), "dddd, MMMM d")
-        color: container.cornerColor
-        font.pixelSize: 22
-        font.family: activeFontRegular
-        // frameshell: the date's ink is exactly edgeGap from the top and the left edge
-        anchors {
-            top: parent.top
-            left: parent.left
-            topMargin: container.edgeGap - (dateText.baselineOffset + dateInk.tightBoundingRect.y)
-            leftMargin: container.edgeGap - dateInk.tightBoundingRect.x
-        }
-        opacity: container.uiReady ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 300 } }
-    }
-    // frameshell: where the date's ink is (for the power icons above)
-    readonly property real edgeGap: 38      // space between the date / icons and the screen edges
-    TextMetrics { id: dateCaps; font: dateText.font; text: "H" }
-    TextMetrics { id: dateInk; font: dateText.font; text: dateText.text }
-
-    Item {
-        id: lockState
+    // a click anywhere else: back to the password field
+    MouseArea {
         anchors.fill: parent
-        visible: !loginState.visible
-        opacity: visible ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 400 } }
+        onClicked: passwordField.forceActiveFocus()
+    }
 
-        Clock {
-            id: mainClock
-            anchors.centerIn: parent
-            backgroundSource: config.background
-            baseAccent: container.extractedAccent
-            fontFamily: container.activeFontRegular
-            opacity: container.uiReady ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 300 } }
+    // ── the time ─────────────────────────────────────────────────────────
+    Clock {
+        id: clock
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(container.height * 0.17)
+        use24h: container.use24h
+        hourColor: container.hourColor
+        minuteColor: container.minuteColor
+        fontFamily: container.clockFont
+        pixelSize: 224
+        fontWeight: container.clockWeight
+        opacity: container.uiReady ? 0.96 : 0
+        Behavior on opacity { NumberAnimation { duration: 300 } }
+    }
+
+    // ── the password field: a notch in the bottom edge ───────────────────
+    // drawn like the shell's notches: black, rounded top corners and concave "ears" just
+    // as round where it meets the edge of the screen. No placeholder, no caret. Hidden
+    // until a key is pressed (that key already goes into it); then it grows out of the
+    // middle of the bottom edge, like the shell's island with auto hide (wider and
+    // taller together, the corners shrunk to fit while it is small, the shell's panel
+    // timing, its content fading in), and shrinks back
+    // into it on Esc or after 10 s left empty. The Caps Lock sign on its left; after a
+    // wrong password it is just empty again (plain black).
+    Item {
+        id: fieldBox
+        readonly property int bodyW: 300
+        readonly property int bodyH: 46
+        readonly property real radius: container.panelRadius   // top corners and ears alike (the shell's), shrunk to fit below
+        readonly property bool shown: container.uiReady && (container.fieldShown || passwordField.text.length > 0
+                                                           || container.isLoggingIn || container.failed)
+        // 0 = gone into the edge, 1 = open; the size follows it (fractional while it
+        // moves, so the edges glide)
+        property real grow: 0
+        onShownChanged: {
+            growAnim.stop();
+            growAnim.to = shown ? 1 : 0;
+            // the shell's panel timing (PanelAnim): out quickly with a long soft landing,
+            // back in easing off and then landing softly in the edge
+            growAnim.duration = shown ? 400 : 250;
+            growAnim.easing.bezierCurve = shown ? [0.25, 1, 0.5, 1, 1, 1] : [0.4, 0, 0.2, 1, 1, 1];
+            growAnim.start();
+        }
+        NumberAnimation {
+            id: growAnim
+            target: fieldBox
+            property: "grow"
+            easing.type: Easing.BezierSpline
+        }
+        readonly property real fw: bodyW * grow
+        readonly property real fh: bodyH * grow
+        // the radius, shrunk while the notch is too small for it (like the shell's shapes)
+        readonly property real r: radius * Math.min(1, fh / (2 * radius), fw / (2 * radius))
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        width: fw + 2 * r
+        height: fh
+        property real shakeX: 0
+        transform: Translate { x: fieldBox.shakeX }
+
+        // the outline: ears from the screen's edge up into the sides, rounded top corners
+        // (it reaches 2 px below the screen, so no line shows along the edge)
+        readonly property string notchPath: {
+            if (fw < 0.5 || fh < 0.5)
+                return "";
+            var e = r, w = width, h = height, x0 = r, x1 = width - r;
+            return "M0," + (h + 2) + " L0," + h
+                 + " A" + e + "," + e + " 0 0 0 " + x0 + "," + (h - e)
+                 + " L" + x0 + "," + r
+                 + " A" + r + "," + r + " 0 0 1 " + (x0 + r) + ",0"
+                 + " L" + (x1 - r) + ",0"
+                 + " A" + r + "," + r + " 0 0 1 " + x1 + "," + r
+                 + " L" + x1 + "," + (h - e)
+                 + " A" + e + "," + e + " 0 0 0 " + w + "," + h
+                 + " L" + w + "," + (h + 2) + " Z";
         }
 
-        Text {
-            text: "Press any key to unlock"
-            color: config.textColor
-            font.pixelSize: 16
-            anchors {
-                bottom: parent.bottom
-                horizontalCenter: parent.horizontalCenter
-                bottomMargin: 100
-            }
-            opacity: 0.5
-        }
-
-        MouseArea {
+        Shape {
             anchors.fill: parent
-            onClicked: {
-                loginState.visible = true;
-                passwordField.forceActiveFocus();
+            visible: fieldBox.fw >= 0.5
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: container.baseColor
+                strokeColor: "transparent"
+                strokeWidth: 0
+                Behavior on fillColor { ColorAnimation { duration: 200 } }
+                PathSvg { path: fieldBox.notchPath }
             }
         }
-    }
 
-    Item {
-        id: loginState
-        anchors.fill: parent
-        visible: false
-        opacity: visible ? 1 : 0
-        z: 10
-        Behavior on opacity { NumberAnimation { duration: 400 } }
+        // what is in it: a body of the full size, cut off at the notch while it grows,
+        // so nothing moves or reflows inside
+        Item {
+            x: fieldBox.r
+            width: fieldBox.fw
+            height: fieldBox.fh
+            clip: true
 
-        onVisibleChanged: {
-            if (visible) passwordField.forceActiveFocus();
-        }
-
-        property bool isError: false
-        SequentialAnimation {
-            id: shakeAnimation
-            loops: 2
-            PropertyAnimation { target: loginCard; property: "x"; from: (container.width - loginCard.width)/2; to: (container.width - loginCard.width)/2 - 10; duration: 50; easing.type: Easing.InOutQuad }
-            PropertyAnimation { target: loginCard; property: "x"; from: (container.width - loginCard.width)/2 - 10; to: (container.width - loginCard.width)/2 + 10; duration: 50; easing.type: Easing.InOutQuad }
-            PropertyAnimation { target: loginCard; property: "x"; from: (container.width - loginCard.width)/2 + 10; to: (container.width - loginCard.width)/2; duration: 50; easing.type: Easing.InOutQuad }
-            onStopped: isError = false
-        }
-
-        Rectangle {
-            id: loginCard
-            width: 380
-            // Dynamic height: Expands smoothly when the Caps Lock text appears
-            height: 480 + (capsLockIndicator.visible ? 40 : 0)
-            x: (parent.width - width) / 2
-            y: (parent.height - 480) / 2
-            color: loginState.isError ? container.errorColor : baseColor
-            opacity: 0.7
-            radius: 32
-
-            Behavior on color { ColorAnimation { duration: 200 } }
-            // Beautiful MD3 bounce/jiggle animation when card resizes
-            Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.InOutQuad } }
-            // Also animate Y position so it stays perfectly centered when height changes
-            Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutBack } }
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 40
-                spacing: 15
-
-                Item {
-                    Layout.preferredWidth: 120
-                    Layout.preferredHeight: 120
-                    Layout.alignment: Qt.AlignHCenter
-
-                    Rectangle {
-                        id: avatarFallback
-                        anchors.fill: parent
-                        color: surfaceColor
-                        radius: width / 2
-                        visible: avatar.status !== Image.Ready
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: {
-                                var n = "";
-                                if (typeof userModel !== "undefined" && userModel.count > 0) {
-                                    var d = userModel.data(userModel.index(container.userIndex, 0), Qt.DisplayRole);
-                                    var nr = userModel.data(userModel.index(container.userIndex, 0), Qt.UserRole + 1);
-                                    n = d ? d.toString() : (nr ? nr.toString() : "U");
-                                } else {
-                                    n = sddm.lastUser ? sddm.lastUser : "U";
-                                }
-                                return n.charAt(0).toUpperCase();
-                            }
-                            color: container.extractedAccent
-                            font.pixelSize: 48
-                            font.family: activeFontBold
-                            font.weight: Font.Bold
-                        }
-                    }
-
-                    // Bulletproof Circular Avatar (Canvas method)
-                    Canvas {
-                        id: avatarCanvas
-                        anchors.fill: parent
-                        visible: avatar.status === Image.Ready
-
-                        onPaint: {
-                            var ctx = getContext("2d");
-                            ctx.reset();
-                            ctx.beginPath();
-                            ctx.arc(width/2, height/2, width/2, 0, 2 * Math.PI);
-                            ctx.closePath();
-                            ctx.clip();
-                            ctx.drawImage(avatar, 0, 0, width, height);
-                            console.log("Pixie SDDM: Canvas draw complete.");
-                        }
-
-                        Timer {
-                            id: repaintTimer
-                            interval: 500
-                            onTriggered: avatarCanvas.requestPaint()
-                        }
-
-                        Image {
-                            id: avatar
-                            anchors.fill: parent
-                            fillMode: Image.PreserveAspectCrop
-                            smooth: true
-                            visible: false
-
-                            Component.onCompleted: {
-                                var s = Qt.resolvedUrl("assets/avatar.jpg");
-                                if (typeof userModel !== "undefined" && userModel.count > 0) {
-                                    var icon = userModel.data(userModel.index(container.userIndex, 0), Qt.UserRole + 3);
-                                    if (icon && icon.toString().match(/\.(jpg|jpeg|png|bmp|webp|svg)$/i)) {
-                                        s = icon.toString();
-                                    }
-                                }
-                                source = s;
-                            }
-
-                            onStatusChanged: {
-                                if (status === Image.Ready) {
-                                    console.log("Pixie SDDM: Image ready, repainting Canvas.");
-                                    repaintTimer.start();
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Item {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: userNameLabel.width + 40
-                    Layout.preferredHeight: userNameLabel.height + 20
-                    Layout.topMargin: 10
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: "white"
-                        opacity: userClickArea.pressed ? 0.2 : 0
-                        radius: 12
-                        Behavior on opacity { NumberAnimation { duration: 100 } }
-                    }
-
-                    Text {
-                        id: userNameLabel
-                        anchors.centerIn: parent
-                        text: {
-                            if (typeof userModel !== "undefined" && userModel.count > 0) {
-                                var idx = container.userIndex;
-                                var modelIdx = userModel.index(idx, 0);
-                                var display = userModel.data(modelIdx, Qt.DisplayRole);
-                                var edit = userModel.data(modelIdx, Qt.EditRole);
-                                var nr = userModel.data(modelIdx, Qt.UserRole + 1);
-                                var realName = userModel.data(modelIdx, Qt.UserRole + 2);
-                                var finalName = display ? display.toString() : (realName ? realName.toString() : (nr ? nr.toString() : (edit ? edit.toString() : "User")));
-                                return cleanName(finalName) + (userModel.count > 1 ? " ▾" : "");
-                            }
-                            return cleanName(sddm.lastUser ? sddm.lastUser : "User");
-                        }
-                        color: "white"
-                        font.pixelSize: 24
-                        font.weight: Font.Bold
-                        font.family: activeFontRegular
-                    }
-
-                    MouseArea {
-                        id: userClickArea
-                        anchors.fill: parent
-                        onClicked: userPopup.open()
-                    }
-
-                    scale: userClickArea.pressed ? 0.95 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 100 } }
-                }
-
-                Rectangle {
-                    id: sessionPill
-                    visible: typeof sessionModel !== "undefined" && sessionModel.count > 1
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: 180
-                    Layout.preferredHeight: 36
-                    color: (sessionClickArea.pressed || sessionPopup.opened) ? surfaceVariantColor : surfaceColor
-                    radius: 18
-                    border.width: 1
-                    border.color: (sessionClickArea.pressed || sessionPopup.opened) ? container.extractedAccent : surfaceVariantColor
-
-                    scale: sessionClickArea.pressed ? 0.95 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 100 } }
-
-                    RowLayout {
-                        anchors.centerIn: parent
-                        spacing: 8
-                        Text {
-                            text: "󰟀"
-                            color: container.extractedAccent
-                            font.pixelSize: 16
-                        }
-                        Text {
-                            text: {
-                                if (typeof sessionModel !== "undefined" && sessionModel.count > 0) {
-                                    var idx = container.sessionIndex;
-                                    var modelIdx = sessionModel.index(idx, 0);
-                                    var n = sessionModel.data(modelIdx, Qt.UserRole + 4);
-                                    var f = sessionModel.data(modelIdx, Qt.UserRole + 2);
-                                    var d = sessionModel.data(modelIdx, Qt.DisplayRole);
-                                    var finalName = n ? n.toString() : (f ? f.toString() : (d ? d.toString() : "Session " + (idx + 1)));
-                                    return cleanName(finalName) + (sessionModel.count > 1 ? " ▾" : "");
-                                }
-                                return "Hyprland";
-                            }
-                            color: "white"
-                            font.pixelSize: 13
-                            font.weight: Font.Medium
-                        }
-                    }
-
-                    MouseArea {
-                        id: sessionClickArea
-                        anchors.fill: parent
-                        onClicked: sessionPopup.open()
-                    }
-                }
+            Item {
+                id: fieldBody
+                width: fieldBox.bodyW
+                height: fieldBox.bodyH
+                x: (parent.width - width) / 2
+                y: parent.height - height
+                // fading in as the notch opens, like a shell panel's content
+                opacity: Math.max(0, Math.min(1, (fieldBox.grow - 0.3) / 0.7))
 
                 TextField {
                     id: passwordField
-                    Layout.topMargin: 30 // Keeps space above it static
-                    echoMode: TextInput.Password
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: 18
-                    color: "white"
-                    focus: loginState.visible
-                    enabled: !container.isLoggingIn
-
-                    background: Rectangle {
-                        color: surfaceColor
-                        radius: 16
-                        border.width: parent.activeFocus ? 2 : 0
-                        border.color: container.fieldColor
-                        opacity: parent.enabled ? 1.0 : 0.5
-                    }
-
-                    Text {
-                        text: "Enter Password"
-                        color: "gray"
-                        font.pixelSize: 16
-                        visible: !parent.text
-                        anchors.centerIn: parent
-                        opacity: 0.5
-                    }
-
-                    onAccepted: container.doLogin()
-                }
-
-                // frameshell: Caps Lock instead of Num Lock (Pixie: "Num Lock is on")
-                Text {
-                    id: capsLockIndicator
-                    text: "Caps Lock is on"
-                    color: container.extractedAccent
-                    font.pixelSize: 14
-                    font.family: activeFontRegular
-                    font.weight: Font.Medium
-                    Layout.alignment: Qt.AlignHCenter
-                    // frameshell: fades in and out; it leaves the card (which then shrinks)
-                    // only once it has faded out
-                    readonly property bool capsOn: (typeof keyboard !== "undefined" && typeof keyboard.capsLock !== "undefined") ? keyboard.capsLock : false
-                    opacity: capsOn ? 1 : 0
-                    visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 200 } }
-                }
-
-                RoundButton {
-                    id: loginButton
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: 64
-                    Layout.preferredHeight: 64
-                    focusPolicy: Qt.NoFocus
-                    enabled: !container.isLoggingIn
-
-                    contentItem: Text {
-                        text: container.isLoggingIn ? "⋯" : "→"
-                        color: container.isLoggingIn ? "white" : container.accentTextColor
-                        font.pixelSize: 32
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-
-                    background: Rectangle {
-                        color: container.isLoggingIn ? surfaceVariantColor : (loginButton.pressed ? Qt.darker(container.fieldColor, 1.1) : container.fieldColor)
-                        radius: 32
-                        opacity: container.isLoggingIn ? 0.5 : 1.0
-                    }
-
-                    onClicked: {
-                        container.doLogin();
-                    }
-                }
-
-                Item { Layout.fillHeight: true } // ADD THIS LINE HERE AT THE BOTTOM
-            }
-        }
-    }
-
-    Keys.onPressed: function(event) {
-        if (!loginState.visible) {
-            loginState.visible = true;
-            passwordField.forceActiveFocus();
-            event.accepted = true;
-        }
-    }
-
-    Popup {
-        id: userPopup
-        width: 260
-        height: (typeof userModel !== "undefined") ? Math.min(300, userModel.count * 50 + 20) : 100
-        x: (parent.width - width) / 2
-        y: (parent.height - height) / 2 - 50
-        modal: true
-        focus: true
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        onOpened: userList.forceActiveFocus()
-        background: Rectangle {
-            color: baseColor
-            radius: 24
-            opacity: 0.95
-            border.color: surfaceVariantColor
-            border.width: 1
-        }
-        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 } }
-        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 200 } }
-        ListView {
-            id: userList
-            anchors.fill: parent
-            anchors.margins: 10
-            model: (typeof userModel !== "undefined") ? userModel : null
-            spacing: 5
-            clip: true
-            focus: true
-            currentIndex: container.userIndex
-            highlightFollowsCurrentItem: true
-            delegate: ItemDelegate {
-                width: parent.width
-                height: 40
-                property bool isCurrent: index === userList.currentIndex
-                background: Rectangle {
-                    color: isCurrent ? surfaceVariantColor : (hovered ? surfaceColor : "transparent")
-                    radius: 12
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 8
-                        width: 4
-                        height: isCurrent ? 16 : 0
-                        color: container.extractedAccent
-                        radius: 2
-                        Behavior on height { NumberAnimation { duration: 150 } }
-                    }
-                }
-                contentItem: RowLayout {
+                    objectName: "passwordField"
                     anchors.fill: parent
-                    spacing: 0
-                    Item { Layout.preferredWidth: 20 }
-                    Rectangle {
-                        Layout.preferredWidth: 28
-                        Layout.preferredHeight: 28
-                        Layout.alignment: Qt.AlignVCenter
-                        color: isCurrent ? container.extractedAccent : surfaceVariantColor
-                        radius: 14
-                        Text {
-                            anchors.centerIn: parent
-                            text: {
-                                var mIdx = userModel.index(index, 0);
-                                var d = userModel.data(mIdx, Qt.DisplayRole);
-                                var n_r = userModel.data(mIdx, Qt.UserRole + 1);
-                                var finalVal = d ? d.toString() : (n_r ? n_r.toString() : "U");
-                                return finalVal.charAt(0).toUpperCase();
+                    leftPadding: 42
+                    rightPadding: 42
+                    topPadding: 0
+                    bottomPadding: 0
+                    echoMode: TextInput.Password
+                    passwordCharacter: "\u25CF"
+                    horizontalAlignment: TextInput.AlignHCenter
+                    verticalAlignment: TextInput.AlignVCenter
+                    // dimmer while the password is checked
+                    color: container.isLoggingIn ? Qt.rgba(container.textColor.r, container.textColor.g, container.textColor.b, 0.45)
+                                                 : container.textColor
+                    selectionColor: Qt.rgba(1, 1, 1, 0.3)
+                    font.pixelSize: 13
+                    font.letterSpacing: 2
+                    enabled: !container.isLoggingIn
+                    selectByMouse: false
+                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                    background: Item {}
+                    cursorDelegate: Item {}         // no caret
+
+                    onTextChanged: if (text.length > 0) container.failed = false
+                    onAccepted: container.doLogin()
+                    // any key shows the field (and still goes into it); Esc empties and hides it
+                    Keys.onPressed: function (event) {
+                        if (event.key === Qt.Key_Escape) {
+                            if (container.panelOpen) {
+                                container.closePanels();      // Esc closes an open panel first
+                            } else {
+                                text = "";
+                                container.failed = false;
+                                container.fieldShown = false;
                             }
-                            color: isCurrent ? baseColor : "white"
-                            font.pixelSize: 12
-                            font.family: activeFontBold
-                            font.weight: Font.Bold
+                            event.accepted = true;
+                        } else {
+                            container.fieldShown = true;
+                            event.accepted = false;
                         }
-                    }
-                    Item { Layout.preferredWidth: 12 }
-                    Text {
-                        Layout.fillWidth: true
-                        text: {
-                            var mIdx = userModel.index(index, 0);
-                            var d = userModel.data(mIdx, Qt.DisplayRole);
-                            var n_r = userModel.data(mIdx, Qt.UserRole + 1);
-                            var r = userModel.data(mIdx, Qt.UserRole + 2);
-                            var e = userModel.data(mIdx, Qt.EditRole);
-                            return cleanName(d ? d : (r ? r : (n_r ? n_r : e)));
-                        }
-                        color: isCurrent ? "white" : (hovered ? "#DDDDDD" : "#AAAAAA")
-                        font.pixelSize: 15
-                        font.family: activeFontRegular
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        rightPadding: 60
-                        elide: Text.ElideRight
                     }
                 }
-                onClicked: {
-                    container.userIndex = index;
-                    userPopup.close();
+
+                // Caps Lock is on
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "\u{F0632}"                    // apple-keyboard-caps
+                    color: container.textColor
+                    font.family: iconsFont.name
+                    font.pixelSize: 18
+                    readonly property bool capsOn: typeof keyboard !== "undefined" && !!keyboard.capsLock
+                    opacity: capsOn ? 0.85 : 0
+                    Behavior on opacity { NumberAnimation { duration: 180 } }
                 }
             }
-            Keys.onDownPressed: incrementCurrentIndex()
-            Keys.onUpPressed: decrementCurrentIndex()
-            Keys.onReturnPressed: { container.userIndex = currentIndex; userPopup.close(); }
-            Keys.onEnterPressed: { container.userIndex = currentIndex; userPopup.close(); }
+        }
+
+        SequentialAnimation {
+            id: shake
+            NumberAnimation { target: fieldBox; property: "shakeX"; to: -12; duration: 50; easing.type: Easing.OutQuad }
+            NumberAnimation { target: fieldBox; property: "shakeX"; to: 11; duration: 70; easing.type: Easing.InOutQuad }
+            NumberAnimation { target: fieldBox; property: "shakeX"; to: -8; duration: 65; easing.type: Easing.InOutQuad }
+            NumberAnimation { target: fieldBox; property: "shakeX"; to: 5; duration: 60; easing.type: Easing.InOutQuad }
+            NumberAnimation { target: fieldBox; property: "shakeX"; to: 0; duration: 55; easing.type: Easing.OutQuad }
         }
     }
 
-    // frameshell: the login screen fades in from black (after booting and after
-    // you log out) and back to black once the password was right. A Rectangle
-    // takes no clicks or keys, so it never gets in the way.
+    // ── the shell's shapes: sizes from theme.conf(.user) ─────────────────
+    // the shell writes its Corner rounding (cornerRounding: the screen's corners) and its
+    // cornerRadius (the panels and notches) into theme.conf.user, in screen pixels
+    function confNumber(key, fallback) {
+        var v = parseFloat(conf(key));
+        return isNaN(v) ? fallback : v;
+    }
+    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real screenCornerR: Math.max(0, confNumber("cornerRounding", 30)) / dpr
+    readonly property real panelRadius: (Math.max(0, confNumber("cornerRadius", 30)) + 1) / dpr
+    readonly property bool powerLogo: conf("powerLogo") !== "false"     // the shell's power button: its logo
+    readonly property color warningColor: conf("warningColor") || "#ff6b6b"   // Shut down, like in the shell
+    // the shell's text font: Apple's SF Pro Text when it is installed, else Inter (bundled here)
+    FontLoader { id: interMedium; source: "assets/fonts/Inter-Medium.otf" }
+    FontLoader { id: interSemiBold; source: "assets/fonts/Inter-SemiBold.otf" }
+    readonly property bool sfText: Qt.fontFamilies().indexOf("SF Pro Text") >= 0
+    readonly property string shellFont: sfText ? "SF Pro Text" : interMedium.name
+    readonly property string shellFontBold: sfText ? "SF Pro Text" : interSemiBold.name
+
+    // the screen's rounded corners, like the shell's (its Corner rounding)
+    Shape {
+        anchors.fill: parent
+        visible: container.screenCornerR > 0
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: -1
+            strokeColor: "transparent"
+            fillColor: container.baseColor
+            fillRule: ShapePath.WindingFill
+            PathSvg { path: Shapes.ringPath(container.width, container.height, 0, 0, container.screenCornerR) }
+        }
+    }
+
+    // ── bottom left: the power menu ──────────────────────────────────────
+    // Like the shell's dock in notch mode: the pointer on the corner brings out the
+    // power button (PowerCorner.qml); a click on it opens the shell's power menu
+    // (PowerMenu.qml) over it. Shut down and Restart, at once (logging out needs a
+    // session: the lock screen has it).
+    readonly property var powerActions: {
+        var a = [];
+        if (sddm.canPowerOff !== false)
+            a.push({ label: "Shut down", icon: "power", act: "poweroff", red: true });
+        if (sddm.canReboot !== false)
+            a.push({ label: "Restart", icon: "restart", act: "reboot", red: false });
+        return a;
+    }
+    FontMetrics {
+        id: rowMetrics
+        font.family: container.shellFont
+        font.pixelSize: 15
+        font.weight: Font.Medium
+    }
+    function labelsWidth(labels) {
+        var w = 0;
+        for (var i = 0; i < labels.length; i++)
+            w = Math.max(w, rowMetrics.advanceWidth(labels[i]));
+        return Math.ceil(w);
+    }
+    // the shell's sizes (1080p): rows 47, circles 32, 12 between circle and label, about
+    // 15 all round, the bar's 42 under the rows
+    readonly property int rowH: 47
+    readonly property int padTop: 9
+    readonly property int padSide: 15
+    readonly property int barH: 42
+
+    CornerPanel {
+        id: powerPanel
+        objectName: "powerPanel"
+        anchors.fill: parent
+        z: 40
+        active: container.powerActions.length > 0
+        radius: container.panelRadius
+        fillColor: container.baseColor
+        // the corner block: the shell's power button (notch mode, PowerCorner.qml)
+        blockW: 8 + 32 + 10
+        blockH: container.barH
+        readonly property real rowW: 32 + 12 + container.labelsWidth(container.powerActions.map(function (a) { return a.label; })) + 16
+        fullW: container.padSide + rowW + container.padSide
+        fullH: container.padTop + container.powerActions.length * container.rowH + 4 + container.barH
+
+        block: RingIcon {
+            x: 8
+            y: Math.round((container.barH - height) / 2)
+            width: 32
+            icon: container.powerLogo ? "power-logo" : "power"
+            iconSize: container.powerLogo ? 16 : 18
+            iconColor: container.textColor
+            offColor: "transparent"
+            hoverColor: "transparent"
+            outline: false
+            down: powerPanel.blockPressed
+        }
+
+        Column {
+            x: container.padSide
+            y: container.padTop
+            width: powerPanel.rowW
+            Repeater {
+                model: container.powerActions
+                MenuRow {
+                    required property var modelData
+                    required property int index
+                    objectName: "powerRow" + index
+                    width: powerPanel.rowW
+                    icon: modelData.icon
+                    label: modelData.label
+                    tint: modelData.red ? container.warningColor : container.textColor
+                    darkColor: container.baseColor
+                    fontFamily: container.shellFont
+                    divider: index < container.powerActions.length - 1
+                    onClicked: {
+                        powerPanel.expanded = false;
+                        if (modelData.act === "poweroff")
+                            sddm.powerOff();
+                        else if (modelData.act === "reboot")
+                            sddm.reboot();
+                    }
+                }
+            }
+        }
+    }
+
+    // ── bottom right: the session (and the keyboard layout) ──────────────
+    // The same from the other corner: the pointer brings out the session's name (like
+    // the shell's date, DateCorner.qml); a click on it opens your sessions (the one in
+    // use filled white; a click picks another) and the keyboard layouts when there are
+    // several.
+    readonly property bool severalLayouts: typeof keyboard !== "undefined" && !!keyboard.layouts && keyboard.layouts.length > 1
+    readonly property string layoutName: severalLayouts && keyboard.layouts[keyboard.currentLayout]
+                                         ? String(keyboard.layouts[keyboard.currentLayout].shortName).toUpperCase() : ""
+    readonly property var sessionRows: {
+        var out = [];
+        for (var i = 0; i < sessionCount; i++)
+            out.push({ label: sessionTitle(i), icon: "set-dock", session: i });
+        if (severalLayouts)
+            out.push({ label: "Keyboard: " + layoutName, icon: "bt-keyboard", session: -1 });
+        return out;
+    }
+    TextMetrics {
+        id: sessionNameMetrics
+        font.family: container.shellFontBold
+        font.pixelSize: 17
+        font.weight: Font.DemiBold
+        text: container.sessionTitle(container.sessionIndex)
+    }
+
+    CornerPanel {
+        id: sessionPanel
+        objectName: "sessionPanel"
+        anchors.fill: parent
+        z: 40
+        rightCorner: true
+        active: container.sessionRows.length > 0
+        radius: container.panelRadius
+        fillColor: container.baseColor
+        // the corner block: the session's name, like the shell's date (notch mode, DateCorner.qml)
+        readonly property real pillW: Math.ceil(sessionNameMetrics.advanceWidth) + 24
+        blockW: pillW + 16
+        blockH: container.barH
+        readonly property real rowW: Math.min(260, 32 + 12 + container.labelsWidth(container.sessionRows.map(function (r) { return r.label; })) + 16)
+        fullW: Math.max(container.padSide + rowW + container.padSide, blockW)
+        fullH: container.padTop + container.sessionRows.length * container.rowH + 4 + container.barH
+
+        block: Item {
+            x: 8
+            y: Math.round((container.barH - height) / 2)
+            width: sessionPanel.pillW
+            height: 32
+            scale: sessionPanel.blockPressed ? 0.94 : 1
+            Behavior on scale {
+                NumberAnimation { duration: 110; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1, 1, 1] }
+            }
+            Text {
+                anchors.centerIn: parent
+                text: sessionNameMetrics.text
+                color: container.textColor
+                font.family: container.shellFontBold
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
+            }
+        }
+
+        Column {
+            x: container.padSide
+            y: container.padTop
+            width: sessionPanel.rowW
+            Repeater {
+                model: container.sessionRows
+                MenuRow {
+                    required property var modelData
+                    required property int index
+                    objectName: "sessionRow" + index
+                    width: sessionPanel.rowW
+                    icon: modelData.icon
+                    label: modelData.label
+                    tint: container.textColor
+                    on: modelData.session >= 0 && modelData.session === container.sessionIndex
+                    darkColor: container.baseColor
+                    fontFamily: container.shellFont
+                    divider: index < container.sessionRows.length - 1
+                    onClicked: {
+                        if (modelData.session >= 0) {
+                            container.sessionIndex = modelData.session;
+                            sessionPanel.expanded = false;
+                        } else {
+                            keyboard.currentLayout = (keyboard.currentLayout + 1) % keyboard.layouts.length;
+                        }
+                        passwordField.forceActiveFocus();
+                    }
+                }
+            }
+        }
+    }
+
+    // an open panel: a click anywhere else closes it (like the shell's popups)
+    readonly property bool panelOpen: powerPanel.expanded || sessionPanel.expanded
+    function closePanels() {
+        powerPanel.expanded = false;
+        sessionPanel.expanded = false;
+        passwordField.forceActiveFocus();
+    }
+    MouseArea {
+        anchors.fill: parent
+        z: 39
+        enabled: container.panelOpen
+        onClicked: container.closePanels()
+    }
+
+    // any key while nothing has the focus goes to the password field
+    Keys.onPressed: function (event) {
+        if (!passwordField.activeFocus) {
+            passwordField.forceActiveFocus();
+            if (event.key !== Qt.Key_Escape)
+                container.fieldShown = true;
+            if (event.text.length > 0 && event.text.charCodeAt(0) >= 32) {
+                passwordField.insert(passwordField.cursorPosition, event.text);
+                event.accepted = true;
+            }
+        }
+    }
+
+    // ── the login screen fades in from black (after booting and after you log
+    // out) and back to black once the password was right. A Rectangle takes no
+    // clicks or keys, so it never gets in the way.
     Rectangle {
         id: curtain
         anchors.fill: parent
@@ -828,93 +767,6 @@ Rectangle {
             interval: 150
             running: true
             onTriggered: curtainIn.start()
-        }
-    }
-
-    Popup {
-        id: sessionPopup
-        width: 260
-        height: (typeof sessionModel !== "undefined") ? Math.min(250, sessionModel.count * 50 + 20) : 100
-        x: (parent.width - width) / 2
-        y: (parent.height - height) / 2 + 80
-        modal: true
-        focus: true
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        onOpened: sessionList.forceActiveFocus()
-        background: Rectangle {
-            color: baseColor
-            radius: 24
-            opacity: 0.95
-            border.color: surfaceVariantColor
-            border.width: 1
-        }
-        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 } }
-        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 200 } }
-        ListView {
-            id: sessionList
-            anchors.fill: parent
-            anchors.margins: 10
-            model: (typeof sessionModel !== "undefined") ? sessionModel : null
-            spacing: 5
-            clip: true
-            focus: true
-            currentIndex: container.sessionIndex
-            highlightFollowsCurrentItem: true
-            delegate: ItemDelegate {
-                width: parent.width
-                height: 40
-                property bool isCurrent: index === sessionList.currentIndex
-                background: Rectangle {
-                    color: isCurrent ? surfaceVariantColor : (hovered ? surfaceColor : "transparent")
-                    radius: 12
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.leftMargin: 8
-                        width: 4
-                        height: isCurrent ? 16 : 0
-                        color: container.extractedAccent
-                        radius: 2
-                        Behavior on height { NumberAnimation { duration: 150 } }
-                    }
-                }
-                contentItem: RowLayout {
-                    anchors.fill: parent
-                    spacing: 0
-                    Item { Layout.preferredWidth: 20 }
-                    Text {
-                        Layout.preferredWidth: 40
-                        text: "󰟀"
-                        color: isCurrent ? container.extractedAccent : "gray"
-                        font.pixelSize: 16
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: {
-                            var n_val = sessionModel.data(sessionModel.index(index, 0), Qt.UserRole + 4);
-                            var f_val = sessionModel.data(sessionModel.index(index, 0), Qt.UserRole + 2);
-                            return cleanName(n_val ? n_val : f_val);
-                        }
-                        color: isCurrent ? "white" : "#AAAAAA"
-                        font.pixelSize: 14
-                        font.family: activeFontRegular
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        rightPadding: 60
-                        elide: Text.ElideRight
-                    }
-                }
-                onClicked: {
-                    container.sessionIndex = index;
-                    sessionPopup.close();
-                }
-            }
-            Keys.onDownPressed: incrementCurrentIndex()
-            Keys.onUpPressed: decrementCurrentIndex()
-            Keys.onReturnPressed: { container.sessionIndex = currentIndex; sessionPopup.close(); }
-            Keys.onEnterPressed: { container.sessionIndex = currentIndex; sessionPopup.close(); }
         }
     }
 }

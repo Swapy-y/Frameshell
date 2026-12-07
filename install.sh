@@ -11,6 +11,7 @@
 #   ./install.sh --no-icons      don't offer to download the YAMIS icon pack
 #   ./install.sh --no-login      leave the login screen alone (no SDDM / Pixie)
 #   ./install.sh --no-boot       leave the boot screen alone (no Plymouth theme)
+#   ./install.sh --no-speech     don't download the speech model (speech to text, SUPER+Backspace)
 #   ./install.sh --dry-run       print what would be done, change nothing
 #
 # Off unless you ask for them (also with --yes):
@@ -39,6 +40,7 @@ DO_NVIDIA=1
 DO_ICONS=1
 DO_LOGIN=1
 DO_BOOT=1
+DO_SPEECH=1
 DO_GRUB=0
 DO_LOCALE=0
 DO_FIREFOX_KEYS=0
@@ -52,6 +54,7 @@ for arg in "$@"; do
     --no-icons) DO_ICONS=0 ;;
     --no-login) DO_LOGIN=0 ;;
     --no-boot) DO_BOOT=0 ;;
+    --no-speech) DO_SPEECH=0 ;;
     --grub) DO_GRUB=1 ;;
     --english-locale) DO_LOCALE=1 ;;
     --firefox-keys) DO_FIREFOX_KEYS=1 ;;
@@ -217,6 +220,9 @@ install_packages() {
         git hyprpicker wl-clipboard wl-clip-persist cliphist libnotify jq polkit xdg-utils xdg-user-dirs wtype python pciutils
         # the file dialogs of the quick note's Save button and the Settings app's wallpaper "Add"
         zenity
+        # speech to text (hold SUPER + Backspace): whisper.cpp runs OpenAI's Whisper model on this
+        # computer (scripts/speech.py); parec (libpulse) records the microphone through PipeWire
+        whisper-cpp libpulse
         # theming + fonts
         # (qt6-svg / qt5-svg are needed to show the SVG icons; papirus-icon-theme is the fallback behind YAMIS;
         #  adwaita-icon-theme: the Settings app's other app icons; Kvantum draws Qt 5 and Qt 6 apps with
@@ -227,7 +233,9 @@ install_packages() {
     )
     # the mouse cursor (Simp1e Adw Dark) - from a repo if yours has it (e.g. chaotic-aur), otherwise the AUR below
     # (log out needs nothing extra: scripts/power.sh closes the apps itself, without hyprshutdown's window)
-    local -a optional=(xcursor-simp1e-adw-dark)
+    # ggml-vulkan: whisper.cpp on the graphics card (Vulkan: NVIDIA, AMD and Intel) - much quicker
+    # than the processor; without it, or should the GPU fail, it runs on the processor
+    local -a optional=(xcursor-simp1e-adw-dark ggml-vulkan)
 
     local -a ok=()
     local p
@@ -261,6 +269,10 @@ install_packages() {
     if ! pkg_installed quickshell && ! pkg_available quickshell; then
         aur=("${aur[@]/quickshell/quickshell-git}")
     fi
+    # whisper.cpp is "whisper.cpp" in the AUR (on mirrors without the repo package)
+    if ! pkg_installed whisper-cpp && ! pkg_available whisper-cpp; then
+        aur=("${aur[@]/whisper-cpp/whisper.cpp}")
+    fi
 
     if ((${#aur[@]})); then
         ensure_aur_helper
@@ -276,6 +288,24 @@ install_packages() {
             fi
         else
             warn "No working AUR helper (paru/yay), so these were not installed: ${aur[*]}. Install paru, then run ./install.sh again (without --no-packages)."
+        fi
+    fi
+
+    # Apple's SF Pro fonts: SF Pro for the shell, SF Pro Rounded for the login and lock
+    # screen (the clock, the name). They can't come with frameshell (Apple's licence);
+    # the AUR package apple-fonts downloads Apple's own files to /usr/share/fonts, where
+    # the login screen can read them too. Without them: Inter and the bundled rounded font.
+    if ! pkg_installed apple-fonts && ! fc-list 2>/dev/null | grep -q "SF Pro Rounded"; then
+        say "Apple's SF Pro fonts (AUR apple-fonts): SF Pro Rounded for the login and lock screen, SF Pro for the shell"
+        note "The package downloads them from Apple; Apple's font licence applies to them."
+        if ask "Install apple-fonts now?"; then
+            ensure_aur_helper
+            if [[ -n $AUR_HELPER ]]; then
+                run "$AUR_HELPER" -S --needed "${NOCONF[@]}" apple-fonts ||
+                    warn "Could not install apple-fonts: the login and lock screen use the bundled rounded font ('paru -S apple-fonts' later)."
+            fi
+        else
+            note "Skipped: the login and lock screen use the bundled rounded font ('paru -S apple-fonts' to change that)."
         fi
     fi
 }
@@ -441,6 +471,30 @@ install_yamis() {
         warn "Could not download YAMIS (offline?). Apps use Papirus-Dark icons until the theme is in $DATA/icons/YAMIS."
     fi
     rm -rf "$tmp"
+}
+
+# ── 4b. speech to text: the Whisper model ──────────────────────────────────────
+# Speech to text (hold SUPER + Backspace) needs a Whisper model: a file of 547 MB for the
+# default, large-v3-turbo (Config.qml: speechModel). scripts/speech-model.sh downloads it from
+# whisper.cpp's page on Hugging Face into ~/.local/share/frameshell/whisper and checks its
+# SHA-1. It is used only on this computer.
+install_speech_model() {
+    say "Speech to text: the Whisper model"
+    local script="$HERE/config/quickshell/frame/scripts/speech-model.sh"
+    if bash "$script" --check >/dev/null 2>&1; then
+        note "The speech model is already there."
+        return
+    fi
+    note "Speech to text (hold SUPER+Backspace) needs OpenAI's Whisper model large-v3-turbo (547 MB)."
+    if ! ask "Download it now?"; then
+        warn "Skipped the speech model: speech to text says so until it is there. Get it later with: ~/.config/quickshell/frame/scripts/speech-model.sh"
+        return
+    fi
+    if ((DRY)); then
+        note "[dry-run] bash $script"
+        return
+    fi
+    bash "$script" || warn "The speech model could not be downloaded (offline?). Run ~/.config/quickshell/frame/scripts/speech-model.sh later."
 }
 
 # ── 5. config files ──────────────────────────────────────────────────────────
@@ -1146,7 +1200,7 @@ screen_height() {
 
 # theme.conf files shipped before (Pixie's original): replaced by the new one,
 # any other existing theme.conf has your edits and is kept
-OLD_THEME_CONFS=(28e2c74628baf35b6def6c6fd5f3278442fa4a1f9ca6dae5c5170322170ccb0a b7ffa5aa92e019cf11c210b767147d78a5abc48ad1c6e047883beaaa50854d97 4768dcbd3738c74973522f2aeb7df5cdf6978ead057aa633ea38dd4d8589c763 69d5154c7b8e141df200730439b72dee70fece25ff96faaebd37c164abd95d79 54caa0a9a5d26609b451b3f18a89485f67d0e6176330628d41736c5f078793e2)
+OLD_THEME_CONFS=(28e2c74628baf35b6def6c6fd5f3278442fa4a1f9ca6dae5c5170322170ccb0a b7ffa5aa92e019cf11c210b767147d78a5abc48ad1c6e047883beaaa50854d97 4768dcbd3738c74973522f2aeb7df5cdf6978ead057aa633ea38dd4d8589c763 69d5154c7b8e141df200730439b72dee70fece25ff96faaebd37c164abd95d79 54caa0a9a5d26609b451b3f18a89485f67d0e6176330628d41736c5f078793e2 187c85355b3c659eb6b799f09d234dafda3e636f0cf953ee2fa644c95f24e3dd bd1f987d9fb1d9772600d55a33336b3124fb299ccaf1648cdd0b68154fe55441 8228161046c9dc750ba7a33d4c177880650b09ee571fa857e74270d6a7d38905 5005b11a23743bb178076ba04e617a5ad8560ec0a6bee8d4fa468c0b6ec5d26d 97f9205de5710814607e79aeab7bd000c8c349c331dd4cb2d147e787502fd9b2)
 
 # copy a bundled theme folder to a system folder
 install_theme_dir() { # install_theme_dir <source folder> <destination folder>
@@ -1257,6 +1311,12 @@ login_screen_setup() {
         warn "Could not copy the Pixie theme to $PIXIE_DIR."
         return
     }
+    # gone from the theme since the Apple-style rework
+    for f in PowerBar.qml Avatar.qml GlassButton.qml GlassMenu.qml; do
+        if [[ -e $PIXIE_DIR/components/$f ]]; then
+            run "${SUDO[@]}" rm -f "$PIXIE_DIR/components/$f" || true
+        fi
+    done
 
     # the desktop wallpaper as the background (theme.conf: background=assets/wallpaper.png).
     # SDDM can't read your home folder, so it gets a copy - the wallpaper you picked
@@ -1284,8 +1344,8 @@ login_screen_setup() {
         warn "Could not make $PIXIE_DIR/theme.conf.user: the login screen keeps the colours of its theme.conf."
     fi
 
-    # your picture (Pixie shows assets/avatar.jpg; without one - or with an empty one - the first
-    # letter of your name). Like the wallpaper's copy, the file is yours: the Settings app's Profile
+    # your picture (the login screen shows assets/avatar.jpg; without one - or with an empty one -
+    # your initials). Like the wallpaper's copy, the file is yours: the Settings app's Profile
     # card (System page, "Change picture") replaces it without a password.
     local face=""
     for p in "$HOME/.face" "$HOME/.face.icon"; do
@@ -1301,7 +1361,7 @@ login_screen_setup() {
             run "${SUDO[@]}" chown "$ME:$(id -gn)" "$PIXIE_DIR/assets/avatar.jpg"
         fi
         if [[ ! -s $PIXIE_DIR/assets/avatar.jpg ]]; then
-            note "No picture: the login and lock screen show the first letter of your name."
+            note "No picture: the login and lock screen show your initials."
             note "To add one: the Settings app, System page, Change picture."
         fi
     fi
@@ -1608,6 +1668,13 @@ final_check() {
     for c in code vesktop; do
         command -v "$c" >/dev/null 2>&1 || note "optional app not installed: $c"
     done
+    # speech to text (SUPER+Backspace)
+    if ! command -v whisper-cli >/dev/null 2>&1 && ! command -v whisper-server >/dev/null 2>&1; then
+        warn "whisper.cpp is not installed (package whisper-cpp): speech to text (SUPER+Backspace) won't work until it is."
+    fi
+    if ! command -v parec >/dev/null 2>&1 && ! command -v ffmpeg >/dev/null 2>&1; then
+        warn "Neither parec (libpulse) nor ffmpeg is installed: speech to text can't record the microphone."
+    fi
     # another notification daemon would steal org.freedesktop.Notifications from the shell
     for c in mako dunst swaync; do
         if command -v "$c" >/dev/null 2>&1; then
@@ -1638,6 +1705,9 @@ install_configs
 if ((DO_ICONS)); then
     install_yamis
     customize_yamis
+fi
+if ((DO_SPEECH)); then
+    install_speech_model
 fi
 if ((DO_PACKAGES)); then
     system_cursor_default

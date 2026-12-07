@@ -30,6 +30,7 @@
 --   SUPER + Escape      lock                       SUPER + M        log out (asks first)
 --   SUPER + CTRL + arrows   wallpaper (Left/Right) and colour theme (Up/Down) switcher
 --   SUPER + .           emoji picker               SUPER + \        on-screen keyboard
+--   SUPER + Backspace   hold and talk: speech to text, typed into the focused window when you let go
 --   SUPER + Pause       picture in picture: the window small in the top-right corner, over everything
 --                       (SUPER + SHIFT + Pause, or SUPER + Pause with nothing focused: the last one back)
 
@@ -4199,7 +4200,14 @@ bind(mod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }), { description 
 
 -- ── Frameshell's extras (on keys Hyprland's defaults leave free) ─────────────
 bind(mod .. " + space",     switcher_next,                  { description = "Switch between open windows" })
-bind(mod .. " + Escape",    hl.dsp.exec_cmd(lockscreen),    { description = "Lock the screen" })
+-- (while speech to text listens or works it out - SUPER still held from SUPER + Backspace -
+-- SUPER + Escape cancels that instead: frameshell_speech_cancel below)
+bind(mod .. " + Escape", function()
+    if frameshell_speech_cancel and frameshell_speech_cancel() then
+        return
+    end
+    hl.dispatch(hl.dsp.exec_cmd(lockscreen))
+end, { description = "Lock the screen" })
 bind(mod .. " + B",         hl.dsp.exec_cmd(browser),       { description = "Open a web browser" })
 bind(mod .. " + N",         hl.dsp.exec_cmd(textEditor),    { description = "Open the text editor" })
 bind(mod .. " + F",         maximize_key,                   { description = "Maximize window" })
@@ -4214,10 +4222,15 @@ bind(mod .. " + Z", function()
     hl.dispatch(hl.dsp.window.swap({ next = true }))
 end, { description = "Swap window" })
 
--- letting go of SUPER finishes SUPER + Space. `transparent` is required: without it the
+-- letting go of SUPER finishes SUPER + Space, and lets speech to text type what you said
+-- (SUPER + Backspace, frameshell_speech below). `transparent` is required: without it the
 -- SUPER + Space bind "shadows" the release bind.
-bind_keys({ "SUPER + SUPER_L", "SUPER + SUPER_R" }, switcher_release,
-    { release = true, transparent = true, non_consuming = true, ignore_mods = true })
+bind_keys({ "SUPER + SUPER_L", "SUPER + SUPER_R" }, function()
+    switcher_release()
+    if frameshell_speech then
+        frameshell_speech("release")()
+    end
+end, { release = true, transparent = true, non_consuming = true, ignore_mods = true })
 
 -- Move windows: SUPER + SHIFT + arrow keys. Left / Right carry the window on to the workspace
 -- beside it when it is already at the edge. Up / Down: not on a workspace without tiling - its
@@ -4250,10 +4263,169 @@ bind(mod .. " + comma",     hl.dsp.exec_cmd(qs .. " ipc call ui calendar"),   { 
 -- the emoji picker: type to search, Enter or a click puts the emoji into the text field you were
 -- in (and copies it)
 bind(mod .. " + period",    emoji_toggle,                                     { description = "Emoji picker" })
--- the on-screen keyboard: a click on a key types into the focused window; it floats over the
--- windows near the bottom of the screen and does not take the keyboard, so you can click the
--- windows behind it
+-- the on-screen keyboard: a click on a key types into the focused window; it grows up out of the
+-- dock in the middle of the bottom edge and does not take the keyboard, so you can click the
+-- windows beside it
 bind(mod .. " + backslash", keyboard_toggle,                                  { description = "On-screen keyboard" })
+
+-- Speech to text: hold SUPER + Backspace and talk; let go and what you said is typed into the
+-- focused window (the shell's services/Speech.qml: OpenAI's Whisper, run on this computer by
+-- whisper.cpp). The keys only tell the shell, on Hyprland's event socket:
+--   "custom>>frameshell-speech start <screen> <x> <y> <w> <h>"  down, with the focused window
+--                                                              (just "<screen>" with none)
+--   "... stop"      Backspace up: it stops listening and works out the text
+--   "... release"   SUPER up (the release bind above): only now is it typed, so the text can't
+--                   set off a SUPER shortcut
+--   "... window <screen> <x> <y> <w> <h>"   the focus moved while you talk: the window that stays
+--                   bright follows it
+--   "... cancel"    Esc while it listens or works the text out: nothing is typed
+-- A window counts only when you can see it: mapped, not hidden, on the workspace its screen
+-- shows (or that screen's open special workspace, or sticky) - not a minimized one waiting in
+-- special:minimized, nor one on another workspace that Hyprland still calls the active one.
+-- Otherwise the whole screen goes darker and the text goes to the clipboard. " full" after the
+-- window: it covers the whole screen (the island is hidden; the shell shows a capsule instead).
+-- With "Disable speech to text" (the Settings app) the shell ignores them.
+-- qs -c frame ipc call speech toggle  does the same without holding keys (frameshell_speech).
+-- (One table, S: this file is near Lua's limit of 200 local names.)
+do
+    local S = {
+        held = false,           -- SUPER + Backspace went down, SUPER is not up yet
+        talking = false,        -- ... and Backspace is not up yet either
+        busy = false,           -- the shell listens or works the text out: Esc cancels it
+        esc = nil,              -- the Esc bind (on only while busy)
+    }
+
+    function S.send(what)
+        hl.dispatch(hl.dsp.event("frameshell-speech " .. what))
+    end
+
+    -- can you see window `w` on monitor `m`?
+    function S.on_screen(w, m)
+        local ok, yes = pcall(function()
+            if w.mapped ~= true or w.hidden == true then
+                return false
+            end
+            if w.pinned == true then
+                return true                         -- sticky (SUPER + Pause): on every workspace
+            end
+            local ws = w.workspace
+            if not ws or ws.name == "special:minimized" then
+                return false
+            end
+            local a = m.active_workspace
+            if a and a.id == ws.id then
+                return true
+            end
+            local sp = m.active_special_workspace
+            return sp ~= nil and sp.id == ws.id
+        end)
+        return ok and yes == true
+    end
+
+    -- the focused window as "<screen> <x> <y> <w> <h>[ full]" - from its screen's top-left corner,
+    -- in layout pixels, where it ends up should it still be moving - or just "<screen>" when no
+    -- window you can see has the focus
+    function S.focused()
+        local w = hl.get_active_window()
+        local okm, m = pcall(function() return (w and w.monitor) or hl.get_active_monitor() end)
+        if not okm or not m then
+            return ""
+        end
+        if w and not S.on_screen(w, m) then
+            w = nil
+            okm, m = pcall(hl.get_active_monitor)
+            if not okm or not m then
+                return ""
+            end
+        end
+        local okn, name = pcall(function() return m.name end)
+        name = (okn and type(name) == "string") and name or ""
+        local b = w and box_of(w)
+        local okp, mx, my = pcall(function() return m.x, m.y end)
+        if b and okp and type(mx) == "number" and type(my) == "number" and b.w > 0 and b.h > 0 then
+            local full = near(b, screen_box(m)) and " full" or ""
+            return string.format("%s %d %d %d %d%s", name, math.floor(b.x - mx + 0.5), math.floor(b.y - my + 0.5),
+                math.floor(b.w + 0.5), math.floor(b.h + 0.5), full)
+        end
+        return name
+    end
+
+    function S.set_busy(on)
+        S.busy = on
+        if S.esc then
+            pcall(function() S.esc:set_enabled(on) end)
+        end
+    end
+
+    -- Esc / SUPER + Escape while busy: cancel it (true), else nothing (false)
+    function frameshell_speech_cancel()
+        if not S.busy then
+            return false
+        end
+        S.set_busy(false)
+        S.send("cancel")
+        return true
+    end
+
+    function S.press()
+        if S.talking then
+            return
+        end
+        S.held, S.talking = true, true
+        S.send("start " .. S.focused())
+    end
+
+    -- Backspace up, SUPER still down
+    function S.let_go()
+        if S.talking then
+            S.talking = false
+            S.send("stop")
+        end
+    end
+
+    -- "release": SUPER went up (its release bind above); "start": the shell's IPC (no keys held:
+    -- the shell stops it itself); "busy" / "idle": the shell (services/Speech.qml) listens or
+    -- works the text out now - Esc cancels it - or is done
+    function frameshell_speech(what)
+        return function()
+            if what == "release" then
+                if S.held then
+                    S.held, S.talking = false, false
+                    S.send("release")
+                end
+            elseif what == "start" then
+                S.held = true
+                S.send("start " .. S.focused())
+            elseif what == "busy" then
+                S.set_busy(true)
+            elseif what == "idle" then
+                S.set_busy(false)
+            end
+        end
+    end
+
+    hl.on("window.active", function()
+        if S.held then
+            pcall(function() S.send("window " .. S.focused()) end)
+        end
+    end)
+
+    -- it closes the launcher / the emoji picker and starts at once (the focused window gets
+    -- the text, and the keys are held only as long as you talk)
+    launcher_immediate[S.press] = true
+    bind(mod .. " + BackSpace", S.press,  { description = "Speech to text (hold and talk, let go to type it)" })
+    bind(mod .. " + BackSpace", S.let_go, { release = true, transparent = true })
+
+    -- Esc cancels it - on only while the shell is busy with it, so Esc is the apps' otherwise.
+    -- (Should this Hyprland not switch binds off, Esc is handed on to the focused window.)
+    S.esc = hl.bind("Escape", function()
+        if not frameshell_speech_cancel() then
+            hl.dispatch(hl.dsp.send_shortcut({ mods = "", key = "Escape" }))
+        end
+    end, { description = "Cancel speech to text (while it listens or works it out)" })
+    S.set_busy(false)
+end
+
 -- the wallpaper switcher in the island: previous / next wallpaper
 bind(mod .. " + CTRL + left",  hl.dsp.exec_cmd(qs .. " ipc call wallpaper prev"), { description = "Previous wallpaper" })
 bind(mod .. " + CTRL + right", hl.dsp.exec_cmd(qs .. " ipc call wallpaper next"), { description = "Next wallpaper" })
@@ -4368,24 +4540,13 @@ hl.window_rule({
 })
 
 -- The password dialog, the shut down / log out question, the Wi-Fi / Bluetooth card, the app
--- switcher, the launcher, the emoji picker and the black of logging out fade (and zoom) in by
+-- switcher, the launcher, the emoji picker, speech to text's capsule and the black of logging out fade (and zoom) in by
 -- themselves; should Hyprland animate them anyway, it may only fade - never slide them in
 -- from an edge.
 hl.layer_rule({
     name      = "frame-popups-fade",
-    match     = { namespace = "^frame-(auth|confirm|network|switcher|launcher|screenshot|emoji|curtain)$" },
+    match     = { namespace = "^frame-(auth|confirm|network|switcher|launcher|screenshot|emoji|curtain|speech)$" },
     no_anim   = true,
-    animation = "fade",
-})
--- The on-screen keyboard (SUPER + \) is the exception: Hyprland fades it in and out (only a
--- fade, "fadeLayersIn" / "fadeLayersOut" above), so the whole of it - card, keys, shadow and the
--- blur behind it - fades as one. (Faded by the shell, the keys and the see-through card drawn
--- under them fade unevenly, and the blur behind it switches off part of the way.) After the
--- rules above: this one wins.
-hl.layer_rule({
-    name      = "frame-osk-fade",
-    match     = { namespace = "^frame-osk$" },
-    no_anim   = false,
     animation = "fade",
 })
 

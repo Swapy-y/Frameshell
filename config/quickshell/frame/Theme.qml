@@ -134,14 +134,12 @@ Singleton {
 
     // ── panels (widths; heights follow their content) ──────────────────────
     readonly property int slidersW: px(300)
-    readonly property int notifMinW: px(80)       // small: a short notification is as wide as its text (+ 16 px each side)
+    readonly property int notifMinW: px(80)       // small: a short notification is as wide as its text (+ the air round it)
     readonly property int notifMaxW: px(300)
     readonly property int notifMaxH: px(220)
     readonly property int noteW: px(300)
     readonly property int noteMinH: px(150)
     readonly property int clipW: px(300)        // clipboard panel (left edge), like the note
-    readonly property int pickerW: px(44)       // colour picker block (top right corner)
-    readonly property int pickerH: px(41)
     // Click to expand (Config.clickToExpand): how far every block that peeks (sound /
     // brightness, quick note, clipboard, colour picker) stands out past the frame, each way
     // - one size for all of them (components/Panel.qml), a chevron in the middle of it.

@@ -93,7 +93,7 @@ Singleton {
     // Switches of the Settings app kept in ~/.local/state/frameshell/experimental.json (below) -
     // the Appearance page's (its cards for the media / sliders and the app switcher), the
     // Island page's (10 workspaces), the Dock page's (Clean dock) and the Experimental
-    // page's (Click to expand, Glowing icons) - all off
+    // page's (Click to expand, Glowing icons, Remove headers) - all off
     // until you switch them on:
     //   tenWorkspaces     workspaces up to 10: SUPER + Left / Right go on past the 5th, SUPER + 6 ... 9
     //                     and 0 go to 6 ... 10. The island keeps five pills: the 5th, always the
@@ -111,6 +111,9 @@ Singleton {
     //   glowingIcons      "Glowing icons" (the Experimental page): the white parts of the closed
     //                     island (the workspace you are on, signal + battery) softly glow
     //                     (modules/Island.qml, NotchGlow)
+    //   removeHeaders     "Remove headers" (the Experimental page): the quick note and the
+    //                     clipboard without their titles and the buttons next to them (Save,
+    //                     the search)
     //   clickToExpand     "Click to expand" (the Experimental page): the blocks that come out
     //                     when the pointer touches them - the island, the sound / brightness
     //                     block, the quick note, the clipboard, the colour picker - only peek out
@@ -136,6 +139,7 @@ Singleton {
     property alias flatSliders: experimental.flatSliders
     property alias glowingIcons: experimental.glowingIcons
     property alias clickToExpand: experimental.clickToExpand
+    property alias removeHeaders: experimental.removeHeaders
     property alias lessSwitcherInfo: experimental.lessSwitcherInfo
     readonly property bool switcherWindowInfo: !lessSwitcherInfo   // the window titles are shown
     // true once experimental.json is read (or found missing)
@@ -720,8 +724,8 @@ Singleton {
     // The frame, the island, the bar and the panels that slide out of them (Overlay.qml:
     // the quick note, the clipboard, the sliders, the notifications, the power menu, the
     // calendar ...) are one colour in every theme: #000000, their edge too (no border of
-    // another colour). In them #070707 is the buttons and rows, the quick
-    // note's and the clipboard's fields and entries (`fieldBackground`), all without an
+    // another colour). In them #070707 is the buttons and rows, the tiles the quick
+    // note's, the clipboard's ... content sits on (`fieldBackground`), all without an
     // outline, #060606 the thin lines and #1a1a1a the unlit parts of icons - Noir's. Only their text and icons (`text`), a
     // notification's text (`notificationText`) and the sliders (`sliderFill`) follow the theme. So do the launcher and the app switcher,
     // which grow out of the island (components/IslandSheet.qml). Everything else - the
@@ -733,8 +737,7 @@ Singleton {
             divider: "#060606",
             controlBackground: "#070707",
             cardBackground: "#070707",
-            fieldBackground: "#070707",       // the quick note's text, the clipboard's search field and entries
-            fieldHover: "#0c0c0c",            // a clipboard entry under the pointer
+            fieldBackground: "#070707",       // the quick note's and the clipboard's tile
             fieldLine: "#0c0c0c",             // the thin lines between the rows of the calendar's reminder form
             controlHover: "#0c0c0c",
             controlDisabled: "#3a3a3a",
@@ -847,6 +850,7 @@ Singleton {
             property bool flatSliders: false
             property bool glowingIcons: false
             property bool clickToExpand: false
+            property bool removeHeaders: false
             property bool lessSwitcherInfo: false
         }
     }

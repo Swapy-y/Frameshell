@@ -7,6 +7,9 @@ import qs.components
 //  CalendarPanel.qml - calendar that opens from the bottom-right corner when
 //  the date in the bar is clicked.
 //
+//  All of it sits on a rounded dark tile, like the open island's
+//  (components/IslandTile.qml), down to the bar.
+//
 //  The month and year on the left, the round ‹ › buttons of the island on the
 //  right (or the mouse wheel over the month) change the month; clicking the
 //  month name jumps back to today. Under the weekday names a thin line, then the
@@ -21,7 +24,7 @@ import qs.components
 //  and the panel is only as tall as they need (no reminders: the month alone). Moving
 //  to another month picks today if it is in it, else the 1st (as Apple's calendar does).
 //  The small round + next to ‹ › adds one to the day picked: a small form under the
-//  month, on the panel's own black (no card, no outline, no buttons): the title, the
+//  month, straight on the tile (no card of its own, no outline, no buttons): the title, the
 //  time of the notification (type it, or scroll / Up / Down over the hours and minutes;
 //  AM / PM with the 12-hour clock), the colour and "Every month on the 14th". Enter
 //  saves it; Esc or the + (a × meanwhile) closes the form. Click a reminder to change
@@ -130,11 +133,26 @@ Panel {
     readonly property real circleMid: Theme.px(17)          // the middle of a day's circle, from the top of its cell
     readonly property real dotSize: Theme.px(5)
     readonly property real dotMid: Theme.px(37)             // ... and of its reminder dots
-    readonly property real gridTop: Theme.px(91)
+    readonly property real gridTop: Theme.px(97)
     readonly property real gridH: weeks * cellH
     readonly property real gridW: 7 * colW
-    readonly property real headerMid: Theme.px(33)          // the middle of the month / year line
+    readonly property real headerMid: Theme.px(39)          // the middle of the month / year line
     readonly property real navSize: Theme.px(32)
+    // the month's name, the round buttons and the line start / end where the circles of the
+    // first / last day of a week do
+    readonly property real sideIn: Math.round((colW - circleSize) / 2)
+
+    // the tile behind it all: the same air on its left, top and right (Theme.edge: the frame's
+    // strip there, off the screen when frameless), and under it the bar (`under`)
+    readonly property real pad: Theme.px(10)
+    // (the bar's height: the date sits there - notch mode: the corner block. Disable dock,
+    // Store.dockDisabled: no date - the frame and the same air as beside it)
+    readonly property real under: Store.dockDisabled ? Theme.frame + pad : Theme.bar
+    // on the tile, a little lighter than in the rest of the frame (there they are its colour)
+    readonly property color buttonColor: "#242424"         // the round buttons: as the circles in the island's tiles
+    readonly property color fieldColor: "#161616"          // the time's fields
+    readonly property color fieldHoverColor: "#1c1c1c"
+    readonly property color lineColor: "#131313"
 
     // the day picked's reminders, right under the month (20 px from the last row's
     // numbers to a reminder's bar: they start a little inside the last row's cells,
@@ -152,13 +170,22 @@ Panel {
 
     // size follows the content: header + weekday row + the weeks of this month (+ reminders)
     contentW: Theme.px(360)
-    // (the bar's height under it: the date sits there - notch mode: the corner block.
-    // Disable dock, Store.dockDisabled: no date - the frame and a little room)
-    contentH: (bodyShown ? bodyEnd + Theme.px(8) : gridTop + gridH + Theme.px(5)) + (Store.dockDisabled ? Theme.frame + Theme.px(10) : Theme.bar)
+    contentH: (bodyShown ? bodyEnd + Theme.px(8) : gridTop + gridH + Theme.px(5)) + under
 
     // centred in what you see of it: less the frame on its right (frameless, the part
     // of the panel off the screen: it moves out into the frame's place, Theme.frameShift)
     readonly property real gridX: Math.round((contentW - gridW) / 2 - Theme.edge / 2)
+
+    // the tile (w / h: the panel's size while it changes, so the tile glides along with it)
+    Rectangle {
+        x: root.pad
+        y: root.pad
+        width: root.w - Theme.edge - 2 * root.pad
+        height: root.h - root.pad - root.under
+        radius: Theme.px(16)
+        color: Config.frameColors.cardBackground
+        antialiasing: true
+    }
 
     // the mouse wheel over the month changes the month
     Item {
@@ -202,7 +229,7 @@ Panel {
     // October 2026 (the month white, the year grey), left
     Row {
         id: header
-        x: root.gridX
+        x: root.gridX + root.sideIn
         y: Math.round(root.headerMid - height / 2)
         spacing: Theme.px(6)
 
@@ -235,7 +262,7 @@ Panel {
     // + a reminder on the day picked, then ‹ › the month before / after, right (the
     // island's round buttons: a soft grey circle with a white icon)
     Row {
-        x: root.gridX + root.gridW - width
+        x: root.gridX + root.gridW - root.sideIn - width
         y: Math.round(root.headerMid - root.navSize / 2)
         spacing: Theme.px(8)
 
@@ -244,7 +271,7 @@ Panel {
             icon: "plus"
             iconSize: Theme.px(16)                       // as the arrows
             outline: false
-            offColor: Config.frameColors.controlBackground
+            offColor: root.buttonColor
             hoverColor: offColor
             iconColor: Config.text
             rotation: root.formOpen ? 45 : 0             // a × while the form is open
@@ -263,7 +290,7 @@ Panel {
             icon: "chev-left"
             iconSize: Theme.px(16)
             outline: false
-            offColor: Config.frameColors.controlBackground
+            offColor: root.buttonColor
             hoverColor: offColor             // no change under the pointer
             iconColor: Config.text
             onClicked: root.monthOffset--
@@ -273,7 +300,7 @@ Panel {
             icon: "chev-right"
             iconSize: Theme.px(16)
             outline: false
-            offColor: Config.frameColors.controlBackground
+            offColor: root.buttonColor
             hoverColor: offColor             // no change under the pointer
             iconColor: Config.text
             onClicked: root.monthOffset++
@@ -283,7 +310,7 @@ Panel {
     // Mo Tu We Th Fr Sa Su (small, grey) and a thin line under them
     Row {
         x: root.gridX
-        y: Theme.px(63)
+        y: Theme.px(69)
 
         Repeater {
             model: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
@@ -301,11 +328,11 @@ Panel {
         }
     }
     Rectangle {
-        x: root.gridX
-        y: Theme.px(85)
-        width: root.gridW
+        x: root.gridX + root.sideIn
+        y: Theme.px(91)
+        width: root.gridW - 2 * root.sideIn
         height: 1
-        color: Config.frameColors.divider
+        color: root.lineColor
     }
 
     // the days
@@ -628,7 +655,7 @@ Panel {
             }
         }
 
-        // the title, then Time / Color / Every month - straight on the panel's black
+        // the title, then Time / Color / Every month - straight on the tile
         // (no card, no outline)
         Item {
             id: formCard
@@ -745,7 +772,7 @@ Panel {
                             width: Theme.px(38)
                             height: hourSeg.height
                             radius: Theme.px(7)
-                            color: ampmArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground
+                            color: ampmArea.containsMouse ? root.fieldHoverColor : root.fieldColor
 
                             Txt {
                                 anchors.centerIn: parent
@@ -837,6 +864,7 @@ Panel {
                         anchors.right: parent.right
                         anchors.rightMargin: Theme.px(12)
                         anchors.verticalCenter: parent.verticalCenter
+                        offColor: root.buttonColor
                         checked: root.fMonthly
                         onToggled: on => root.fMonthly = on
                     }
@@ -856,12 +884,12 @@ Panel {
     }
 
     // ── building blocks of the form ───────────────────────────────────────
-    // a thin line between its rows (from the text's start to the card's edge)
+    // a thin line between its rows (from the text's start to where the line over the days ends)
     component FormLine: Rectangle {
         x: Theme.px(14)
-        width: parent.width - x
+        width: parent.width - x - Theme.px(7)
         height: 1
-        color: Config.frameColors.fieldLine
+        color: "#131313"                  // root.lineColor
     }
 
     // a row: its name on the left, its control (the children) on the right
@@ -896,7 +924,7 @@ Panel {
         width: Theme.px(32)
         height: Theme.px(26)
         radius: Theme.px(7)
-        color: input.activeFocus ? Config.frameColors.selectionBackground : (segArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground)
+        color: input.activeFocus ? Config.frameColors.selectionBackground : (segArea.containsMouse ? "#1c1c1c" : "#161616")   // root.fieldHoverColor / fieldColor
 
         Behavior on color {
             CAnim {}

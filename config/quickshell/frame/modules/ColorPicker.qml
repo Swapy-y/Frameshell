@@ -39,26 +39,43 @@ Panel {
     attachTop: true
     attachRight: true
 
-    contentW: Theme.pickerW
-    contentH: Theme.pickerH
+    // the circle and the air round it: 3 px less on the top and right, so it sits
+    // towards the corner (Theme.edge: the frame's strip there, off the screen when frameless)
+    contentW: padIn + circleSize + pad + Theme.edge
+    contentH: Theme.edge + pad + circleSize + padIn
+
+    readonly property real pad: Theme.px(6)           // on the top and right
+    readonly property real padIn: Theme.px(9)         // on the left and bottom
+    readonly property real circleSize: Theme.px(32)   // as the island's and the sliders' circles
 
     readonly property string script: Quickshell.shellPath("scripts/colorpicker.sh")
 
-    Icon {
-        id: icon
-        // centred where the concept has it (a little towards the corner)
-        x: root.contentW - Theme.px(20.75) - size / 2
-        y: Theme.px(18.75) - size / 2
-        size: Theme.px(26)
-        name: "picker"
-        color: area.containsMouse ? Config.text : Config.frameColors.colorPickerIcon
-        scale: area.pressed ? 0.88 : 1
+    // the button: the icon on a circle, like the ones in the open island's tiles
+    // (components/IslandTile.qml) and in the sound / brightness block; pressed, all of it dips
+    Rectangle {
+        id: circle
+        x: root.padIn
+        y: Theme.edge + root.pad
+        width: root.circleSize
+        height: width
+        radius: width / 2
+        color: "#242424"
+        antialiasing: true
+        scale: area.pressed ? 0.9 : 1
 
         Behavior on scale {
             Anim {
                 duration: Theme.durFast
                 curve: Theme.curveSpring
             }
+        }
+
+        Icon {
+            x: (parent.width - size) / 2
+            y: (parent.height - size) / 2
+            size: Theme.px(22)
+            name: "picker"
+            color: area.containsMouse ? Config.text : Config.frameColors.colorPickerIcon
         }
     }
 

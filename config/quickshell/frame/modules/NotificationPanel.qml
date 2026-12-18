@@ -8,9 +8,10 @@ import "../components/shapes.js" as Shapes
 // ═══════════════════════════════════════════════════════════════════════════
 //  NotificationPanel.qml - notification card in the top-right corner.
 //
-//  One card at a time (see services/Notifs.qml). The card is only as big as
-//  its text needs (16 px around it), between a minimum and Theme.notifMaxW /
-//  notifMaxH.
+//  One card at a time (see services/Notifs.qml). Its content sits on a rounded dark
+//  tile, like the open island's (components/IslandTile.qml) and the sound / brightness
+//  block's. The card is only as big as its text needs, between a minimum and
+//  Theme.notifMaxW / notifMaxH.
 //  Hover it to keep it open, click it to dismiss it (or to do what the app
 //  offers on a click, e.g. show a screenshot in the file manager).
 // ═══════════════════════════════════════════════════════════════════════════
@@ -51,23 +52,27 @@ Panel {
     readonly property string bodyString: c ? c.body : ""
 
     // ── size ──────────────────────────────────────────────────────────────
-    // 16 px all round between the card's content (the icon and the text) and its
-    // edges: the edge of the screen on the top and the right, the card's border
-    // on the left and the bottom. The card is as wide as the text really is once
-    // it wraps (at most Theme.notifMaxW), as tall as its lines.
-    readonly property real pad: Theme.px(16)
-    readonly property real maxTextW: Theme.notifMaxW - 2 * pad
+    // `pad`: the same air on every side between the card's edges and the tile (Theme.edge:
+    // the frame's strip on the top and right, off the screen when frameless); `inset`: the
+    // same between the tile's edges and the content (the icon and the text). The card is as
+    // wide as the text really is once it wraps (at most Theme.notifMaxW), as tall as its
+    // lines.
+    readonly property real pad: Theme.px(10)
+    readonly property real inset: Theme.px(12)
+    // what the card has beside / above and below its content
+    readonly property real aroundW: Theme.edge + 2 * (pad + inset)
+    readonly property real maxTextW: Theme.notifMaxW - aroundW
     readonly property real iconSize: Theme.px(20)
     readonly property real iconGap: Theme.px(8)
     readonly property real headH: Theme.px(22)
     readonly property real nowGap: Theme.px(12)       // at least this between the app's name and "now"
     readonly property real titleGap: Theme.px(6)      // under the header
     readonly property real bodyGap: Theme.px(1)       // between the title and the message
-    // from the bottom of the text's box up to its last line's baseline: the 16 px
-    // under the text count from the letters, not from the empty box under them
+    // from the bottom of the text's box up to its last line's baseline: the inset
+    // under the text counts from the letters, not from the empty box under them
     readonly property real bodyTrim: Theme.px(3)
     // the last letter of a line ends a little before its box (its side bearing and
-    // the rounding up): the 16 px on the right count from the letters too
+    // the rounding up): the inset on the right counts from the letters too
     readonly property real inkTrim: Theme.px(2)
 
     TextMetrics {
@@ -111,20 +116,33 @@ Panel {
     readonly property real textW: Math.min(maxTextW, Math.ceil(Math.max(headW, hasTitle ? titleMeasure.contentWidth : 0, hasBody ? bodyMeasure.contentWidth : 0)))
     // the width the card makes room for: up to where the letters end
     readonly property real inkW: textW - inkTrim
-    // the header row starts a little above the 16 px: its letters (centred in the
-    // row) begin 16-17 px under the edge of the screen
-    readonly property real headTop: pad - Theme.px(3)
+    // the header row starts a little above the inset: its icon (centred in the row) is
+    // as far from the tile's top as from its left
+    readonly property real headTop: inset - Theme.px(1)
     readonly property real textH: (hasTitle ? titleGap + titleText.height : 0) + (hasBody ? (hasTitle ? bodyGap : titleGap) + bodyText.height : 0)
-    readonly property real naturalH: headTop + headH + textH - (hasTitle || hasBody ? bodyTrim : 0) + pad
+    // as tall as the tile wants to be
+    readonly property real naturalH: headTop + headH + textH - (hasTitle || hasBody ? bodyTrim : Theme.px(1)) + inset
 
     // (never narrower than its two rounded corners need)
-    contentW: Shapes.clamp(inkW + 2 * pad, Math.max(Theme.notifMinW, 2 * Theme.panelRadius), Theme.notifMaxW)
-    contentH: Shapes.clamp(naturalH, Theme.px(70), Theme.notifMaxH)
+    contentW: Shapes.clamp(inkW + aroundW, Math.max(Theme.notifMinW, 2 * Theme.panelRadius), Theme.notifMaxW)
+    contentH: Shapes.clamp(Theme.edge + pad + naturalH + pad, Theme.px(70), Theme.notifMaxH)
 
-    // the content's place: 16 px in, or in the middle when the card is bigger than
-    // it needs (a very short notification)
-    readonly property real contentX: Math.round((contentW - inkW) / 2)
-    readonly property real contentY: Math.round((contentH - naturalH) / 2) + headTop
+    // the content's place: the inset in, or in the middle of the tile when the card is
+    // bigger than it needs (a very short notification)
+    readonly property real contentX: pad + Math.round((contentW - Theme.edge - 2 * pad - inkW) / 2)
+    readonly property real contentY: Theme.edge + pad + Math.round((contentH - Theme.edge - 2 * pad - naturalH) / 2) + headTop
+
+    // the tile behind the content (w / h: the card's size while it changes, so the tile
+    // glides along with it)
+    Rectangle {
+        x: root.pad
+        y: Theme.edge + root.pad
+        width: root.w - Theme.edge - 2 * root.pad
+        height: root.h - Theme.edge - 2 * root.pad
+        radius: Theme.px(16)
+        color: Config.frameColors.cardBackground
+        antialiasing: true
+    }
 
     HoverHandler {
         onHoveredChanged: {

@@ -56,8 +56,10 @@ Singleton {
     //                                                       unused)
     //   detailedMedia, flatSliders                          Config (the Appearance page's card:
     //                                                       Detailed media controls, Flat sliders)
-    //   clickToExpand, glowingIcons                         Config (the Experimental page's
-    //                                                       "Click to expand", "Glowing icons")
+    //   clickToExpand, glowingIcons, removeHeaders          Config (the Experimental page's
+    //                                                       "Click to expand", "Glowing icons",
+    //                                                       "Remove headers"; a preset saved
+    //                                                       before that one leaves it as is)
     //   (a preset saved while there were "Minimalistic sliders block", "Detailed battery icon"
     //   or "No outline buttons" keeps them, unused)
     //   lessSwitcherInfo                                    Config (the Appearance page's
@@ -67,7 +69,7 @@ Singleton {
     //                                                       Config (the Blur page; a preset saved
     //                                                       before Bubble mode leaves it as is)
     readonly property var storeKeys: ["islandAutoHide", "dockAutoHide", "dockNotch", "powerLogo", "islandDisabled", "dockDisabled", "showAllWallpapers"]
-    readonly property var switchKeys: ["tenWorkspaces", "cleanDock", "detailedMedia", "flatSliders", "glowingIcons", "lessSwitcherInfo", "clickToExpand"]
+    readonly property var switchKeys: ["tenWorkspaces", "cleanDock", "detailedMedia", "flatSliders", "glowingIcons", "lessSwitcherInfo", "clickToExpand", "removeHeaders"]
     readonly property var blurKeys: ["windowBlur", "blurSize", "blurPasses", "blurBrightness", "blurContrast", "bubbleMode"]
 
     // the shell as it is installed: the defaults of Store.qml and Config.qml (the window gap
@@ -93,6 +95,7 @@ Singleton {
             flatSliders: false,
             glowingIcons: false,
             clickToExpand: false,
+            removeHeaders: false,
             lessSwitcherInfo: false,
             windowBlur: true,
             blurSize: 7,
@@ -147,6 +150,7 @@ Singleton {
                 islandDisabled: false,
                 lessSwitcherInfo: false,
                 powerLogo: true,
+                removeHeaders: false,
                 showAllWallpapers: true,
                 tenWorkspaces: false,
                 theme: "Noir",
@@ -210,6 +214,7 @@ Singleton {
             flatSliders: Config.flatSliders,
             glowingIcons: Config.glowingIcons,
             clickToExpand: Config.clickToExpand,
+            removeHeaders: Config.removeHeaders,
             lessSwitcherInfo: Config.lessSwitcherInfo,
             windowBlur: Config.windowBlur,
             blurSize: Config.blurSize,

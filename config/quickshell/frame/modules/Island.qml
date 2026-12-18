@@ -180,18 +180,18 @@ Item {
     // ── size ──────────────────────────────────────────────────────────────
     // The tiles on both sides: a column of two (Wi-Fi over Bluetooth) on the left; on the
     // right the notifications, as tall as both. `tileSide`: the air between them and the
-    // island's sides, `tilePad`: the air under them.
+    // island's sides, `tilePad`: the air under them, `colGap`: between them and the media.
     readonly property real tileSide: Theme.px(27)
     readonly property real tilePad: Theme.px(16)
-    readonly property real tileW: Theme.px(196)
+    readonly property real tileW: Theme.px(205)
+    readonly property real colGap: Theme.px(10)
     readonly property real tileH: Theme.px(46)
     readonly property real tileGap: Theme.px(8)
     readonly property real tilesH: 2 * tileH + tileGap
     readonly property real tileTop: Theme.px(46)        // under the clock row
-    // the tile behind the media, between the two columns: as tall as they are, with the same
-    // air beside it as they have beside them (tileSide)
-    readonly property real playerW: Theme.islandW - 2 * (tileSide + tileW + tileSide)
-    readonly property real playerPad: Theme.px(12)      // inside it, beside the media
+    // the tile behind the media, between the two columns: as tall as they are, colGap beside it
+    readonly property real playerW: Theme.islandW - 2 * (tileSide + tileW + colGap)
+    readonly property real playerPad: Theme.px(20)      // inside it, beside the media
     // how far the middles of the two columns are from the island's middle
     readonly property real sideOffset: Theme.islandW / 2 - tileSide - tileW / 2
     // the open island's height

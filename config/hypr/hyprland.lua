@@ -31,6 +31,7 @@
 --   SUPER + CTRL + arrows   wallpaper (Left/Right) and colour theme (Up/Down) switcher
 --   SUPER + .           emoji picker
 --   SUPER + Backspace   hold and talk: speech to text, typed into the focused window when you let go
+--   CTRL + S            only with the pointer on the quick note: save a copy of it to a file
 --   SUPER + Pause       picture in picture: the window small in the top-right corner, over everything
 --                       (SUPER + SHIFT + Pause, or SUPER + Pause with nothing focused: the last one back)
 
@@ -4522,6 +4523,37 @@ do
         end
     end, { description = "Cancel speech to text (while it listens or works it out)" })
     S.set_busy(false)
+end
+
+-- CTRL + S saves the quick note, like its Save button - on only while the pointer is on the open
+-- note or you write in it: the shell (modules/QuickNote.qml) says so with frameshell_note("on") /
+-- ("off"), CTRL + S is the apps' otherwise. It tells the shell on Hyprland's event socket:
+-- "custom>>frameshell-note save". (Should this Hyprland not switch binds off, CTRL + S is handed
+-- on to the focused window.)
+do
+    local N = { on = false, save = nil }
+
+    function N.set(on)
+        N.on = on
+        if N.save then
+            pcall(function() N.save:set_enabled(on) end)
+        end
+    end
+
+    function frameshell_note(what)
+        return function()
+            N.set(what == "on")
+        end
+    end
+
+    N.save = hl.bind("CTRL + S", function()
+        if N.on then
+            hl.dispatch(hl.dsp.event("frameshell-note save"))
+        else
+            hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL", key = "S" }))
+        end
+    end, { description = "Save the quick note to a file (with the pointer on it)" })
+    N.set(false)
 end
 
 -- the wallpaper switcher in the island: previous / next wallpaper

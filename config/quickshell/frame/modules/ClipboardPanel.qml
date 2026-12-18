@@ -10,15 +10,21 @@ import "../components/shapes.js" as Shapes
 //  (hover the middle of the left edge), the twin of the quick note on the
 //  right.
 //
+//  All of it sits on one rounded dark tile, like the calendar and the power menu: the
+//  title on top, under it the entries, a thin line between them (modules/PowerMenu.qml).
+//
 //  Newest first: text (up to three lines, … when there is more)
 //  and pictures. Click an entry to copy it again (it moves to the top),
 //  middle-click to delete it. Scroll for older ones. The history itself is
 //  kept by cliphist (services/Clipboard.qml).
 //
 //  The round magnifier button next to the title opens the search field: it
-//  shows only the text entries with what you type in them. While you type the
+//  shows only the text entries with what you type in them. So does just typing
+//  while the pointer is on the panel (`takesKeys`). While you type the
 //  panel stays open; Esc (or a click outside the shell) clears the search and
-//  lets it fold again.
+//  lets it fold again. With "Remove headers" on (Config.removeHeaders, the Settings
+//  app's Experimental page) there is no title and no button, only the entries -
+//  and the search field over them while you search (by typing).
 //
 //  Something copied since the panel was last open pops in at the top while the
 //  others slide down. How far the mouse wheel scrolls: Config.scrollStep.
@@ -40,11 +46,11 @@ Panel {
     hovering: latch.open
     attachLeft: true
 
-    // Like the quick note: as tall as the entries need, at most
+    // Like the quick note: as tall as the entries need (the last one has no line), at most
     // Config.noteMaxHeightFraction of the screen (the note's maximum), then it scrolls.
-    readonly property real maxHeight: Math.max(Theme.noteMinH, parent.height * Config.noteMaxHeightFraction)
+    readonly property real maxHeight: Math.max(minHeight, parent.height * Config.noteMaxHeightFraction)
     contentW: Theme.clipW
-    contentH: Shapes.clamp(listTop + list.contentHeight + edge, Theme.noteMinH, maxHeight)
+    contentH: Shapes.clamp(listTop + list.contentHeight - (rows.count > 0 ? 1 : 0) + pad, minHeight, maxHeight)
 
     // what is typed in the search field, and the entries shown: all of them, or
     // the text entries that have it in them (any case)
@@ -108,9 +114,30 @@ Panel {
             list.positionViewAtBeginning();
         } else {
             // folded: the next time it opens without a search (the button again)
-            field.text = "";
-            Ui.clipboardSearching = false;
-            searchOpen = false;
+            endSearch();
+        }
+    }
+
+    function endSearch() {
+        field.text = "";
+        Ui.clipboardSearching = false;
+        searchOpen = false;
+        typed = false;
+    }
+
+    // The pointer is on the open panel: it has the keyboard (Overlay.qml asks Hyprland for
+    // it, and the window you were in gets it back when the pointer leaves), so what you type
+    // goes to the search field - the first letter opens it. Not while something else of the
+    // shell has the keyboard (the note's text, the power menu ...).
+    readonly property bool takesKeys: open && panelHover.hovered && !Ui.otherPopup
+    property bool typed: false          // the search was opened by typing, not with the button
+    onTakesKeysChanged: {
+        if (takesKeys) {
+            field.forceActiveFocus();
+        } else if (!searchOpen) {
+            field.focus = false;
+        } else if (typed && field.text.length === 0) {
+            endSearch();                // typed and deleted again: nothing to stay open for
         }
     }
 
@@ -118,16 +145,29 @@ Panel {
         id: panelHover
     }
 
-    // the same space on all sides; on the left it counts from the edge of the
-    // screen, so everything is centred between the screen's edge and the panel's
-    // border
-    readonly property real edge: Theme.px(12)
-    readonly property real leftPad: edge
-    readonly property real listTop: search.y + search.height + Theme.px(15)     // 15 px under the title row
+    // the tile behind it all: the same air on every side (Theme.edge: the frame's strip on
+    // the left, off the screen when frameless)
+    readonly property real pad: Theme.px(10)
+    readonly property real tileX: Theme.edge + pad
+    readonly property real tileW: Theme.clipW - Theme.edge - 2 * pad
+    readonly property real inset: Theme.px(12)          // the text and the lines, from the tile's sides
+    readonly property real hoverGap: Theme.px(4)        // an entry's highlight, from the lines and the tile's sides
+    readonly property color lineColor: "#242424"        // as the power menu's
+    readonly property color buttonColor: "#242424"      // as the circles in the island's tiles
+    readonly property color fieldColor: "#161616"       // the search field (as the calendar's fields)
+    readonly property color hoverColor: "#121212"       // the entry under the pointer (as the power menu's)
+
+    // the title row, the tile's first: the button in its middle, then a line
+    readonly property real headerPad: Theme.px(9)
+    readonly property real headerH: headerPad + searchH + headerPad + 1
+    // where the entries start, and the least the panel is high (Remove headers: at the top
+    // - under the search field while there is one)
+    readonly property real listTop: Config.removeHeaders ? Math.round(Shapes.lerp(pad, pad + headerH, sp)) : pad + headerH
+    readonly property real minHeight: Theme.noteMinH - (Config.removeHeaders ? headerH : 0)
 
     // ── the title and the search ─────────────────────────────────────────
     // Closed: "Clipboard" and a round magnifier button (the island's buttons:
-    // a soft grey circle, a little bigger under the pointer), the
+    // a grey circle), the
     // two in the middle. A click widens the circle into a short search field,
     // the title and the field still in the middle together; Esc, folding the
     // panel or leaving the field empty turns it back into the button.
@@ -143,20 +183,44 @@ Panel {
     readonly property real searchH: Theme.px(28)
     readonly property real titleW: Math.ceil(title.width)
     // the title's place: with the button or the field after it, the two in the middle
-    // (between the edge of the screen and the panel's border)
+    // of the tile
     // as long as its "Search" (the magnifier, the word, the same gap after it as before the magnifier)
-    readonly property real searchWOpen: Math.min(Theme.px(27) + Math.ceil(placeholder.implicitWidth) + Theme.px(9), Theme.clipW - 2 * edge - titleW - headerGap)
-    readonly property real titleXClosed: Math.round((Theme.clipW - (titleW + headerGap + searchH)) / 2)
-    readonly property real titleXOpen: Math.round((Theme.clipW - (titleW + headerGap + searchWOpen)) / 2)
+    readonly property real searchWOpen: Math.min(Theme.px(27) + Math.ceil(placeholder.implicitWidth) + Theme.px(9), tileW - 2 * headerPad - titleW - headerGap)
+    readonly property real titleXClosed: tileX + Math.round((tileW - (titleW + headerGap + searchH)) / 2)
+    readonly property real titleXOpen: tileX + Math.round((tileW - (titleW + headerGap + searchWOpen)) / 2)
 
     function openSearch() {
+        typed = false;
         searchOpen = true;
         field.forceActiveFocus();
+        Ui.clipboardSearching = field.activeFocus;      // (it may have had it already: takesKeys)
+    }
+
+    // the tile (h: the panel's height while it changes, so the tile glides along with it)
+    Rectangle {
+        x: root.tileX
+        y: root.pad
+        width: root.tileW
+        height: root.h - 2 * root.pad
+        radius: Theme.px(16)
+        color: Config.frameColors.fieldBackground
+        antialiasing: true
+    }
+
+    // the line under the title row
+    Rectangle {
+        x: root.tileX + root.inset
+        y: root.listTop - 1
+        width: root.tileW - 2 * root.inset
+        height: 1
+        color: root.lineColor
+        opacity: Config.removeHeaders ? root.sp : 1
     }
 
     // the panel's name, like the calendar's month
     Txt {
         id: title
+        visible: !Config.removeHeaders
         x: Math.round(Shapes.lerp(root.titleXClosed, root.titleXOpen, root.sp))
         y: Math.round(search.y + (search.height - height) / 2)
         text: "Clipboard"
@@ -167,15 +231,18 @@ Panel {
 
     Rectangle {
         id: search
-        x: title.x + root.titleW + root.headerGap
-        y: root.edge
-        width: Math.round(Shapes.lerp(root.searchH, root.searchWOpen, root.sp))
+        // (not `visible`: the field in it has the keyboard before it shows)
+        opacity: Config.removeHeaders ? root.sp : 1
+        // Remove headers: as wide as the tile allows, over the entries
+        x: Config.removeHeaders ? root.tileX + root.headerPad : title.x + root.titleW + root.headerGap
+        y: root.pad + root.headerPad
+        width: Config.removeHeaders ? root.tileW - 2 * root.headerPad : Math.round(Shapes.lerp(root.searchH, root.searchWOpen, root.sp))
         height: root.searchH
         // a circle that turns into a rounded field
         radius: Shapes.lerp(height / 2, Theme.px(9), root.sp)
         antialiasing: true
-        // a button's grey, a field's darker one; lighter only while you type in it
-        color: field.activeFocus ? Config.frameColors.border : (root.searchOpen ? Config.frameColors.fieldBackground : Config.frameColors.controlBackground)
+        // a button's grey, a field's darker one
+        color: root.searchOpen ? root.fieldColor : root.buttonColor
         // the button dips when pressed
         scale: root.searchOpen ? 1 : (searchArea.pressed ? 0.9 : 1)
 
@@ -194,6 +261,7 @@ Panel {
         MouseArea {
             id: searchArea
             anchors.fill: parent
+            enabled: root.searchOpen || !Config.removeHeaders
             hoverEnabled: true
             cursorShape: root.searchOpen ? Qt.IBeamCursor : Qt.PointingHandCursor
             onClicked: root.openSearch()
@@ -225,7 +293,8 @@ Panel {
             x: Theme.px(27)
             y: Math.round((parent.height - height) / 2)
             width: Math.max(0, parent.width - x - Theme.px(9))
-            visible: root.searchOpen        // at once: it takes the keyboard right after the click
+            opacity: root.searchOpen ? 1 : 0    // (not `visible`: closed it can have the keyboard too, takesKeys)
+            enabled: root.searchOpen || root.takesKeys
             clip: true
             font.family: Theme.font
             font.pixelSize: Theme.px(13)
@@ -238,22 +307,31 @@ Panel {
             cursorDelegate: Rectangle {
                 width: Math.max(1, Theme.px(1.5))
                 color: Config.text
-                visible: field.activeFocus
+                visible: field.activeFocus && root.searchOpen
             }
 
-            onTextChanged: root.query = text
+            onTextChanged: {
+                root.query = text;
+                // typed with the pointer on the panel: the field opens
+                if (text.length > 0 && !root.searchOpen) {
+                    root.typed = true;
+                    root.searchOpen = true;
+                    Ui.clipboardSearching = activeFocus;
+                }
+            }
             // searching lasts as long as the field has the keyboard (like the quick
             // note); left empty, it turns back into the button
             onActiveFocusChanged: {
-                Ui.clipboardSearching = activeFocus;
+                Ui.clipboardSearching = activeFocus && root.searchOpen;
                 if (!activeFocus && text.length === 0)
                     root.searchOpen = false;
             }
             Keys.onEscapePressed: {
-                text = "";
-                Ui.clipboardSearching = false;
+                root.endSearch();
                 focus = false;
-                root.searchOpen = false;
+                // the pointer still on the panel: ready for the next thing you type
+                if (root.takesKeys)
+                    forceActiveFocus();
             }
         }
     }
@@ -268,12 +346,12 @@ Panel {
         }
     }
 
-    // nothing to show: a quiet line in the middle of the list
+    // nothing to show: a quiet line in the middle of the tile, under the title
     Txt {
         visible: (Clipboard.loaded && Clipboard.entries.length === 0) || (Clipboard.entries.length > 0 && root.shown.length === 0)
-        x: list.x
-        width: list.width
-        y: root.listTop + Theme.px(10)
+        x: root.tileX
+        width: root.tileW
+        y: Math.round((root.listTop + root.contentH - root.pad - height) / 2)
         horizontalAlignment: Text.AlignHCenter
         text: Clipboard.entries.length === 0 ? "Nothing copied yet" : "No matches"
         color: Config.frameColors.textSecondary
@@ -281,195 +359,219 @@ Panel {
         font.weight: Font.Medium
     }
 
-    ListView {
-        id: list
-        x: root.leftPad
-        y: root.listTop
-        width: Theme.clipW - root.leftPad - root.edge
-        height: root.contentH - root.listTop - root.edge
-        clip: true
-        spacing: Theme.px(6)
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: false          // scrolled by WheelScroll (below)
-        model: rows
-
-        // something new pops in: the entries under it slide down to make room,
-        // then it fades in and grows from a little smaller; a deleted one fades out
-        add: Transition {
-            SequentialAnimation {
-                PropertyAction {
-                    property: "opacity"
-                    value: 0
-                }
-                PropertyAction {
-                    property: "scale"
-                    value: 0.8
-                }
-                PauseAnimation {
-                    duration: Theme.ms(60)
-                }
-                ParallelAnimation {
-                    Anim {
-                        property: "opacity"
-                        to: 1
-                        duration: Theme.durSmall
-                        curve: Theme.curveDecel
-                    }
-                    Anim {
-                        property: "scale"
-                        to: 1
-                        duration: Theme.durPop
-                        curve: Theme.curveSpring
-                    }
-                }
-            }
-        }
-        displaced: Transition {
-            Anim {
-                property: "y"
-                duration: Theme.durClose
-                curve: Theme.curveDecel
-            }
-            // (an entry pushed down while it was still popping in ends fully shown)
-            Anim {
-                properties: "opacity,scale"
-                to: 1
-                duration: Theme.durClose
-                curve: Theme.curveDecel
-            }
-        }
-        move: Transition {
-            Anim {
-                property: "y"
-                duration: Theme.durClose
-                curve: Theme.curveDecel
-            }
-        }
-        remove: Transition {
-            Anim {
-                property: "opacity"
-                to: 0
-                duration: Theme.durSmall
-            }
-            Anim {
-                property: "scale"
-                to: 0.9
-                duration: Theme.durSmall
-            }
-        }
-
-        delegate: Item {
-            id: entry
-            required property string eid
-            required property string kind
-            required property string body
-            required property string path
-            required property real iw
-            required property real ih
-            // the entry as services/Clipboard.qml has it (to copy or delete it)
-            readonly property var entryData: ({
-                    id: eid,
-                    kind: kind,
-                    text: body,
-                    path: path,
-                    w: iw,
-                    h: ih
-                })
-
-            readonly property bool isImage: kind === "image"
-            readonly property real pad: Theme.px(12)         // text: left and right
-            readonly property real textPad: Theme.px(9)      // text: top and bottom
-            readonly property real picPad: Theme.px(6)       // a picture: all round
-
-            // pictures: as wide as the card allows, at most 160 px tall
-            readonly property real aspect: isImage && iw > 0 ? ih / iw : 0
-            readonly property real picH: isImage ? Math.round(Math.min((width - 2 * picPad) * aspect, Theme.px(160))) : 0
-            readonly property real picW: isImage ? (aspect > 0 ? Math.round(picH / aspect) : 0) : 0
-
-            width: list.width
-            height: isImage ? picH + 2 * picPad : textPad + label.height + textPad
-
-            // a solid grey card, a touch lighter under the pointer (like the pop-ups' Cancel buttons)
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.px(12)
-                color: area.containsMouse ? Config.frameColors.fieldHover : Config.frameColors.fieldBackground
-                scale: area.pressed ? 0.98 : 1
-
-                Behavior on color {
-                    CAnim {}
-                }
-                Behavior on scale {
-                    Anim {
-                        duration: Theme.durFast
-                        curve: Theme.curveSpring
-                    }
-                }
-            }
-
-            // text: up to three lines, ending in … when there is more
-            Txt {
-                id: label
-                visible: !entry.isImage
-                x: entry.pad
-                y: entry.textPad
-                width: entry.width - 2 * entry.pad
-                text: entry.body
-                textFormat: Text.PlainText
-                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                maximumLineCount: 3
-                elide: Text.ElideRight
-                verticalAlignment: Text.AlignTop
-                font.pixelSize: Theme.px(16)
-                font.weight: Font.Medium
-            }
-
-            // picture, with rounded corners inside the card
-            ClippingRectangle {
-                visible: entry.isImage
-                x: Math.round((entry.width - width) / 2)
-                y: entry.picPad
-                width: entry.picW
-                height: entry.picH
-                radius: Theme.px(12) - entry.picPad
-                color: "transparent"
-
-                Image {
-                    anchors.fill: parent
-                    source: entry.isImage ? "file://" + entry.path : ""
-                    sourceSize.width: Math.ceil(entry.picW * 1.5)
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    smooth: true
-                    mipmap: true
-                }
-            }
-
-            MouseArea {
-                id: area
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                onClicked: mouse => {
-                    if (mouse.button === Qt.MiddleButton)
-                        Clipboard.remove(entry.entryData);
-                    else
-                        Clipboard.copy(entry.entryData);
-                }
-            }
-        }
-    }
-
-    // the wheel over the list: Qt's scrolling, Config.scrollStep px a notch
+    // the entries, down to the end of the tile (also while the panel changes its height)
     Item {
-        x: list.x
-        y: list.y
-        width: list.width
-        height: list.height
+        x: root.tileX
+        y: root.listTop
+        width: root.tileW
+        height: Math.max(0, root.h - root.listTop - root.pad)
+        clip: true
 
-        WheelScroll {
-            flickable: list
+        ListView {
+            id: list
+            width: parent.width
+            height: root.contentH - root.listTop - root.pad
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: false          // scrolled by WheelScroll (below)
+            model: rows
+
+            // something new pops in: the entries under it slide down to make room,
+            // then it fades in and grows from a little smaller; a deleted one fades out
+            add: Transition {
+                SequentialAnimation {
+                    PropertyAction {
+                        property: "opacity"
+                        value: 0
+                    }
+                    PropertyAction {
+                        property: "scale"
+                        value: 0.8
+                    }
+                    PauseAnimation {
+                        duration: Theme.ms(60)
+                    }
+                    ParallelAnimation {
+                        Anim {
+                            property: "opacity"
+                            to: 1
+                            duration: Theme.durSmall
+                            curve: Theme.curveDecel
+                        }
+                        Anim {
+                            property: "scale"
+                            to: 1
+                            duration: Theme.durPop
+                            curve: Theme.curveSpring
+                        }
+                    }
+                }
+            }
+            displaced: Transition {
+                Anim {
+                    property: "y"
+                    duration: Theme.durClose
+                    curve: Theme.curveDecel
+                }
+                // (an entry pushed down while it was still popping in ends fully shown)
+                Anim {
+                    properties: "opacity,scale"
+                    to: 1
+                    duration: Theme.durClose
+                    curve: Theme.curveDecel
+                }
+            }
+            move: Transition {
+                Anim {
+                    property: "y"
+                    duration: Theme.durClose
+                    curve: Theme.curveDecel
+                }
+            }
+            remove: Transition {
+                Anim {
+                    property: "opacity"
+                    to: 0
+                    duration: Theme.durSmall
+                }
+                Anim {
+                    property: "scale"
+                    to: 0.9
+                    duration: Theme.durSmall
+                }
+            }
+
+            delegate: Item {
+                id: entry
+                required property int index
+                required property string eid
+                required property string kind
+                required property string body
+                required property string path
+                required property real iw
+                required property real ih
+                // the entry as services/Clipboard.qml has it (to copy or delete it)
+                readonly property var entryData: ({
+                        id: eid,
+                        kind: kind,
+                        text: body,
+                        path: path,
+                        w: iw,
+                        h: ih
+                    })
+
+                readonly property bool isImage: kind === "image"
+                readonly property real pad: root.inset           // left and right; a picture: all round
+                readonly property real textPad: Theme.px(11)     // text: top and bottom
+
+                // pictures: as wide as the text, at most 160 px tall
+                readonly property real aspect: isImage && iw > 0 ? ih / iw : 0
+                readonly property real picH: isImage ? Math.round(Math.min((width - 2 * pad) * aspect, Theme.px(160))) : 0
+                readonly property real picW: isImage ? (aspect > 0 ? Math.round(picH / aspect) : 0) : 0
+
+                width: list.width
+                height: (isImage ? picH + 2 * pad : textPad + label.height + textPad) + 1      // + the line
+
+                // a rounded highlight under the pointer (as the power menu's). Only behind the part
+                // of the entry that shows: scrolled, it is never cut off by the line under the
+                // title or the tile's round corners
+                Rectangle {
+                    readonly property real from: Math.max(0, list.contentY - entry.y) + root.hoverGap
+                    readonly property real to: Math.min(entry.height - 1, list.contentY + list.height - entry.y) - root.hoverGap
+                    x: root.hoverGap
+                    y: from
+                    width: parent.width - 2 * root.hoverGap
+                    height: Math.max(0, to - from)
+                    radius: Theme.px(12)
+                    color: root.hoverColor
+                    antialiasing: true
+                    opacity: area.containsMouse ? 1 : 0
+                    scale: area.pressed ? 0.98 : 1
+
+                    Behavior on opacity {
+                        Anim {
+                            duration: Theme.durFast
+                        }
+                    }
+                    Behavior on scale {
+                        Anim {
+                            duration: Theme.durFast
+                            curve: Theme.curveSpring
+                        }
+                    }
+                }
+
+                // the line under it (none under the last one)
+                Rectangle {
+                    visible: entry.index < rows.count - 1
+                    x: root.inset
+                    anchors.bottom: parent.bottom
+                    width: parent.width - 2 * root.inset
+                    height: 1
+                    color: root.lineColor
+                }
+
+                // text: up to three lines, ending in … when there is more
+                Txt {
+                    id: label
+                    visible: !entry.isImage
+                    x: entry.pad
+                    y: entry.textPad
+                    width: entry.width - 2 * entry.pad
+                    text: entry.body
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignTop
+                    font.pixelSize: Theme.px(16)
+                    font.weight: Font.Medium
+                }
+
+                // picture, with rounded corners
+                ClippingRectangle {
+                    visible: entry.isImage
+                    x: Math.round((entry.width - width) / 2)
+                    y: entry.pad
+                    width: entry.picW
+                    height: entry.picH
+                    radius: Theme.px(8)
+                    color: "transparent"
+
+                    Image {
+                        anchors.fill: parent
+                        source: entry.isImage ? "file://" + entry.path : ""
+                        sourceSize.width: Math.ceil(entry.picW * 1.5)
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        smooth: true
+                        mipmap: true
+                    }
+                }
+
+                MouseArea {
+                    id: area
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.MiddleButton)
+                            Clipboard.remove(entry.entryData);
+                        else
+                            Clipboard.copy(entry.entryData);
+                    }
+                }
+            }
+        }
+
+        // the wheel over the list: Qt's scrolling, Config.scrollStep px a notch
+        Item {
+            anchors.fill: parent
+
+            WheelScroll {
+                flickable: list
+            }
         }
     }
 }

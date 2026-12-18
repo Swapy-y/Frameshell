@@ -47,8 +47,12 @@ Scope {
             WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.namespace: "frame-overlay"
             // a text cursor / Esc handling is only needed while something is open
-            // (the note and the clipboard: so a click into them can give them the keyboard)
-            WlrLayershell.keyboardFocus: (note.open || clipboard.open || Ui.anyPopup) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            // (the note and the clipboard: so a click into them can give them the keyboard).
+            // Exclusive: Hyprland hands it over at once, without a click - while the pointer is
+            // on the clipboard (what you type searches it), and gives it back when it leaves.
+            // Not any more once it searches: the grab below has it then, and a window that
+            // turns Exclusive ends that grab (onCleared)
+            WlrLayershell.keyboardFocus: clipboard.takesKeys && !Ui.clipboardSearching ? WlrKeyboardFocus.Exclusive : (note.open || clipboard.open || Ui.anyPopup) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             anchors {
                 top: true

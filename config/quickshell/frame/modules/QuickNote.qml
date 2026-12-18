@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs
 import qs.services
@@ -11,10 +12,14 @@ import "../components/shapes.js" as Shapes
 //  the middle of the right edge). It grows with the text, stays centred
 //  vertically, and stops at Config.noteMaxHeightFraction of the screen height
 //  (then it scrolls). Click into it to type; Esc or clicking elsewhere stops
-//  editing. The text is saved automatically (services/Notes.qml).
+//  editing. The text is saved automatically (services/Notes.qml). All of it sits on one
+//  rounded dark tile, like the clipboard: the title on top, a thin line, the text.
 //
 //  The round button next to the title: Save (a copy of the note in a text
-//  file you pick; the file dialog is zenity's, scripts/note.sh).
+//  file you pick; the file dialog is zenity's, scripts/note.sh). Ctrl + S does the
+//  same while the pointer is on the note or you write in it. With "Remove
+//  headers" on (Config.removeHeaders, the Settings app's Experimental page) there
+//  is no title and no button, only the note.
 // ═══════════════════════════════════════════════════════════════════════════
 Panel {
     id: root
@@ -34,35 +39,59 @@ Panel {
     attachRight: true
     resizeDuration: Theme.durFast        // follow typing quickly
 
-    // the header like the clipboard's: a 28 px row 12 px from the top, the note
-    // starting 15 px under it
-    readonly property real headerTop: Theme.px(12)
+    // the tile behind it all, as the clipboard's: the same air on every side (Theme.edge: the
+    // frame's strip on the right, off the screen when frameless)
+    readonly property real pad: Theme.px(10)
+    readonly property real tileW: Theme.noteW - Theme.edge - 2 * pad
+    // the title row, the tile's first: the button in its middle, then a line
     readonly property real buttonSize: Theme.px(28)
-    readonly property real titleBlock: headerTop + buttonSize + Theme.px(15)
-    readonly property real maxHeight: Math.max(Theme.noteMinH, parent.height * Config.noteMaxHeightFraction)
+    readonly property real headerPad: Theme.px(9)
+    readonly property real headerH: headerPad + buttonSize + headerPad + 1
+    // where the note starts (Remove headers: at the top), and the panel that much lower
+    readonly property real textTop: pad + (Config.removeHeaders ? 0 : headerH)
+    readonly property real minHeight: Theme.noteMinH - (Config.removeHeaders ? headerH : 0)
+    readonly property real maxHeight: Math.max(minHeight, parent.height * Config.noteMaxHeightFraction)
 
-    // the text sits on a grey card like a clipboard entry: the card 12 px from the
-    // panel's border, the edge of the screen and the bottom (centred between the
-    // border and the screen's edge), the text 12 px / 9 px inside it
-    readonly property real edge: Theme.px(12)
+    // the text, as far from the tile's sides and the line as a clipboard entry's
     readonly property real textPadX: Theme.px(12)
-    readonly property real textPadY: Theme.px(9)
+    readonly property real textPadY: Theme.px(11)
 
     contentW: Theme.noteW
-    contentH: Shapes.clamp(titleBlock + 2 * textPadY + edit.contentHeight + edge, Theme.noteMinH, maxHeight)
+    contentH: Shapes.clamp(textTop + 2 * textPadY + edit.contentHeight + pad, minHeight, maxHeight)
 
     HoverHandler {
         id: panelHover
     }
 
+    // the tile (h: the panel's height while it changes, so the tile glides along with it)
+    Rectangle {
+        x: root.pad
+        y: root.pad
+        width: root.tileW
+        height: root.h - 2 * root.pad
+        radius: Theme.px(16)
+        color: Config.frameColors.fieldBackground
+        antialiasing: true
+    }
+
+    // the line under the title row
+    Rectangle {
+        visible: !Config.removeHeaders
+        x: root.pad + root.textPadX
+        y: root.textTop - 1
+        width: root.tileW - 2 * root.textPadX
+        height: 1
+        color: "#242424"                     // as the clipboard's and the power menu's
+    }
 
     // "Quick note" and its Save button (the island's round buttons), the two in
-    // the middle (between the panel's border and the edge of the screen)
+    // the middle of the tile
     Item {
         id: header
+        visible: !Config.removeHeaders
         readonly property real gap: Theme.px(10)
-        x: Math.round((Theme.noteW - width) / 2)
-        y: root.headerTop
+        x: root.pad + Math.round((root.tileW - width) / 2)
+        y: root.pad + root.headerPad
         width: Math.ceil(title.width) + gap + saveButton.width
         height: root.buttonSize
 
@@ -82,7 +111,7 @@ Panel {
             icon: "note-save"
             iconSize: Theme.px(16)
             outline: false
-            offColor: Config.frameColors.controlBackground
+            offColor: "#242424"              // as the circles in the island's tiles
             hoverColor: offColor             // no change under the pointer
             iconColor: Config.text
             onClicked: root.save()
@@ -95,6 +124,26 @@ Panel {
     function save() {
         if (!picker.running)
             picker.running = true;
+    }
+
+    // Ctrl + S: hyprland.lua binds it only while the pointer is on the open note (or you write
+    // in it) - so it works without a click into the note, the window you are in keeps the
+    // keyboard, and Ctrl + S is its own again as soon as the pointer leaves. Pressed, it comes
+    // back as an event: "custom>>frameshell-note save" (as speech to text's Esc).
+    readonly property bool takesSave: open && (panelHover.hovered || edit.activeFocus)
+    function tellHyprland() {
+        if (Hyprland.usingLua)
+            Hyprland.dispatch('(frameshell_note or function() return function() end end)("' + (takesSave ? "on" : "off") + '")');
+    }
+    onTakesSaveChanged: tellHyprland()
+
+    Connections {
+        target: Hyprland
+
+        function onRawEvent(event) {
+            if (event.name === "custom" && event.data === "frameshell-note save" && root.takesSave)
+                root.save();
+        }
     }
 
     Process {
@@ -118,16 +167,16 @@ Panel {
         printErrors: false
     }
 
-    Rectangle {
+    // the note, down to the end of the tile (also while the panel changes its height)
+    Item {
         id: card
-        x: root.edge
-        y: root.titleBlock
-        width: Theme.noteW - 2 * root.edge
-        height: root.contentH - root.titleBlock - root.edge
-        radius: Theme.px(12)
-        color: Config.frameColors.fieldBackground
+        x: root.pad
+        y: root.textTop
+        width: root.tileW
+        height: Math.max(0, root.h - root.textTop - root.pad)
+        clip: true
 
-        // a click on the card around the text puts the cursor in the row beside it:
+        // a click on the tile around the text puts the cursor in the row beside it:
         // left of a row → its start, right of it → its end, above the text → the
         // first visible row; under the last row → the end of the note. Dragging from
         // there selects, like dragging in the text.
@@ -136,7 +185,7 @@ Panel {
             anchors.fill: parent
             cursorShape: Qt.IBeamCursor
 
-            // the text position for a point of the card (null: under the last row)
+            // the text position for a point of the tile (null: under the last row)
             function textPos(mx, my) {
                 const p = mapToItem(edit, mx, my);
                 if (p.y >= edit.contentHeight)
@@ -167,7 +216,7 @@ Panel {
             x: root.textPadX
             y: root.textPadY
             width: card.width - 2 * root.textPadX
-            height: card.height - 2 * root.textPadY
+            height: root.contentH - root.textTop - root.pad - 2 * root.textPadY
             contentWidth: width
             contentHeight: edit.contentHeight
             clip: true
@@ -249,7 +298,10 @@ Panel {
         }
     }
 
-    Component.onCompleted: sync()
+    Component.onCompleted: {
+        sync();
+        tellHyprland();         // (a reload with the pointer on it: Ctrl + S is free again)
+    }
 
     Connections {
         target: Notes

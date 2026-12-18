@@ -60,11 +60,12 @@ import "../components/search.js" as Search
 //  A page can have `sections` too: more cards of settings under the first one, each
 //  on its own (the Appearance page's media and sliders).
 //  The last page, Experimental, is for switches still being tried out: "Click to expand"
-//  (Config.clickToExpand - the island and the hover panels peek, a click opens them) and
-//  "Glowing icons" (Config.glowingIcons - the closed island's white parts softly glow).
+//  (Config.clickToExpand - the island and the hover panels peek, a click opens them),
+//  "Glowing icons" (Config.glowingIcons - the closed island's white parts softly glow) and
+//  "Remove headers" (Config.removeHeaders - the quick note and the clipboard without titles).
 //  experimental.json keeps the switches of the Appearance page's sections
 //  (Config.detailedMedia, flatSliders, lessSwitcherInfo), the Experimental page's
-//  (clickToExpand, glowingIcons) and two
+//  (clickToExpand, glowingIcons, removeHeaders) and two
 //  more: the Island page's "10 workspaces" (tenWorkspaces) and the Dock page's "Clean dock"
 //  (cleanDock) - all of them are part of a preset (services/Presets.qml).
 // ═══════════════════════════════════════════════════════════════════════════
@@ -256,7 +257,7 @@ Scope {
                     key: "bubbleMode",
                     owner: "config",
                     name: "Bubble mode",
-                    description: "See-through windows look like glass bubbles that bend what is behind them, and kitty gets a nearly clear black background. Works without Apply blur to windows; while it is on, the blur settings below have no effect. Needs Hyprland 0.57 or newer."
+                    description: "See-through windows look like glass bubbles that bend what is behind them, and kitty gets a fully clear background. Works without Apply blur to windows; while it is on, the blur settings below have no effect. Needs Hyprland 0.57 or newer."
                 }
             ],
             // the blur on a card of its own: Bubble mode has nothing to do with it
@@ -400,7 +401,7 @@ Scope {
             name: "Experimental",
             icon: "set-experimental",
             description: "Things still being tried out.",
-            keywords: "experimental beta labs try test click expand extend hover peek open island panel glow glowing shine halo icons signal battery workspace",
+            keywords: "experimental beta labs try test click expand extend hover peek open island panel glow glowing shine halo icons signal battery workspace remove headers header title quick note clipboard save search",
             settings: [
                 {
                     key: "clickToExpand",
@@ -413,6 +414,12 @@ Scope {
                     owner: "config",
                     name: "Glowing icons",
                     description: "The white parts of the closed island - the workspace you are on, the signal and the battery - softly glow."
+                },
+                {
+                    key: "removeHeaders",
+                    owner: "config",
+                    name: "Remove headers",
+                    description: "The quick note and the clipboard without their titles and the buttons next to them. With the pointer on them, Ctrl + S still saves the note and typing still searches the clipboard."
                 }
             ]
         }

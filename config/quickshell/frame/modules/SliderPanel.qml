@@ -8,8 +8,9 @@ import qs.components
 //  touches the top-left corner of the screen (a few pixels along the edges act
 //  as the hot zone, see Overlay.qml).
 //
-//  Each row: the icon on a soft grey circle, the name and the value (in %)
-//  above the slider. A click on the speaker mutes / unmutes.
+//  Both rows sit on one rounded dark tile, like the open island's
+//  (components/IslandTile.qml). Each row: the icon on a grey circle, the name and the
+//  value (in %) above the slider. A click on the speaker mutes / unmutes.
 //
 //  The panel only shows the rows that work: if your monitor has no brightness
 //  control (no brightnessctl / DDC), the brightness row is left out and the
@@ -34,12 +35,13 @@ Panel {
 
     // space between the panel's edges (the frame's inner edge on the top and left -
     // Theme.edge, where the frame is; frameless the panel moves a frame's width out into
-    // its place, Theme.frameShift, so it starts at the edge of the screen) and the
-    // circles / the ends of the sliders
-    readonly property real padLeft: Theme.px(17)
-    readonly property real padRight: Theme.px(19)
-    readonly property real padTop: Theme.px(16)
-    readonly property real padBottom: Theme.px(18)
+    // its place, Theme.frameShift, so it starts at the edge of the screen) and the tile:
+    // the same on every side
+    readonly property real pad: Theme.px(10)
+    readonly property real tileRadius: Theme.px(16)
+    // inside the tile: round the circles, and right of the values / the sliders' ends
+    readonly property real inset: Theme.px(9)
+    readonly property real insetRight: Theme.px(15)
     readonly property real circle: Theme.px(32)       // a row is as tall as its circle
     readonly property real rowGap: Theme.px(13)       // between the two rows
     readonly property real gap: Theme.px(12)          // between the circle and the label / slider
@@ -48,7 +50,7 @@ Panel {
     readonly property real lead: circle + gap
 
     contentW: Theme.slidersW
-    contentH: Theme.edge + padTop + rows.height + padBottom
+    contentH: Theme.edge + pad + tile.height + pad
 
     HoverHandler {
         id: panelHover
@@ -60,19 +62,33 @@ Panel {
         font.weight: Font.Medium
     }
 
+    // the circle behind a row's icon: the same grey as in the island's tiles
+    readonly property color circleColor: "#242424"
+
+    // the tile behind the rows
+    Rectangle {
+        id: tile
+        x: Theme.edge + root.pad
+        y: Theme.edge + root.pad
+        width: root.contentW - Theme.edge - 2 * root.pad
+        height: rows.height + 2 * root.inset
+        radius: root.tileRadius
+        color: Config.frameColors.cardBackground
+        antialiasing: true
+    }
+
     Column {
         id: rows
-        x: Theme.edge + root.padLeft
-        y: Theme.edge + root.padTop
-        width: root.contentW - Theme.edge - root.padLeft - root.padRight
+        x: tile.x + root.inset
+        y: tile.y + root.inset
+        width: tile.width - root.inset - root.insetRight
         spacing: root.rowGap
 
-        // A row: the icon on a soft grey circle (like the power menu's), the name and
-        // the value next to its top, the slider next to its bottom.
+        // A row: the icon on a grey circle, the name and the value next to its top, the
+        // slider next to its bottom.
 
         // ── sound ──
         Item {
-            id: soundRow
             width: parent.width
             height: root.circle
 
@@ -82,7 +98,7 @@ Panel {
                 width: root.circle
                 height: width
                 radius: width / 2
-                color: Config.frameColors.controlBackground
+                color: root.circleColor
                 antialiasing: true
                 scale: muteArea.pressed ? 0.9 : 1
 
@@ -103,7 +119,7 @@ Panel {
                     level: Volume.volume
                     muted: Volume.muted
                     color: Volume.muted ? Config.frameColors.textSecondary : Config.text
-                    dim: Config.frameColors.inactive
+                    dim: Config.frameColors.workspaceUntiled      // (the parts not lit: lighter than the circle)
                 }
 
                 MouseArea {
@@ -149,7 +165,7 @@ Panel {
                 width: root.circle
                 height: width
                 radius: width / 2
-                color: Config.frameColors.controlBackground
+                color: root.circleColor
                 antialiasing: true
 
                 Icon {

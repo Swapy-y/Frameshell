@@ -6,7 +6,8 @@ import qs.components
 // ═══════════════════════════════════════════════════════════════════════════
 //  PowerMenu.qml - panel that opens from the bottom-left corner when the power
 //  button is pressed: Shut down (asks first) · Restart (asks first) · Lock · Log out (asks first).
-//  Each row: the icon on a soft grey circle, the label (the shell font, Medium),
+//  All of it sits on a rounded dark tile, like the calendar's (modules/CalendarPanel.qml).
+//  Each row: the icon on a grey circle, the label (the shell font, Medium),
 //  a thin line under it; Shut down in red. Under the pointer a rounded
 //  highlight lights up behind the circle and the label, and the circle fills
 //  (white, red for Shut down) with the icon dark on it.
@@ -55,11 +56,20 @@ Panel {
     readonly property real hoverGap: Theme.px(2)
     readonly property real ringSize: Theme.px(32)
     readonly property real gap: Theme.px(12)                // between the ring and the label
-    // about 15 px all round: from the edge of the screen to the circles, from the
-    // lines' ends to the border, from the top to the first circle
-    readonly property real padLeft: Theme.edge + Theme.px(12)
-    readonly property real padRight: Theme.px(15)
-    readonly property real padTop: Theme.px(9)
+
+    // the tile behind the rows, as the calendar's: the same air on its left, top and right
+    // (Theme.edge: the frame's strip there, off the screen when frameless), and under it the
+    // bar (`under`: the power button sits there - notch mode: the corner block. Disable dock,
+    // Store.dockDisabled: no button - the frame and the same air as beside it)
+    readonly property real pad: Theme.px(10)
+    readonly property real under: Store.dockDisabled ? Theme.frame + pad : Theme.bar
+    // in the tile: the circles are as far from its left as from its top and bottom
+    readonly property real insetX: Theme.px(9)
+    readonly property real insetY: insetX - Math.round((rowH - 1 - ringSize) / 2)
+    // on the tile, a little lighter than in the rest of the frame (there they are its colour)
+    readonly property color circleColor: "#242424"         // as the circles in the island's tiles
+    readonly property color hoverColor: "#121212"          // as the island's tile in use
+    readonly property color lineColor: "#242424"           // as the clipboard's and the quick note's
 
     FontMetrics {
         id: fm
@@ -72,14 +82,23 @@ Panel {
     readonly property real labelW: Math.ceil(Math.max.apply(null, actions.map(a => fm.advanceWidth(a.label))))
     readonly property real rowW: ringSize + gap + labelW + Theme.px(16)
 
-    contentW: padLeft + rowW + padRight
-    // the bar's height under the rows: its power button sits there (notch mode: the corner
-    // block). Disable dock (Store.dockDisabled): no button - the frame and as much room as above
-    contentH: padTop + actions.length * rowH + Theme.px(4) + (Store.dockDisabled ? Theme.frame + padTop : Theme.bar)
+    contentW: Theme.edge + 2 * (pad + insetX) + rowW
+    // (less the last row's line: it has none)
+    contentH: pad + 2 * insetY + actions.length * rowH - 1 + under
+
+    Rectangle {
+        x: Theme.edge + root.pad
+        y: root.pad
+        width: root.w - Theme.edge - 2 * root.pad
+        height: root.h - root.pad - root.under
+        radius: Theme.px(16)
+        color: Config.frameColors.cardBackground
+        antialiasing: true
+    }
 
     Column {
-        x: root.padLeft
-        y: root.padTop
+        x: Theme.edge + root.pad + root.insetX
+        y: root.pad + root.insetY
         width: root.rowW
 
         Repeater {
@@ -107,7 +126,7 @@ Panel {
                     width: parent.width
                     height: row.cellH - 2 * root.hoverGap
                     radius: Theme.px(10)
-                    color: Config.frameColors.controlBackground
+                    color: root.hoverColor
                     opacity: area.containsMouse ? 1 : 0
 
                     Behavior on opacity {
@@ -130,7 +149,8 @@ Panel {
                     onColor: row.tint
                     fillOnHover: true
                     outline: false
-                    offColor: Config.frameColors.controlBackground
+                    offColor: root.circleColor
+                    hoverColor: offColor
                     interactive: false
                     hot: area.containsMouse
                     down: area.pressed
@@ -152,7 +172,7 @@ Panel {
                     anchors.bottom: parent.bottom
                     width: parent.width
                     height: 1
-                    color: Config.frameColors.divider
+                    color: root.lineColor
                 }
 
                 MouseArea {

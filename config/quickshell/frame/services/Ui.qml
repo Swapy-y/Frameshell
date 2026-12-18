@@ -47,7 +47,8 @@ Singleton {
     // the panels of the overlay (the Wi-Fi / Bluetooth card is its own window, with its own backdrop),
     // and the wallpaper / theme switcher: they take the keyboard (Esc closes them) and a click
     // outside closes them
-    readonly property bool anyPopup: powerOpen || calendarOpen || noteEditing || clipboardSearching || wallpaperOpen || themeOpen
+    readonly property bool anyPopup: otherPopup || clipboardSearching
+    readonly property bool otherPopup: powerOpen || calendarOpen || noteEditing || wallpaperOpen || themeOpen      // ... without the clipboard's search
 
     function togglePower() {
         calendarOpen = false;

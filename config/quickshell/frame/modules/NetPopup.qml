@@ -505,8 +505,6 @@ Scope {
                     height: Theme.px(38)
                     radius: Theme.px(14)
                     color: doneArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground
-                    border.width: Theme.outlineW
-                    border.color: Theme.outlineColor
                     scale: doneArea.pressed ? 0.97 : 1
 
                     Behavior on color {

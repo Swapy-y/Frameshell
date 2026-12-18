@@ -15,8 +15,8 @@ import qs
 //  one sets all of them at once. The pinned apps, the devices and the
 //  notifications are not part of a preset.
 //
-//  Two come with the shell (`builtIn`, below): "Default" - the shell as it is
-//  installed - and "Swapy". The ones you save are kept in
+//  Three come with the shell (`builtIn`, below): "Default" - the shell as it is
+//  installed - "Swapy" and "Swapy2". The ones you save are kept in
 //  ~/.local/state/frameshell/presets.json ({ "presets": [{ "name", "values" }] }).
 //
 //    list            the presets: the shell's first, then yours in the order you saved them
@@ -63,11 +63,12 @@ Singleton {
     //   lessSwitcherInfo                                    Config (the Appearance page's
     //                                                       "Less app switcher info";
     //                                                       a preset saved before it leaves it as is)
-    //   windowBlur, blurSize, blurPasses, blurBrightness, blurContrast
-    //                                                       Config (the Blur page)
+    //   windowBlur, blurSize, blurPasses, blurBrightness, blurContrast, bubbleMode
+    //                                                       Config (the Blur page; a preset saved
+    //                                                       before Bubble mode leaves it as is)
     readonly property var storeKeys: ["islandAutoHide", "dockAutoHide", "dockNotch", "powerLogo", "islandDisabled", "dockDisabled", "showAllWallpapers"]
     readonly property var switchKeys: ["tenWorkspaces", "cleanDock", "detailedMedia", "flatSliders", "glowingIcons", "lessSwitcherInfo", "clickToExpand"]
-    readonly property var blurKeys: ["windowBlur", "blurSize", "blurPasses", "blurBrightness", "blurContrast"]
+    readonly property var blurKeys: ["windowBlur", "blurSize", "blurPasses", "blurBrightness", "blurContrast", "bubbleMode"]
 
     // the shell as it is installed: the defaults of Store.qml and Config.qml (the window gap
     // and the corner rounding: WINDOW_GAP in hyprland.lua and cornerRadius, as before you
@@ -97,7 +98,8 @@ Singleton {
             blurSize: 7,
             blurPasses: 2,
             blurBrightness: 1.0,
-            blurContrast: 0.9
+            blurContrast: 0.9,
+            bubbleMode: false
         })
 
     // the presets that come with the shell (they can't be deleted or saved over)
@@ -119,11 +121,46 @@ Singleton {
                 blurBrightness: 0.75,
                 blurContrast: 1.0
             })
+        },
+        {
+            // Noir with the Default theme's blue waves (so "Show all wallpapers" on),
+            // Papirus icons, a clean dock, no window border, a 10 px gap, the corners at 20
+            name: "Swapy2",
+            builtIn: true,
+            values: {
+                blurBrightness: 0.75,
+                blurContrast: 1,
+                blurPasses: 1,
+                blurSize: 7,
+                bubbleMode: false,
+                cleanDock: true,
+                clickToExpand: false,
+                cornerRounding: 20,
+                detailedMedia: false,
+                dockAutoHide: false,
+                dockDisabled: false,
+                dockNotch: false,
+                flatSliders: false,
+                glowingIcons: false,
+                iconPack: "Papirus-Dark",
+                islandAutoHide: false,
+                islandDisabled: false,
+                lessSwitcherInfo: false,
+                powerLogo: true,
+                showAllWallpapers: true,
+                tenWorkspaces: false,
+                theme: "Noir",
+                wallpaper: "Default/blue-waves.png",
+                windowBlur: true,
+                windowBorder: 0,
+                windowGap: 10
+            }
         }
     ]
 
-    // yours, as presets.json has them (a broken entry is left out)
-    readonly property var saved: (adapter.presets || []).filter(p => p && typeof p.name === "string" && p.name.trim() !== "" && p.values && typeof p.values === "object").map(p => ({
+    // yours, as presets.json has them (a broken entry is left out, and so is one named like
+    // a preset of the shell's - "Swapy2", saved before it came with the shell: no second tile)
+    readonly property var saved: (adapter.presets || []).filter(p => p && typeof p.name === "string" && p.name.trim() !== "" && !isBuiltIn(p.name) && p.values && typeof p.values === "object").map(p => ({
                 name: p.name.trim(),
                 builtIn: false,
                 values: p.values
@@ -178,7 +215,8 @@ Singleton {
             blurSize: Config.blurSize,
             blurPasses: Config.blurPasses,
             blurBrightness: Config.blurBrightness,
-            blurContrast: Config.blurContrast
+            blurContrast: Config.blurContrast,
+            bubbleMode: Config.bubbleMode
         })
 
     // every setting a preset has is the same now (numbers: to a thousandth - the

@@ -14,6 +14,11 @@ import qs
 //  Every notification - also one that came in during "Do not disturb" - goes
 //  into the history: the last 50, newest first (the Settings app shows them).
 //  It is kept in ~/.local/state/quickshell/by-shell/<id>/notifications.json.
+//
+//  The island shows the latest one; a click on it there does what a click on its card
+//  does (activateLatest()). An app only answers that click while its notification is
+//  open, so the latest one stays open behind the scenes (`_held`) after its card is
+//  gone, until the next one comes or the app closes it.
 // ═══════════════════════════════════════════════════════════════════════════
 Singleton {
     id: root
@@ -68,13 +73,15 @@ Singleton {
         // it is added to, not written over)
         historyFile.text();
         const p = _picture(c.image, c.icon);
+        c.time = Date.now();
         root.history = [{
-                time: Date.now(),
+                time: c.time,
                 appName: c.appName,
                 summary: c.summary,
                 body: c.body,
                 icon: p.icon,
-                image: p.image
+                image: p.image,
+                desktopEntry: c.desktopEntry
             }].concat(root.history).slice(0, root.historyMax);
         historySave.restart();
     }
@@ -85,6 +92,7 @@ Singleton {
             return;
         history = [];
         historySave.restart();
+        _release();
     }
 
     // The card that is on screen right now (plain copy, safe after the real
@@ -149,7 +157,9 @@ Singleton {
         current = null;
         if (c && c.ref) {
             try {
-                if (dismissed)
+                if (!dismissed && _isLatest(c) && _defaultAction(c.ref) !== null)
+                    _held = c;              // the island can still be clicked
+                else if (dismissed)
                     c.ref.dismiss();
                 else
                     c.ref.expire();
@@ -187,6 +197,131 @@ Singleton {
         _finish(true);
     }
 
+    // ── the latest one, clicked in the island ─────────────────────────────
+    // the latest notification after its card is gone (or that never had one: "Do not
+    // disturb"): still open, so the app answers a click on it. Only with a "default" action.
+    property var _held: null
+
+    function _isLatest(c) {
+        return history.length > 0 && history[0].time === c.time;
+    }
+
+    function _defaultAction(n) {
+        try {
+            const acts = n ? n.actions : [];
+            for (let i = 0; i < acts.length; i++) {
+                if (acts[i].identifier === "default")
+                    return acts[i];
+            }
+        } catch (e) {
+        }
+        return null;
+    }
+
+    function _release() {
+        const h = _held;
+        _held = null;
+        if (h && h.ref) {
+            try {
+                h.ref.expire();
+            } catch (e) {
+            }
+        }
+    }
+
+    Connections {
+        target: root._held ? root._held.ref : null
+
+        // closed by its app, or by a click
+        function onClosed() {
+            root._held = null;
+        }
+        // The app writes a new message into the open notification instead of sending
+        // another one: that is a new notification, with a card of its own.
+        function onSummaryChanged() {
+            Qt.callLater(root._rewritten);
+        }
+        function onBodyChanged() {
+            Qt.callLater(root._rewritten);
+        }
+    }
+    function _rewritten() {
+        const h = _held;
+        _held = null;
+        if (h && h.ref)
+            _arrived(h.ref);
+    }
+
+    // the latest one while its app still answers: on screen, waiting to come, or held
+    readonly property var _live: {
+        if (history.length === 0)
+            return null;
+        const all = [current, _held].concat(_queue);
+        for (let i = 0; i < all.length; i++) {
+            if (all[i] && all[i].time === history[0].time)
+                return all[i];
+        }
+        return null;
+    }
+
+    // The picture of a "Screenshot saved" (scripts/screenshot.sh), "" for anything else.
+    // It is shown in its folder by the shell itself: the script only waits for a click for
+    // as long as the card is there.
+    readonly property string _screenshot: {
+        const e = history.length > 0 ? history[0] : null;
+        return e && e.appName === "Screenshot" && (e.image || "").startsWith("file://") ? e.image.slice(7) : "";
+    }
+
+    // the open window of the app that sent it
+    readonly property var _window: {
+        const id = history.length > 0 ? (history[0].desktopEntry || "") : "";
+        if (id.length === 0)
+            return null;
+        const list = Apps.tagged;
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].id === id)
+                return list[i].window;
+        }
+        return null;
+    }
+
+    // a click on the latest one does something
+    readonly property bool latestOpens: _screenshot.length > 0 || (_live !== null && _defaultAction(_live.ref) !== null) || _window !== null
+
+    // What a click on its card does: the app's "default" action. Once that is used up (or
+    // after a restart of the shell) its app's window comes to the front, if it is open.
+    function activateLatest() {
+        const c = _live;
+        const shot = _screenshot;
+        const win = _window;
+        const action = c ? _defaultAction(c.ref) : null;
+        if (shot.length === 0 && action === null) {
+            if (win !== null)
+                Apps.activate(win);
+            return;
+        }
+        if (c && c === current) {
+            if (shot.length === 0) {
+                activateCurrent();
+                return;
+            }
+            _finish(true);
+        } else if (c) {
+            _queue = _queue.filter(q => q !== c);
+            _held = null;
+            try {
+                const resident = c.ref.resident;
+                if (shot.length === 0)
+                    action.invoke();
+                if (shot.length > 0 || resident)
+                    c.ref.dismiss();
+            } catch (e) {
+            }
+        }
+        if (shot.length > 0)
+            Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/screenshot.sh"), "show", shot]);
+    }
+
     function pause() {
         life.stop();
     }
@@ -214,14 +349,23 @@ Singleton {
         imageSupported: true
         actionsSupported: true
 
-        onNotification: n => {
-            const c = root._take(n);
-            root._remember(c);
-            if (!Store.notificationsOn)
-                return;
-            n.tracked = true;
-            root._queue = root._queue.concat([c]);
-            root._showNext();
+        onNotification: n => root._arrived(n)
+    }
+
+    function _arrived(n) {
+        const c = _take(n);
+        _release();                 // the one before
+        _remember(c);
+        if (!Store.notificationsOn) {
+            // no card, but the island shows it
+            if (_defaultAction(n) !== null) {
+                n.tracked = true;
+                _held = c;
+            }
+            return;
         }
+        n.tracked = true;
+        _queue = _queue.concat([c]);
+        _showNext();
     }
 }

@@ -28,6 +28,16 @@ Singleton {
         return Math.round(v * scale * Config.popupScale);
     }
 
+    // Sizes of the Settings app: px() times Config.settingsScale.
+    function sp(v) {
+        return Math.round(v * scale * Config.settingsScale);
+    }
+    // ... of something in the middle of a box `box` big: at most a pixel bigger, so there is
+    // the same whole number of pixels on both sides of it.
+    function spFit(v, box) {
+        return box - 2 * Math.floor((box - sp(v)) / 2);
+    }
+
     // ── frame ──────────────────────────────────────────────────────────────
     // No dark frame round the left, top and right of the screen (Config.framelessOutline,
     // always on): the wallpaper reaches those edges and only the screen's corners are
@@ -169,17 +179,6 @@ Singleton {
     }
 
     // Everything is deliberately quick: you notice the motion, you never wait for it.
-    // The outline: a thin line round the dark buttons, a little lighter than they are
-    // (white at 7%: on the island's #0b0b0b about #1b1b1b). The white buttons get none.
-    readonly property int outlineW: 1
-    readonly property color outlineColor: Qt.rgba(1, 1, 1, 0.07)
-    // ... on the small round buttons (up to about 34 px: the sound / brightness circles, the
-    // calendar's arrows, the power menu's circles, the quick note's save button, the clipboard's
-    // search button, the Settings app's sidebar icons) thinner and fainter, so it doesn't look
-    // heavy next to the bigger ones (white at 5 %, 0.5 px: drawn smoothed, much fainter)
-    readonly property real outlineSmallW: 0.5
-    readonly property color outlineSmallColor: Qt.rgba(1, 1, 1, 0.05)
-
     readonly property int durFast: ms(110)       // hover, press, colour changes
     readonly property int durSmall: ms(160)      // fades, small movements
     readonly property int durOpen: ms(400)       // a panel opening or changing size (most of the way in 0.2 s, then it settles)

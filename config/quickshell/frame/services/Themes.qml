@@ -167,8 +167,15 @@ Singleton {
     // GTK and Qt apps (and the remembered name) follow the theme in use, and the
     // login screen
     function follow() {
-        Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/theme.sh"), Config.theme.name]);
+        Qt.callLater(runScript);
         writeLogin();
+    }
+    // once for all changes of one moment (a preset sets the theme and Bubble mode: two runs
+    // side by side could end with the older one's kitty config)
+    function runScript() {
+        // Bubble mode, for kitty's config ("": not read yet, the script looks itself)
+        const bubble = Config.blurRead ? String(Config.bubbleMode) : "";
+        Quickshell.execDetached(["bash", Quickshell.shellPath("scripts/theme.sh"), Config.theme.name, bubble]);
     }
     // once at start, when Config.qml has read which theme you picked
     Component.onCompleted: {
@@ -178,6 +185,11 @@ Singleton {
     Connections {
         target: Config
         function onThemeReadChanged() {
+            if (Config.themeRead)
+                root.follow();
+        }
+        // kitty has a config of its own for it
+        function onBubbleModeChanged() {
             if (Config.themeRead)
                 root.follow();
         }

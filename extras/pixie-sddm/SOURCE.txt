@@ -25,6 +25,10 @@ and the login logic. The layout is new:
              power button and the shell's power menu (Shut down, Restart,
              Keyboard), bottom right the session's name and the sessions (and
              the keyboard layout when there are several)
+  asking     Shut down and Restart ask first, like the shell's: a
+             "Shut down?" / "Restart?" sheet grows down out of the middle of
+             the top edge (Enter / the white button goes ahead, Esc / Cancel /
+             a click outside says no); the clock steps aside meanwhile
   keyboard   the power menu's Keyboard: the shell's on-screen keyboard
              grows out of the password notch (the password stays under its
              keys); logging in with it on writes /tmp/frameshell-osk-login,

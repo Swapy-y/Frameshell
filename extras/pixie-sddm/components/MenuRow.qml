@@ -17,7 +17,7 @@ Item {
     property bool on: false
     property bool divider: true             // the line under it
     property string fontFamily: ""
-    property color highlight: "#060606"     // the shell's controlBackground
+    property color highlight: "#070707"     // the shell's controlBackground
     property color dividerColor: "#060606"
     property color darkColor: "black"
     property real ringSize: 32

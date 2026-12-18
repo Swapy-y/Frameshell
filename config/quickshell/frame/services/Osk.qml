@@ -28,7 +28,7 @@ import "../components/osk.js" as Layout
 //  into, then the keys.
 //  Shift, Ctrl and Alt hold for the next key (click again to let go), Caps
 //  stays until clicked again. Super stays on until it is clicked again, so you
-//  can use one shortcut after another (Super, then Left, Left, 1 ...): with it on a key
+//  can use one shortcut after another (Super, then A, A, 1 ...): with it on a key
 //  does what that SUPER shortcut does in hyprland.lua (frameshell_osk_key) - or,
 //  with none on it, goes to the focused window like any key. Clicking Super off
 //  is letting go of SUPER (it ends SUPER + Space, and speech to text types then).

@@ -183,6 +183,13 @@ local BLUR_SIZE       = shell_state("blur.json", "blurSize", 7)
 local BLUR_PASSES     = shell_state("blur.json", "blurPasses", 2)
 local BLUR_BRIGHTNESS = shell_state("blur.json", "blurBrightness", 1.0)
 local BLUR_CONTRAST   = shell_state("blur.json", "blurContrast", 0.9)
+-- "Bubble mode" there (also with "Apply blur to windows" off): these instead, and Hyprland's "acrylic" blur (below, after hl.config;
+-- the shell has the same values: bubbleBlur in Config.qml, bubbleConf in modules/HyprSync.qml)
+local BUBBLE_MODE     = shell_state("blur.json", "bubbleMode", false)
+if BUBBLE_MODE then
+    WINDOW_BLUR = true
+    BLUR_SIZE, BLUR_PASSES, BLUR_BRIGHTNESS, BLUR_CONTRAST = 2, 1, 1, 1
+end
 local WINDOW_ROUNDING = shell_setting("cornerRadius", 30)
 do      -- the Settings app's "Corner rounding" (-1 or missing: never moved, cornerRadius stays)
     local r = shell_state("appearance.json", "cornerRounding", -1)
@@ -488,6 +495,23 @@ hl.config({
         no_donation_nag = true,
     },
 })
+
+-- Bubble mode (the Settings app's Blur page): see-through windows look like glass bubbles.
+-- Hyprland's "acrylic" blur, 0.57 or newer - on its own and with pcall, as an older Hyprland does
+-- not know it. Size, passes, brightness and contrast: BLUR_* above. The shell sends the same when
+-- you switch it (bubbleConf in modules/HyprSync.qml): change both.
+if BUBBLE_MODE then
+    pcall(hl.config, { decoration = { blur = {
+        variant = "acrylic",
+        acrylic = {
+            aberration = 0.25,
+            bulb       = 48.0,
+            clarity    = 0.5,
+            refraction = 20.0,
+            tint       = "0x00FFFFFF",
+        },
+    } } })
+end
 
 
 -------------------------------
@@ -4005,6 +4029,15 @@ end)
 local POPIN = 0.88
 local restore_count = 0
 
+-- see-through or not, whether it has the focus or not: the prop "opacity" alone only counts
+-- while the window has the focus - a window not focused yet (the one coming back) uses
+-- "opacity_inactive", a fullscreen one "opacity_fullscreen" - so all three are set
+local function set_window_opacity(sel, value)
+    for _, prop in ipairs({ "opacity", "opacity_inactive", "opacity_fullscreen" }) do
+        pcall(hl.dispatch, hl.dsp.window.set_prop({ window = sel, prop = prop, value = value }))
+    end
+end
+
 function frameshell_restore(address)
     return function()
         local sel = "address:" .. address
@@ -4025,7 +4058,7 @@ function frameshell_restore(address)
         -- 2. (scheduled first, so the window never stays invisible) grow and fade in
         hl.timer(function()
             pcall(hl.dispatch, hl.dsp.window.set_prop({ window = sel, prop = "no_anim", value = "unset" }))
-            pcall(hl.dispatch, hl.dsp.window.set_prop({ window = sel, prop = "opacity", value = "1" }))
+            set_window_opacity(sel, "1")
             pcall(function()
                 if box then
                     -- the curve new windows open with, for this one movement
@@ -4058,7 +4091,7 @@ function frameshell_restore(address)
                 tiles = rec.tiles
             end
             hl.dispatch(hl.dsp.window.set_prop({ window = sel, prop = "no_anim", value = "1" }))
-            hl.dispatch(hl.dsp.window.set_prop({ window = sel, prop = "opacity", value = "0" }))
+            set_window_opacity(sel, "0")
             hl.dispatch(hl.dsp.window.move({ window = sel, workspace = ws.id, follow = false }))
             local here = hl.get_window(sel)
             if here and here.fullscreen ~= 0 and rec and rec.untiled ~= (untiled[ws.id] == true) then
@@ -4578,7 +4611,7 @@ hl.layer_rule({
 
 -- Blur (the Settings app's Blur page, BLUR_* above). The shell changes both rules by their
 -- names while it runs (modules/HyprSync.qml).
--- "Apply blur to windows" off: no window is blurred
+-- "Apply blur to windows" off (and no Bubble mode): no window is blurred
 hl.window_rule({
     name    = "frame-window-blur",
     enabled = not WINDOW_BLUR,

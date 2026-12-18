@@ -176,10 +176,6 @@ Panel {
         antialiasing: true
         // a button's grey, a field's darker one; lighter only while you type in it
         color: field.activeFocus ? Config.frameColors.border : (root.searchOpen ? Config.frameColors.fieldBackground : Config.frameColors.controlBackground)
-        // the small buttons' outline while it is a button;
-        // none once it has widened into the search field
-        border.width: root.searchOpen ? 0 : Theme.outlineSmallW
-        border.color: Theme.outlineSmallColor
         // the button dips when pressed
         scale: root.searchOpen ? 1 : (searchArea.pressed ? 0.9 : 1)
 
@@ -398,9 +394,6 @@ Panel {
                 anchors.fill: parent
                 radius: Theme.px(12)
                 color: area.containsMouse ? Config.frameColors.fieldHover : Config.frameColors.fieldBackground
-                // a field's thin line (not the buttons' outline)
-                border.width: 1
-                border.color: Config.frameColors.fieldOutline
                 scale: area.pressed ? 0.98 : 1
 
                 Behavior on color {

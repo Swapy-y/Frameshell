@@ -13,10 +13,10 @@ import "../components/shapes.js" as Shapes
 //  Collapsed: workspaces · clock · signal + battery - with "Glowing icons"
 //             (Settings > Appearance) the white parts of it (the workspace you are
 //             on, signal + battery) softly glow - not the clock
-//  Hovered:   grows downward and also shows the date, the round Bluetooth and
-//             Wi-Fi buttons, what is playing (picture, title, artist) with the
-//             progress bar, its times and the media buttons, and the notifications
-//             capsule.
+//  Hovered:   grows downward and also shows the date, the Wi-Fi and Bluetooth tiles
+//             (left), what is playing (picture, title, artist) with the progress
+//             bar, its times and the media buttons (middle), and the notifications
+//             tile with the latest one in it (right). The tiles: components/IslandTile.qml.
 //
 //  A click on Wi-Fi or Bluetooth opens its card, grown out of the island
 //  (modules/NetPopup.qml).
@@ -178,21 +178,27 @@ Item {
     }
 
     // ── size ──────────────────────────────────────────────────────────────
-    // the open island's height: the space under the media buttons is the same as
-    // above the picture (under the clock). The clock row sits in the middle of the
-    // notch (Theme.notchH).
-    readonly property real lowerTop: Theme.px(56)
-    readonly property real lowerH: Theme.px(92)
-    readonly property real wantedH: lowerTop + lowerH + Theme.px(8)
+    // The tiles on both sides: a column of two (Wi-Fi over Bluetooth) on the left; on the
+    // right the notifications, as tall as both. `tileSide`: the air between them and the
+    // island's sides, `tilePad`: the air under them.
+    readonly property real tileSide: Theme.px(27)
+    readonly property real tilePad: Theme.px(16)
+    readonly property real tileW: Theme.px(196)
+    readonly property real tileH: Theme.px(46)
+    readonly property real tileGap: Theme.px(8)
+    readonly property real tilesH: 2 * tileH + tileGap
+    readonly property real tileTop: Theme.px(46)        // under the clock row
+    // the tile behind the media, between the two columns: as tall as they are, with the same
+    // air beside it as they have beside them (tileSide)
+    readonly property real playerW: Theme.islandW - 2 * (tileSide + tileW + tileSide)
+    readonly property real playerPad: Theme.px(12)      // inside it, beside the media
+    // how far the middles of the two columns are from the island's middle
+    readonly property real sideOffset: Theme.islandW / 2 - tileSide - tileW / 2
+    // the open island's height
+    readonly property real wantedH: tileTop + tilesH + tilePad
 
-    // the round buttons on both sides: their size, top (centred on the media
-    // column) and how far the two groups' middles are from the island's middle
-    // the open island's grey buttons (off Bluetooth / Wi-Fi, the notifications capsule,
-    // the light behind a media button under the pointer)
-    readonly property color buttonGrey: "#0b0b0b"
-    readonly property real buttonSize: Theme.px(42)
-    readonly property real buttonTop: Theme.px(70)
-    readonly property real sideOffset: Theme.px(227)
+    // the light behind a media button under the pointer
+    readonly property color buttonGrey: "#161616"
 
     property real fullH: wantedH
     Behavior on fullH {
@@ -277,6 +283,64 @@ Item {
         onClicked: root.clicked = true
     }
 
+    // ── the clock, for the lock screen ────────────────────────────────────
+    // Locking the screen, the lock screen (its own process: lock.qml, modules/Lock.qml) grows
+    // this clock down into its big one, and shrinks it back up into here when you are back in
+    // (modules/LockView.qml). For that it has to know where the clock is and how it looks:
+    // services/ClockHandoff.qml writes it down. Only while the island is closed and still -
+    // shown (no auto hide), nothing open, growing, peeking or talking in it, no sheet out of
+    // it, the clock not rolling, the screen not covered - else the lock screen fades in as
+    // before. Going away it is told at once; back, a moment after everything has settled.
+    readonly property bool clockStill: !Store.islandHidden && root.hidden === 0 && root.p === 0 && root.sw === 0 && root.sp === 0 && root.handOff === 1 && root.peekShift === 0 && !islandClock.rolling && Ui.revealed && Ui.coveredScreens.indexOf(root.screenName) < 0
+    // everything that moves it or changes its look ("" while it is not still)
+    readonly property string clockKey: clockStill ? [root.screenName, root.x, root.y, root.width, root.height, body.x, clockRow.x, clockRow.y, islandClock.x, islandClock.y, islandClock.width, islandClock.height, islandClock.text, islandClock.color, islandClock.pixelSize, islandClock.weight, Theme.font, Theme.panelRadius, Config.frameColors.background].join(" ") : ""
+    onClockKeyChanged: {
+        if (clockKey.length === 0) {
+            clockReport.stop();
+            ClockHandoff.report(screenName, null);
+        } else {
+            clockReport.restart();
+        }
+    }
+    Timer {
+        id: clockReport
+        interval: 150
+        onTriggered: ClockHandoff.report(root.screenName, root.clockStill ? root.clockInfo() : null)
+    }
+    Component.onCompleted: clockReport.restart()
+    Component.onDestruction: ClockHandoff.report(screenName, null)
+
+    // where the clock is on the screen (the overlay covers it, so its coordinates are the
+    // screen's), its text and its look; `cover`: the block of the notch's black round it
+    // that the lock screen hides it under while its copy flies (inside the notch's fill)
+    function clockInfo() {
+        const at = islandClock.mapToItem(null, 0, 0);
+        const box = root.mapToItem(null, 0, 0);
+        const pad = Theme.px(4);
+        const left = Math.max(at.x - pad, box.x + Theme.panelRadius);
+        const right = Math.min(at.x + islandClock.width + pad, box.x + root.width - Theme.panelRadius);
+        const top = Math.max(at.y - pad, 0);
+        const bottom = Math.min(at.y + islandClock.height + pad, box.y + root.height - Theme.border);
+        return {
+            x: at.x,
+            y: at.y,
+            width: islandClock.width,
+            height: islandClock.height,
+            text: islandClock.text,
+            family: Theme.font,
+            size: islandClock.pixelSize,
+            weight: islandClock.weight,
+            color: String(islandClock.color),
+            fill: String(Config.frameColors.background),
+            cover: {
+                x: left,
+                y: top,
+                width: Math.max(0, right - left),
+                height: Math.max(0, bottom - top)
+            }
+        };
+    }
+
     // The content lives in a fixed-width body that is revealed by the growing
     // island, so nothing reflows during the animation. The body stays on the
     // same whole pixel of the screen while the island's (rounded) size changes,
@@ -301,7 +365,7 @@ Item {
 
             readonly property real cx: width / 2
             // the workspaces and signal + battery: beside the clock closed, open centred over the
-            // Bluetooth + Wi-Fi buttons and the notifications capsule
+            // Wi-Fi + Bluetooth tiles and the notifications tile
             readonly property real slotOffset: Shapes.lerp(Theme.px(91), root.sideOffset, root.p)
             readonly property real rowCenter: Theme.notchH / 2
             // Click to expand: how far the top row is moved down while the island peeks
@@ -516,6 +580,7 @@ Item {
                 visible: opacity > 0.01
 
                 RollText {
+                    id: islandClock
                     anchors.verticalCenter: parent.verticalCenter
                     text: Clock.time
                     pixelSize: Theme.fsClock
@@ -578,56 +643,68 @@ Item {
                 }
             }
 
-            // ── Bluetooth and Wi-Fi (left, visible when expanded) ─────────────
-            // Round buttons: white with a dark icon = on, a grey circle with a white
-            // icon = off (or not available). A click opens the list of devices / networks in a card
-            // grown out of the island (modules/NetPopup.qml).
+            // ── Wi-Fi and Bluetooth (left, visible when expanded) ─────────────
+            // Two tiles: the circle white = on, grey = off (or not available); under the
+            // name the network / device you are connected to, else "On" / "Off". A click
+            // opens the list of networks / devices in a card grown out of the island
+            // (modules/NetPopup.qml).
             Item {
                 id: netCol
-                x: 0
-                y: root.buttonTop
-                width: body.cx
-                height: root.buttonSize
+                x: root.tileSide
+                y: root.tileTop
+                width: root.tileW
+                height: root.tilesH
                 opacity: body.lower
                 visible: opacity > 0.01
 
                 readonly property var wifi: Net.wifi
                 readonly property var bt: Net.bt
-                readonly property bool wifiOn: wifi !== null && (wifi.device !== null ? wifi.enabled : wifi.wiredConnected)
+                readonly property bool wired: wifi !== null && wifi.wiredConnected
+                readonly property bool wifiOn: wifi !== null && (wifi.device !== null ? wifi.enabled : wired)
                 readonly property bool btOn: bt !== null && bt.enabled
 
-                // the pair is centred where the notification button is mirrored
-                Repeater {
-                    model: [
-                        {
-                            page: "bluetooth",
-                            icon: "bluetooth",
-                            size: Theme.px(28),         // the rune: about 13 x 22
-                            offset: -Theme.px(28)
-                        },
-                        {
-                            page: "wifi",
-                            icon: "wifi",
-                            size: Theme.px(30),         // about 25 x 19
-                            offset: Theme.px(28)
-                        }
-                    ]
+                readonly property string wifiStatus: {
+                    if (wifi === null || (wifi.device === null && !wired))
+                        return "Not available";
+                    if (wifi.device !== null && wifi.enabled && wifi.current !== null)
+                        return wifi.current.name;
+                    if (wired)
+                        return "Wired";
+                    return wifi.enabled ? "On" : "Off";
+                }
+                readonly property string btStatus: {
+                    if (bt === null || !bt.available)
+                        return "Not available";
+                    if (!bt.enabled)
+                        return "Off";
+                    const c = bt.connectedDevices;
+                    return c.length === 0 ? "On" : c.length === 1 ? bt.label(c[0]) : c.length + " devices";
+                }
 
-                    RingButton {
-                        required property var modelData
-                        x: Math.round(body.cx - root.sideOffset + modelData.offset - width / 2)
-                        on: modelData.page === "wifi" ? netCol.wifiOn : netCol.btOn
-                        active: Ui.netPage === modelData.page
-                        icon: modelData.icon
-                        iconSize: modelData.size
-                        // off: a soft grey circle with a white icon (no ring)
-                        outline: false
-                        edge: true                       // the outline
-                        offColor: root.buttonGrey
-                        hoverColor: offColor             // no change under the pointer
-                        iconColor: Config.text
-                        onClicked: Ui.toggleNet(modelData.page)
-                    }
+                IslandTile {
+                    id: wifiTile
+                    width: parent.width
+                    height: root.tileH
+                    on: netCol.wifiOn
+                    active: Ui.netPage === "wifi"
+                    icon: "wifi"
+                    iconSize: Theme.px(23)
+                    title: "Wi-Fi"
+                    status: netCol.wifiStatus
+                    onClicked: Ui.toggleNet("wifi")
+                }
+
+                IslandTile {
+                    y: root.tileH + root.tileGap
+                    width: parent.width
+                    height: root.tileH
+                    on: netCol.btOn
+                    active: Ui.netPage === "bluetooth"
+                    icon: "bluetooth"
+                    iconSize: Theme.px(22)
+                    title: "Bluetooth"
+                    status: netCol.btStatus
+                    onClicked: Ui.toggleNet("bluetooth")
                 }
             }
 
@@ -639,15 +716,28 @@ Item {
             // shapes of Apple's SF Symbols.
             Item {
                 id: mediaCol
-                // no times beside the bar, so a narrower column, a shorter bar and smaller
-                // buttons - unless "Detailed media controls" (Config.detailedMedia) is on
+                // no times beside the bar and smaller buttons - unless "Detailed media
+                // controls" (Config.detailedMedia) is on
                 readonly property bool minimal: !Config.detailedMedia
-                width: minimal ? Theme.px(192) : Theme.px(232)
+                width: root.playerW - 2 * root.playerPad
                 height: controls.y + controls.height
                 x: Math.round(body.cx - width / 2)
-                y: Theme.px(50)
+                // in the middle of its tile - the part you see: the buttons' icons end
+                // a little above the row they are in
+                y: Math.round(root.tileTop + (root.tilesH - height) / 2) + Theme.px(3)
                 opacity: body.lower
                 visible: opacity > 0.01
+
+                // the tile behind it, like the ones beside it
+                Rectangle {
+                    x: -root.playerPad
+                    y: root.tileTop - mediaCol.y
+                    width: root.playerW
+                    height: root.tilesH
+                    radius: wifiTile.radius
+                    color: wifiTile.tileColor
+                    antialiasing: true
+                }
 
                 // ── now playing: picture + title + artist, centred over the bar ──
                 Item {
@@ -884,7 +974,7 @@ Item {
                             height: Theme.px(26)
 
                             Rectangle {
-                                width: Theme.px(32)
+                                width: Theme.px(28)
                                 height: width
                                 x: Math.round((parent.width - width) / 2)
                                 y: Math.round((parent.height - height) / 2)
@@ -951,79 +1041,86 @@ Item {
             }
 
             // ── notifications (right) ─────────────────────────────────────────
-            // A capsule like a tile of Apple's Control Center: the round bell at its
-            // left end - white with a dark bell = notifications on, grey with the bell
-            // struck out = "Do not disturb" - then "Notifications" and, under it, "On" /
-            // "Off". A click anywhere on it switches it.
-            Item {
-                id: bellCol
-                readonly property bool on: Store.notificationsOn
-
-                width: root.buttonSize + Theme.px(10) + Math.ceil(Math.max(bellTitle.implicitWidth, offMetrics.advanceWidth)) + Theme.px(18)
-                height: root.buttonSize
-                x: Math.round(body.cx + root.sideOffset - width / 2)
-                y: root.buttonTop
+            // One tile as tall as the two on the left. On top the bell: white with "On", or grey
+            // and struck out with "Off" ("Do not disturb": no cards). Under it, either way, the
+            // latest notification (services/Notifs.qml, also one that came while they were off):
+            // the app, how long ago, and its title. A click on the bell's row switches; one on
+            // the latest notification does what a click on its card does
+            // (Notifs.activateLatest(): a screenshot opens in its folder).
+            IslandTile {
+                id: bellTile
+                x: body.width - root.tileSide - width
+                y: root.tileTop
+                width: root.tileW
+                height: root.tilesH
+                headHeight: root.tileH
                 opacity: body.lower
                 visible: opacity > 0.01
 
-                // the wider of the two states: the capsule keeps its size when it switches
-                TextMetrics {
-                    id: offMetrics
-                    font: bellState.font
-                    text: "Off"
-                }
+                on: Store.notificationsOn
+                icon: on ? "bell-fill" : "bell-off"
+                iconSize: Theme.px(20)
+                title: "Notifications"
+                status: on ? "On" : "Off"
+                onClicked: Store.notificationsOn = !Store.notificationsOn
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: root.buttonGrey
-                    border.width: Theme.outlineW            // the outline
-                    border.color: Theme.outlineColor
-                    antialiasing: true
-                }
+                readonly property var latest: Notifs.history.length > 0 ? Notifs.history[0] : null
 
-                RingButton {
-                    x: 0
-                    on: bellCol.on
-                    icon: bellCol.on ? "bell-fill" : "bell-off"
-                    iconSize: Theme.px(24)
-                    outline: false
-                    // off: see-through - the capsule (its grey, and its outline)
-                    // shows behind the bell
-                    offColor: "transparent"
-                    hoverColor: offColor
-                    iconColor: Config.text
-                    interactive: false                       // the whole capsule is the button
-                    hot: bellArea.containsMouse
-                    down: bellArea.pressed
+                // "now", "4m", "2h", "3d" - worked out again every minute (Clock.date)
+                function ago(then, now) {
+                    const m = Math.floor((now - then) / 60000);
+                    return m < 1 ? "now" : m < 60 ? m + "m" : m < 1440 ? Math.floor(m / 60) + "h" : Math.floor(m / 1440) + "d";
                 }
 
                 Column {
-                    x: root.buttonSize + Theme.px(10)
-                    y: Math.round((parent.height - height) / 2)
-                    spacing: 0
+                    id: latestCol
+                    x: Theme.px(14)
+                    y: Math.round(root.tileH + (root.tilesH - root.tileH - height) / 2) - Theme.px(1)
+                    width: bellTile.width - 2 * x
+                    opacity: latestArea.pressed && Notifs.latestOpens ? 0.6 : 1
 
-                    Txt {
-                        id: bellTitle
-                        text: "Notifications"
-                        font.pixelSize: Theme.px(13)
-                        font.weight: Font.DemiBold
+                    Item {
+                        width: parent.width
+                        height: latestApp.height
+                        visible: bellTile.latest !== null
+
+                        Txt {
+                            id: latestApp
+                            width: parent.width - latestTime.width - Theme.px(8)
+                            text: bellTile.latest ? (bellTile.latest.appName || "Notification") : ""
+                            textFormat: Text.PlainText
+                            font.pixelSize: Theme.px(11)
+                            font.weight: Font.Medium
+                            color: Config.frameColors.textSecondary
+                            elide: Text.ElideRight
+                        }
+                        Txt {
+                            id: latestTime
+                            anchors.right: parent.right
+                            text: bellTile.latest ? bellTile.ago(bellTile.latest.time, Clock.date.getTime()) : ""
+                            font.pixelSize: Theme.px(11)
+                            color: Config.frameColors.textSecondary
+                        }
                     }
-
                     Txt {
-                        id: bellState
-                        text: bellCol.on ? "On" : "Off"
+                        width: parent.width
+                        text: bellTile.latest ? (bellTile.latest.summary || bellTile.latest.body).replace(/\s+/g, " ") : "No notifications yet"
+                        textFormat: Text.PlainText
                         font.pixelSize: Theme.px(12)
-                        color: Config.frameColors.textSecondary
+                        color: bellTile.latest ? Config.frameColors.notificationText : Config.frameColors.textSecondary
+                        elide: Text.ElideRight
                     }
                 }
 
+                // everything under the bell's row (a click here never switches)
                 MouseArea {
-                    id: bellArea
-                    anchors.fill: parent
+                    id: latestArea
+                    y: bellTile.headHeight
+                    width: bellTile.width
+                    height: Math.max(0, bellTile.height - y)
                     hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Store.notificationsOn = !Store.notificationsOn
+                    cursorShape: Notifs.latestOpens ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: Notifs.activateLatest()
                 }
             }
         }

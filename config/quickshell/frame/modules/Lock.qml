@@ -258,9 +258,12 @@ Scope {
         if (lockObj.locked) {
             if (unlocked) {
                 // locked again while it was still fading out after the password: stay locked
+                // (the island's clock flies back down on the plan it had)
                 unlocked = false;
                 fadingOut = false;
                 waking = false;
+                planStage = "";
+                planWait.stop();
                 wake.stop();
                 fadeOut.stop();
                 fadeOutAnyway.stop();
@@ -300,6 +303,12 @@ Scope {
         // nearly invisible, not 0: the first frame (the slowest one: textures,
         // shaders) is drawn before the fade starts, so none of the fade is lost
         shown = now || Theme.durLock === 0 ? 1 : 0.02;
+        // the island's clock grows into the big one: where is it? (none until that is known)
+        flightPlan = ({});
+        planStage = "";
+        planWait.stop();
+        if (!now)
+            planFlight("in");
         checkCapsLock();
         confirmTimer.restart();
         lockObj.locked = true;
@@ -482,7 +491,7 @@ Scope {
         maybeFadeIn();
     }
     function maybeFadeIn() {
-        if (fadeStarted || unlocked || !lockObj.locked || !lockObj.secure || !drew)
+        if (fadeStarted || unlocked || !lockObj.locked || !lockObj.secure || !drew || planStage === "in")
             return;
         fadeStarted = true;
         if (shown < 1)
@@ -504,6 +513,8 @@ Scope {
         if (unlocked)
             return;
         fadeIn.stop();
+        planStage = "";
+        planWait.stop();
         fadeStarted = true;
         shown = 1;
         xrayOff.running = onHyprland;
@@ -513,10 +524,122 @@ Scope {
         if (fadingOut || !unlocked)
             return;
         fadingOut = true;
+        // the island's clock flies back on the plan there is now (a newer one is too late)
+        planStage = "";
+        planWait.stop();
         fadeOutAnyway.stop();
         wake.stop();
         fadeIn.stop();
         fadeOut.start();
+    }
+
+    // ── the island's clock growing into the big one ───────────────────────
+    // Locking, the clock in the shell's island grows down into the big clock while the lock
+    // screen fades in, and shrinks back up into the island while it fades out (LockView.qml
+    // draws it; Config.lockClockFromIsland switches it off). This process can't see the
+    // island, so the shell writes down where its clock is (services/ClockHandoff.qml). That
+    // is read when the screen locks, and again when you are back in, together with
+    // Hyprland's screens and windows (Hyprland hides the island under a fullscreen window):
+    // the plan, per screen. The fade in waits for it (never more than 0.3 s; until then the
+    // lock screen is see-through, so the island's own clock shows), and it never changes
+    // while a fade runs.
+    readonly property bool flightWanted: Config.lockClockFromIsland && Theme.durLock > 0
+    readonly property string islandClockPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/frameshell-island-clock.json"
+    // screen name -> the island's clock there, as the shell wrote it; a screen not in it
+    // (the island hidden or open there, a fullscreen window ...): the big clock just fades
+    property var flightPlan: ({})
+    // "in": the plan for locking is being made (the fade in waits), "out": the one for the
+    // way back (the fade out doesn't wait: it keeps the one it has if this is late)
+    property string planStage: ""
+
+    function planFlight(stage) {
+        if (!flightWanted)
+            return;
+        planStage = stage;
+        planWait.restart();
+        if (!flightProbe.running)
+            flightProbe.running = true;     // (one still running answers this one too)
+    }
+
+    // the shell's file (only while the shell that wrote it runs), then on Hyprland its
+    // screens and windows, each after a "@@" line
+    Process {
+        id: flightProbe
+        command: ["sh", "-c", 'f="$1"; { read -r pid <"$f"; } 2>/dev/null || exit 0; ' + 'case $pid in "" | *[!0-9]*) exit 0 ;; esac; kill -0 "$pid" 2>/dev/null || exit 0; ' + 'sed 1d "$f"; [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || exit 0; ' + 'printf "\\n@@\\n"; hyprctl -j monitors; printf "\\n@@\\n"; hyprctl -j clients', "sh", root.islandClockPath]
+        stdout: StdioCollector {
+            onStreamFinished: root.takeFlightPlan(text)
+        }
+    }
+
+    // no answer in time: locking, it fades in without it; the way back keeps the plan it has
+    Timer {
+        id: planWait
+        interval: 300
+        onTriggered: {
+            const stage = root.planStage;
+            root.planStage = "";
+            if (stage === "in")
+                root.maybeFadeIn();
+        }
+    }
+
+    function takeFlightPlan(out) {
+        const stage = planStage;
+        if (stage.length === 0)
+            return;         // too late: the fade has started without it
+        planStage = "";
+        planWait.stop();
+        flightPlan = parseFlightPlan(out);
+        if (stage === "in")
+            maybeFadeIn();
+    }
+
+    function parseFlightPlan(out) {
+        const plan = {};
+        const parts = String(out || "").split("\n@@\n");
+        let screens = null;
+        try {
+            screens = JSON.parse(parts[0]).screens;
+        } catch (e) {
+            return plan;    // no file, or its shell is gone
+        }
+        if (!screens || typeof screens !== "object")
+            return plan;
+        // the screens where a fullscreen window hides the island (Hyprland doesn't say:
+        // no flight at all - better than a clock out of nowhere)
+        const hidden = {};
+        if (onHyprland) {
+            let monitors = null;
+            let clients = null;
+            try {
+                monitors = JSON.parse(parts[1]);
+                clients = JSON.parse(parts[2]);
+            } catch (e) {
+                return plan;
+            }
+            if (!Array.isArray(monitors) || !Array.isArray(clients))
+                return plan;
+            for (const m of monitors) {
+                // the workspace it shows, and a special one open over it
+                const seen = [m.activeWorkspace ? m.activeWorkspace.id : 0, m.specialWorkspace ? m.specialWorkspace.id : 0].filter(id => typeof id === "number" && id !== 0);
+                hidden[m.name] = clients.some(c => {
+                    if (!c || !c.workspace || seen.indexOf(c.workspace.id) < 0 || c.mapped === false || c.hidden === true)
+                        return false;
+                    // fullscreen 2 (3: fullscreen over maximized; 1 is maximized, the island
+                    // stays); before Hyprland 0.42: true, with fullscreenMode 0
+                    return typeof c.fullscreen === "number" ? (c.fullscreen & 2) !== 0 : (c.fullscreen === true && c.fullscreenMode !== 1);
+                });
+            }
+        }
+        for (const name in screens) {
+            const s = screens[name];
+            if (hidden[name] === true || !s || !s.cover)
+                continue;
+            const nums = [s.x, s.y, s.width, s.height, s.size, s.weight, s.cover.x, s.cover.y, s.cover.width, s.cover.height];
+            if (nums.every(v => typeof v === "number" && isFinite(v)) && typeof s.text === "string")
+                plan[name] = s;
+        }
+        return plan;
     }
 
     IpcHandler {
@@ -541,6 +664,8 @@ Scope {
         unlocked = true;
         busy = false;
         pending = "";
+        // where the island's clock is now, for the flight back up (ready long before the fade)
+        planFlight("out");
         // logged in with the on-screen keyboard: the shell's stays on (it opens under the
         // lock screen as that fades out)
         if (oskOpen)
@@ -636,12 +761,20 @@ Scope {
         }
 
         WlSessionLockSurface {
+            id: surface
             // see-through, so the desktop shows while the lock screen fades
             // (Quickshell: transparent window + a coloured item on it)
             color: "transparent"
             // the shell's buttons in it (RingButton) take the frame's black colours, like the
             // power menu's (Config.paletteFor)
             readonly property bool framePalette: true
+
+            // under the fading lock screen: while the island's clock flies, a block of the
+            // island's black over the island's own clock, so there is only ever one (LockView)
+            Item {
+                id: clockCover
+                anchors.fill: parent
+            }
 
             Item {
                 id: face
@@ -668,7 +801,16 @@ Scope {
                 LockView {
                     anchors.fill: parent
                     lock: root
+                    screenName: surface.screen ? surface.screen.name : ""
+                    coverLayer: clockCover
+                    flightLayer: clockFlight
                 }
+            }
+
+            // over it: the flying clock, at full strength while the rest fades (LockView)
+            Item {
+                id: clockFlight
+                anchors.fill: parent
             }
         }
     }

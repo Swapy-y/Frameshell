@@ -1,6 +1,6 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════════════════════════
-#  theme.sh <name> - GTK and Qt apps follow the shell's colour theme
+#  theme.sh <name> [true|false] - GTK and Qt apps follow the shell's colour theme
 #  (Config.qml `themes`: Default, Noir, Catppuccin Mocha, Everblush, ...).
 #
 #    Default  ->  the GTK theme Frame,        Kvantum Frame,        Qt colours frame.conf,
@@ -10,6 +10,9 @@
 #                 (<Name>: the theme's name without spaces, <name> the same in lower case -
 #                 "Tokyo Night": Frame-TokyoNight, frame-tokyonight.conf; a theme of your own
 #                 without them: Default's)
+#
+#  The second argument: the Settings app's Bubble mode (Blur) - on, kitty uses
+#  ~/.config/kitty/frame-bubble.conf in every theme. Left out: as blur.json has it.
 #
 #  The shell runs it when you pick a theme (SUPER + CTRL + Up / Down, services/Themes.qml)
 #  and once when it starts. It also remembers the theme for the shell
@@ -28,6 +31,11 @@ low="${slug,,}"
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/frameshell"
+bubble="${2:-}"
+if [[ -z $bubble ]]; then
+    bubble=false
+    grep -qsE '"bubbleMode"[[:space:]]*:[[:space:]]*true' "$STATE/blur.json" && bubble=true
+fi
 
 gtk=Frame
 kvantum=Frame
@@ -45,7 +53,6 @@ set_key() { # set_key <file> <key> <new value> <match: a pattern for the current
     local file=$1 key=$2 value=$3 match=$4 current
     [[ -f $file ]] || return 0
     current="$(grep -m1 "^$key=" "$file" | cut -d= -f2-)"
-    # shellcheck disable=SC2053  # $match is a glob on purpose ("Frame*")
     [[ -n $current && $current == $match && $current != "$value" ]] || return 0
     sed -i "s|^$key=.*|$key=$value|" "$file"
 }
@@ -78,10 +85,11 @@ for v in 5 6; do
 done
 
 # ── kitty: ~/.config/kitty/kitty.conf is a link to the theme's config (frame.conf for Default,
-#    frame-<name>.conf); open kitty windows reload it at once. A kitty.conf of your own (a file,
-#    not such a link) stays. ──
+#    frame-<name>.conf; frame-bubble.conf in Bubble mode); open kitty windows reload it at once.
+#    A kitty.conf of your own (a file, not such a link) stays. ──
 kittyconf=frame.conf
 [[ $name != Default && -f $CFG/kitty/frame-$low.conf ]] && kittyconf="frame-$low.conf"
+[[ $bubble == true && -f $CFG/kitty/frame-bubble.conf ]] && kittyconf=frame-bubble.conf
 link="$CFG/kitty/kitty.conf"
 if [[ -L $link && -f $CFG/kitty/$kittyconf ]]; then
     current="$(readlink "$link")"

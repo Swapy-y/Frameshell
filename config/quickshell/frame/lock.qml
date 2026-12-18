@@ -26,6 +26,11 @@ ShellRoot {
     FontLoader {
         source: Qt.resolvedUrl("assets/fonts/Inter-Bold.otf")
     }
+    // ... and the island's clock (semibold), which grows into the lock screen's when it
+    // locks (LockView.qml): drawn in exactly the island's font
+    FontLoader {
+        source: Qt.resolvedUrl("assets/fonts/Inter-SemiBold.otf")
+    }
 
     Lock {}
 }

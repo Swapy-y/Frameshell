@@ -104,8 +104,8 @@ Singleton {
     //   cleanDock         the bar's power button (bottom left) and date (bottom right) only show
     //                     while the pointer is on their corner (or their panel is open); a click
     //                     opens the power menu / calendar as always (modules/BottomBar.qml)
-    //   detailedMedia     the open island's media with the times beside the progress bar, a
-    //                     longer bar and bigger buttons (at first: no times) (modules/Island.qml)
+    //   detailedMedia     the open island's media with the times beside the progress bar
+    //                     and bigger buttons (at first: no times) (modules/Island.qml)
     //   flatSliders       the sliders' filled part square at its right end (at first it is
     //                     round at both ends) (components/FSlider.qml)
     //   glowingIcons      "Glowing icons" (the Experimental page): the white parts of the closed
@@ -159,11 +159,35 @@ Singleton {
     //   windowBlur      Hyprland blurs what is behind see-through windows (it makes
     //                   no window see-through itself: e.g. kitty's background_opacity)
     //   blurSize, blurPasses, blurBrightness, blurContrast   Hyprland's blur
+    //   bubbleMode      see-through windows look like glass bubbles: Hyprland's "acrylic"
+    //                   blur (0.57+) with the values of bubbleBlur, and kitty uses
+    //                   frame-bubble.conf (scripts/theme.sh). On its own: it does not need
+    //                   windowBlur, and the five above stay as they are (Hyprland has one blur
+    //                   for all windows: they count again when it is off)
     property alias windowBlur: blur.windowBlur
     property alias blurSize: blur.blurSize
     property alias blurPasses: blur.blurPasses
     property alias blurBrightness: blur.blurBrightness
     property alias blurContrast: blur.blurContrast
+    property alias bubbleMode: blur.bubbleMode
+    // Bubble mode's blur (the same values in hyprland.lua; the rest of it: bubbleConf in
+    // modules/HyprSync.qml), and the blur in use
+    readonly property var bubbleBlur: ({
+            windowBlur: true,
+            blurSize: 2,
+            blurPasses: 1,
+            blurBrightness: 1,
+            blurContrast: 1
+        })
+    readonly property var blurNow: bubbleMode ? bubbleBlur : ({
+            windowBlur: windowBlur,
+            blurSize: blurSize,
+            blurPasses: blurPasses,
+            blurBrightness: blurBrightness,
+            blurContrast: blurContrast
+        })
+    // true once blur.json is read (or found missing)
+    property bool blurRead: false
     // how solid the shell's surfaces are: always 1 - the shell is never see-through
     // (there was an "Apply blur to shell" setting; what still reads this keeps working)
     readonly property real shellAlpha: 1
@@ -284,6 +308,10 @@ Singleton {
     // 1 = their normal size, 0.8 = 20 % smaller, 1.2 = 20 % bigger.
     property real popupScale: 1
 
+    // Size of the Settings app (its sidebar and its pages: buttons, text, icons, spacing):
+    // 1 = full size, 0.87 = 13 % smaller.
+    property real settingsScale: 0.935
+
     // Rows shown before the list becomes scrollable. Fewer apps = a smaller panel.
     property int switcherMaxRows: 5
     property int launcherMaxRows: 6
@@ -322,6 +350,12 @@ Singleton {
     // The power menu that grows out of the bottom-left corner (Shut down, Restart,
     // Log out). false = none, so nobody can turn the computer off while it is locked.
     property bool lockPowerButtons: true
+
+    // Locking (SUPER + Escape, "Lock" in the power menu), the island's clock grows down
+    // into the lock screen's big clock while the lock screen fades in, and shrinks back up
+    // into the island when you are back in. false = the big clock just fades in and out
+    // with the rest. (With the island hidden or open, or a fullscreen window, it fades anyway.)
+    property bool lockClockFromIsland: true
 
     // ── Colours ────────────────────────────────────────────────────────────
     // The colour themes. SUPER + CTRL + Up / Down opens the theme switcher in the island
@@ -378,8 +412,8 @@ Singleton {
         {
             name: "Noir",
             background: "#000000",
-            cardBackground: "#060606",
-            controlBackground: "#060606",
+            cardBackground: "#070707",
+            controlBackground: "#070707",
             controlHover: "#0c0c0c",
             controlDisabled: "#3a3a3a",
             border: "#000000",
@@ -686,9 +720,9 @@ Singleton {
     // The frame, the island, the bar and the panels that slide out of them (Overlay.qml:
     // the quick note, the clipboard, the sliders, the notifications, the power menu, the
     // calendar ...) are one colour in every theme: #000000, their edge too (no border of
-    // another colour). In them #060606 is the buttons and rows (and the thin lines), #040404
-    // the quick note's and the clipboard's fields and entries (`fieldBackground`), and
-    // #1a1a1a the unlit parts of icons - Noir's. Only their text and icons (`text`), a
+    // another colour). In them #070707 is the buttons and rows, the quick
+    // note's and the clipboard's fields and entries (`fieldBackground`), all without an
+    // outline, #060606 the thin lines and #1a1a1a the unlit parts of icons - Noir's. Only their text and icons (`text`), a
     // notification's text (`notificationText`) and the sliders (`sliderFill`) follow the theme. So do the launcher and the app switcher,
     // which grow out of the island (components/IslandSheet.qml). Everything else - the
     // Settings app, the pop-ups - keeps the theme's colours. The keys are the themes' (see
@@ -697,11 +731,11 @@ Singleton {
             background: "#000000",
             border: "#000000",                // the same: the overlay is all one colour
             divider: "#060606",
-            controlBackground: "#060606",
-            cardBackground: "#060606",
-            fieldBackground: "#040404",       // the quick note's text, the clipboard's search field and entries
-            fieldHover: "#090909",            // a clipboard entry under the pointer
-            fieldOutline: "#0c0c0c",          // the 1 px line round those fields
+            controlBackground: "#070707",
+            cardBackground: "#070707",
+            fieldBackground: "#070707",       // the quick note's text, the clipboard's search field and entries
+            fieldHover: "#0c0c0c",            // a clipboard entry under the pointer
+            fieldLine: "#0c0c0c",             // the thin lines between the rows of the calendar's reminder form
             controlHover: "#0c0c0c",
             controlDisabled: "#3a3a3a",
             textSecondary: "#8c8c8c",
@@ -919,6 +953,8 @@ Singleton {
             if (!config.holdWrites)
                 writeAdapter();
         }
+        onLoaded: config.blurRead = true
+        onLoadFailed: config.blurRead = true
 
         adapter: JsonAdapter {
             id: blur
@@ -927,6 +963,7 @@ Singleton {
             property int blurPasses: 2
             property real blurBrightness: 1.0
             property real blurContrast: 0.9
+            property bool bubbleMode: false
         }
     }
 }

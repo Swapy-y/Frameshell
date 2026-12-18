@@ -130,7 +130,6 @@ Panel {
                     onColor: row.tint
                     fillOnHover: true
                     outline: false
-                    edge: true                       // the outline (not while filled)
                     offColor: Config.frameColors.controlBackground
                     interactive: false
                     hot: area.containsMouse

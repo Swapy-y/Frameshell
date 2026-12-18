@@ -15,10 +15,6 @@ import qs
 //    active        its card / panel is open: a little bigger
 //    outline       false: no grey ring when off (just the icon; the inside still
 //                  lights up under the pointer)
-//    edge          a filled button without the ring: the thin outline
-//                  when off (Theme.outlineW / outlineColor)
-//    small         a small button (up to about 34 px): that outline thinner and fainter
-//                  (Theme.outlineSmallW / outlineSmallColor)
 //    offColor      the inside when off (the island's colour: invisible)
 //    interactive   false: no mouse area of its own - set `hot` / `down` from
 //                  outside (a whole row that reacts)
@@ -39,8 +35,6 @@ Item {
     property color onColor: Config.text              // the fill when on
     property real hotScale: 1.06                     // the size while `active`
     property bool outline: true                      // false: no grey ring when off (the bar's buttons)
-    property bool edge: false                        // the thin outline when off (a filled button)
-    property bool small: width <= Theme.px(34)       // ... thinner and fainter on a small one
     property color offColor: root.pal.background            // the inside when off ...
     property color hoverColor: root.pal.cardBackground          // ... and under the pointer
 
@@ -61,8 +55,8 @@ Item {
         // off: the island's own colour (a little lighter under the pointer), so
         // whatever is behind - an outline - never shows through
         color: root.filled ? root.onColor : (root.hot ? root.hoverColor : root.offColor)
-        border.width: root.outline ? Theme.px(1.5) : (root.edge && !root.filled ? (root.small ? Theme.outlineSmallW : Theme.outlineW) : 0)
-        border.color: root.outline ? (root.filled ? root.onColor : root.pal.inactive) : (root.small ? Theme.outlineSmallColor : Theme.outlineColor)
+        border.width: root.outline ? Theme.px(1.5) : 0
+        border.color: root.filled ? root.onColor : root.pal.inactive
         antialiasing: true
         scale: root.down ? 0.9 : (root.active ? root.hotScale : 1)
 

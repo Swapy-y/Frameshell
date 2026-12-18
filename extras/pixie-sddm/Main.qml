@@ -15,6 +15,10 @@
  *              power button -> the power menu (Shut down, Restart, Keyboard),
  *              bottom right the session's name -> the sessions (and the
  *              keyboard layouts when there are several)
+ *   asking     Shut down and Restart ask first, like the shell's power menu and
+ *              lock screen: a "Shut down?" / "Restart?" sheet grows down out of
+ *              the middle of the top edge. Enter or the white button goes ahead;
+ *              Esc, "Cancel" or a click outside says no
  *   keyboard   the power menu's "Keyboard": the shell's on-screen keyboard grows
  *              out of the password notch (the password stays under its keys).
  *              Log in with it on and the shell's keyboard is on once you are in
@@ -425,8 +429,10 @@ Rectangle {
         fontFamily: container.clockFont
         pixelSize: 224
         fontWeight: container.clockWeight
-        opacity: container.uiReady ? 0.96 : 0
-        Behavior on opacity { NumberAnimation { duration: 300 } }
+        property real readyOpacity: container.uiReady ? 0.96 : 0
+        Behavior on readyOpacity { NumberAnimation { duration: 300 } }
+        // it steps aside while "Shut down?" / "Restart?" grows down out of the top edge
+        opacity: readyOpacity * (1 - Shapes.clamp(askCard.p / 0.5, 0, 1))
     }
 
     // ── the password field: a notch in the bottom edge ───────────────────
@@ -710,9 +716,9 @@ Rectangle {
     // ── bottom left: the power menu ──────────────────────────────────────
     // Like the shell's dock in notch mode: the pointer on the corner brings out the
     // power button (PowerCorner.qml); a click on it opens the shell's power menu
-    // (PowerMenu.qml) over it. Shut down and Restart, at once (logging out needs a
-    // session: the lock screen has it), and Keyboard: the on-screen keyboard opens /
-    // closes (its circle filled while it is open).
+    // (PowerMenu.qml) over it. Shut down and Restart, each asking first (askCard, below;
+    // logging out needs a session: the lock screen has it), and Keyboard: the on-screen
+    // keyboard opens / closes (its circle filled while it is open).
     readonly property var powerActions: {
         var a = [];
         if (sddm.canPowerOff !== false)
@@ -765,7 +771,6 @@ Rectangle {
             iconColor: container.textColor
             offColor: "transparent"
             hoverColor: "transparent"
-            outline: false
             down: powerPanel.blockPressed
         }
 
@@ -789,10 +794,8 @@ Rectangle {
                     divider: index < container.powerActions.length - 1
                     onClicked: {
                         powerPanel.expanded = false;
-                        if (modelData.act === "poweroff")
-                            sddm.powerOff();
-                        else if (modelData.act === "reboot")
-                            sddm.reboot();
+                        if (modelData.act === "poweroff" || modelData.act === "reboot")
+                            container.ask(modelData.act);
                         else if (modelData.act === "keyboard")
                             container.toggleKeyboard();
                     }
@@ -907,8 +910,215 @@ Rectangle {
         onClicked: container.closePanels()
     }
 
-    // any key while nothing has the focus goes to the password field
+    // ── "Shut down?" / "Restart?" ────────────────────────────────────────
+    // Drawn like the shell's lock screen's (LockView.qml: askCard) and its power menu's
+    // question (PowerConfirm.qml): a black sheet that grows down out of the middle of the
+    // top edge, with concave ears where it meets the edge, the shell's sheet timing (out
+    // fast with a soft landing; back into the edge like a panel) and its content fading
+    // in once it is most of the way out. The title, a line, Cancel and the white button.
+    // The clock steps aside while it is out. No dimming: a click anywhere else says no.
+    readonly property var askKinds: ({
+        reboot: { title: "Restart?", text: "The computer will restart now.", button: "Restart" },
+        poweroff: { title: "Shut down?", text: "The computer will turn off now.", button: "Shut down" }
+    })
+    property string asking: ""              // "reboot" / "poweroff" while its sheet is out
+    property string askShown: "poweroff"    // what the sheet says; kept while it goes back in
+    readonly property var askKind: askKinds[askShown] || askKinds.poweroff
+    function ask(what) {
+        if (askKinds[what] === undefined || isLoggingIn)
+            return;
+        closePanels();
+        askShown = what;
+        asking = what;
+        container.forceActiveFocus();       // Esc / Enter come here, not to the password
+    }
+    function cancelAsk() {
+        asking = "";
+        passwordField.forceActiveFocus();
+    }
+    function confirmAsk() {
+        var what = asking;
+        asking = "";
+        if (what === "poweroff")
+            sddm.powerOff();
+        else if (what === "reboot")
+            sddm.reboot();
+    }
+
+    Item {
+        id: askCard
+        objectName: "askCard"
+        readonly property bool open: container.asking !== ""
+        anchors.fill: parent
+        z: 200
+        visible: shown
+
+        // 0 = in the edge, 1 = out
+        property real p: 0
+        onOpenChanged: {
+            askAnim.stop();
+            askAnim.to = open ? 1 : 0;
+            // the shell's sheet (out: 300 ms, 90 % there in a third of it) and panel (in: 250 ms)
+            askAnim.duration = open ? 300 : 250;
+            askAnim.easing.bezierCurve = open ? [0.15, 1, 0.3, 1, 1, 1] : [0.4, 0, 0.2, 1, 1, 1];
+            askAnim.start();
+        }
+        NumberAnimation {
+            id: askAnim
+            target: askCard
+            property: "p"
+            easing.type: Easing.BezierSpline
+        }
+        readonly property bool shown: p > 0.001
+
+        // the shape: from nothing in the middle of the top edge to the sheet's size; its
+        // width keeps the screen's odd/even-ness, so it rests on whole pixels
+        readonly property real openW: Shapes.sameParity(askBox.width, width)
+        readonly property real fw: openW * p
+        readonly property real fh: askBox.height * p
+        readonly property real fx: (width - fw) / 2
+        readonly property string sheetPath: Shapes.flapPath({
+            W: askCard.width, H: askCard.height, F: 0, B: 0,
+            x: askCard.fx, y: 0, w: askCard.fw, h: askCard.fh,
+            top: true, bottom: false, left: false, right: false,
+            rb: container.panelRadius, re: container.panelRadius
+        })
+
+        // a click outside the sheet says no
+        MouseArea {
+            anchors.fill: parent
+            enabled: askCard.open
+            onPressed: container.cancelAsk()
+        }
+
+        Shape {
+            anchors.fill: parent
+            visible: askCard.sheetPath.length > 0
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: -1
+                strokeColor: "transparent"
+                fillColor: container.baseColor
+                PathSvg { path: askCard.sheetPath }
+            }
+        }
+
+        // what the sheet shows of its content: a body of the full size, cut off at the
+        // sheet while it grows, so nothing moves or reflows inside
+        Item {
+            id: askClip
+            x: Math.round(askCard.fx)
+            width: Math.round(askCard.fw)
+            height: Math.round(askCard.fh)
+            clip: true
+            opacity: Shapes.clamp((askCard.p - 0.3) / 0.5, 0, 1)
+            visible: opacity > 0.01
+
+            Item {
+                id: askBox
+                readonly property int pad: 24
+                x: Math.round((askCard.width - askCard.openW) / 2) - askClip.x
+                width: 380
+                height: askColumn.height + 2 * pad
+
+                // swallow clicks so they do not reach the backdrop
+                MouseArea {
+                    anchors.fill: parent
+                }
+
+                Column {
+                    id: askColumn
+                    x: askBox.pad
+                    y: askBox.pad
+                    width: askBox.width - 2 * askBox.pad
+                    spacing: 10
+
+                    // only the title on top, like the shell's (no icon)
+                    Text {
+                        width: parent.width
+                        height: 30
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignHCenter
+                        text: container.askKind.title
+                        color: container.textColor
+                        font.family: container.shellFont
+                        font.pixelSize: 24
+                        font.weight: Font.Medium
+                    }
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: container.askKind.text
+                        wrapMode: Text.Wrap
+                        color: "#8c8c8c"                // the shell's secondary text
+                        font.family: container.shellFont
+                        font.pixelSize: 17
+                    }
+                    Item {
+                        width: 1
+                        height: 8
+                    }
+                    Row {
+                        width: parent.width
+                        spacing: 10
+
+                        Repeater {
+                            model: [false, true]          // Cancel, then Restart / Shut down
+
+                            Rectangle {
+                                id: askButton
+                                required property bool modelData
+                                readonly property bool primary: modelData
+                                objectName: primary ? "askConfirm" : "askCancel"
+                                width: (parent.width - parent.spacing) / 2
+                                height: 38
+                                radius: 14
+                                // the shell's frame colours: a white button, a dark one
+                                color: primary ? container.textColor : (askArea.containsMouse ? "#0c0c0c" : "#070707")
+                                scale: askArea.pressed ? 0.97 : 1
+                                Behavior on color { ColorAnimation { duration: 110 } }
+                                Behavior on scale { NumberAnimation { duration: 110 } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: askButton.primary ? container.askKind.button : "Cancel"
+                                    color: askButton.primary ? container.baseColor : container.textColor
+                                    font.family: container.shellFont
+                                    font.pixelSize: 17
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    id: askArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: askCard.open
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (askButton.primary)
+                                            container.confirmAsk();
+                                        else
+                                            container.cancelAsk();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // "Shut down?" / "Restart?": Esc says no, Enter goes ahead, other keys do nothing;
+    // else any key while nothing has the focus goes to the password field
     Keys.onPressed: function (event) {
+        if (container.asking !== "") {
+            if (event.key === Qt.Key_Escape)
+                container.cancelAsk();
+            else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                container.confirmAsk();
+            event.accepted = true;
+            return;
+        }
         if (!passwordField.activeFocus) {
             passwordField.forceActiveFocus();
             if (event.key !== Qt.Key_Escape)

@@ -38,17 +38,22 @@ Scope {
     readonly property int followMouse: Config.focusFollowsMouse ? 1 : 2
     readonly property bool noWarps: !Config.cursorFollowsFocus
 
-    // the blur (the Settings app's Blur page): Hyprland's blur is on with windowBlur, and
-    // windows get none (a rule, "frame-window-blur") without it. The shell's own blur is
+    // the blur (the Settings app's Blur page): Hyprland's blur is on with windowBlur (or Bubble mode), and
+    // windows get none (a rule, "frame-window-blur") without them. The shell's own blur is
     // gone: its old rule ("frame-shell-blur") is sent switched off, so a session that
     // had it on loses it at once
     function num(v) {
         return String(Math.round(v * 100) / 100);
     }
-    readonly property string blurConf: "enabled = " + Config.windowBlur +
-        ", size = " + Math.max(1, Math.round(Config.blurSize)) + ", passes = " + Math.max(1, Math.round(Config.blurPasses)) +
-        ", brightness = " + num(Config.blurBrightness) + ", contrast = " + num(Config.blurContrast)
-    readonly property string blurRules: "hl.window_rule({ name = 'frame-window-blur', enabled = " + !Config.windowBlur +
+    readonly property string blurConf: "enabled = " + Config.blurNow.windowBlur +
+        ", size = " + Math.max(1, Math.round(Config.blurNow.blurSize)) + ", passes = " + Math.max(1, Math.round(Config.blurNow.blurPasses)) +
+        ", brightness = " + num(Config.blurNow.blurBrightness) + ", contrast = " + num(Config.blurNow.blurContrast)
+    // Bubble mode (Config.bubbleMode): Hyprland's "acrylic" blur, 0.57 or newer (the same in
+    // hyprland.lua). Off again: its normal one ("kawase") - only sent if the shell had sent the
+    // other one, so an older Hyprland never hears of it
+    readonly property string bubbleConf: "variant = 'acrylic', acrylic = { aberration = 0.25, bulb = 48.0, clarity = 0.5, refraction = 20.0, tint = '0x00FFFFFF' }"
+    property bool bubbleSent: false
+    readonly property string blurRules: "hl.window_rule({ name = 'frame-window-blur', enabled = " + !Config.blurNow.windowBlur +
         ", match = { class = '.*' }, no_blur = true }); " +
         "hl.layer_rule({ name = 'frame-shell-blur', enabled = false" +
         ", match = { namespace = '^frame-(overlay|switcher|launcher|auth|network|confirm|emoji|osk)\\$' }, blur = true })"
@@ -235,12 +240,14 @@ Scope {
     // restarts the shell) and again on every change while it is running (the
     // Settings app's slider); a change that comes while it still runs is sent
     // right after it
-    readonly property string wanted: border + " " + rounding + " " + shadowsOn + " " + shadowActive + " " + shadowInactive + " " + followMouse + " " + noWarps + " " + blurConf + " " + blurRules
+    readonly property string wanted: border + " " + rounding + " " + shadowsOn + " " + shadowActive + " " + shadowInactive + " " + followMouse + " " + noWarps + " " + blurConf + " " + blurRules + " " + Config.bubbleMode
     property string sent: ""
     function resync() {
         if (sync.running || sent === wanted)
             return;
         sent = wanted;
+        if (Config.bubbleMode)
+            bubbleSent = true;
         root.run(sync, syncCommand());
     }
     onWantedChanged: resync()
@@ -264,7 +271,9 @@ Scope {
             'hyprctl keyword decoration:shadow:enabled ' + root.shadowsOn + ' >/dev/null; ' +
             'hyprctl keyword decoration:shadow:color "' + root.shadowActive + '" >/dev/null; ' +
             'hyprctl keyword decoration:shadow:color_inactive "' + root.shadowInactive + '" >/dev/null; ' +
-            'hyprctl keyword decoration:blur:enabled ' + Config.windowBlur + ' >/dev/null; }; ' +
+            'hyprctl keyword decoration:blur:enabled ' + Config.blurNow.windowBlur + ' >/dev/null; }; ' +
+            // Bubble mode (Lua config only), on its own: an older Hyprland does not know it
+            (root.bubbleSent ? 'hyprctl eval "hl.config({ decoration = { blur = { ' + (Config.bubbleMode ? root.bubbleConf : "variant = 'kawase'") + ' } } })" >/dev/null 2>&1; ' : '') +
             // the two blur rules (Lua config only), on their own: should they fail, the rest is set
             'hyprctl eval "' + root.blurRules + '" >/dev/null 2>&1; true'];
     }

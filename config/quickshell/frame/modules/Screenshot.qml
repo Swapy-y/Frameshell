@@ -616,14 +616,14 @@ Scope {
 
                     // SUPER + C (the shortcut that closes a window) cancels it, from anywhere: also with
                     // the menu open or while typing a text (where Esc first closes / drops only those)
-                    function superC(e) {
+                    function superX(e) {
                         return e.key === Qt.Key_C && (e.modifiers & Qt.MetaModifier) !== 0;
                     }
 
                     function key(e) {
                         const ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
                         const shift = (e.modifiers & Qt.ShiftModifier) !== 0;
-                        if (win.superC(e)) {
+                        if (win.superX(e)) {
                             root.close();
                         } else if (e.key === Qt.Key_Escape) {
                             if (menu.open)
@@ -712,7 +712,7 @@ Scope {
                                     font.pixelSize: root.textSize
                                     font.weight: Font.DemiBold
                                     Keys.onPressed: e => {
-                                        if (win.superC(e)) {
+                                        if (win.superX(e)) {
                                             root.close();
                                             e.accepted = true;
                                         }

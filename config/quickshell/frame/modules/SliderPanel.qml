@@ -83,8 +83,6 @@ Panel {
                 height: width
                 radius: width / 2
                 color: Config.frameColors.controlBackground
-                border.width: Theme.outlineSmallW       // a small button: the thinner outline
-                border.color: Theme.outlineSmallColor
                 antialiasing: true
                 scale: muteArea.pressed ? 0.9 : 1
 
@@ -152,8 +150,6 @@ Panel {
                 height: width
                 radius: width / 2
                 color: Config.frameColors.controlBackground
-                border.width: Theme.outlineSmallW       // a small button: the thinner outline
-                border.color: Theme.outlineSmallColor
                 antialiasing: true
 
                 Icon {

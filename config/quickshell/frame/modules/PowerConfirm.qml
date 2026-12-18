@@ -7,7 +7,8 @@ import qs.components
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  PowerConfirm.qml - "Shut down?", "Restart?" and "Log out?" before it happens
-//  (Shut down / Restart / Log out in the power menu, SUPER + M open it: Ui.ask()).
+//  (Shut down / Restart / Log out in the power menu, SUPER + M open
+//  it: Ui.ask()).
 //  Drawn like the password dialog: a black card that grows out of the island
 //  (components/IslandSheet.qml). No countdown: nothing happens until you choose.
 //
@@ -200,8 +201,6 @@ Scope {
                                 height: Theme.px(38)
                                 radius: Theme.px(14)
                                 color: primary ? Config.text : (buttonArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground)
-                                border.width: primary ? 0 : Theme.outlineW
-                                border.color: Theme.outlineColor
                                 scale: buttonArea.pressed ? 0.97 : 1
 
                                 Behavior on color {

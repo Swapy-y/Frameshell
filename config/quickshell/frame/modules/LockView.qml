@@ -219,7 +219,10 @@ Item {
     }
 
     focus: true
-    Component.onCompleted: passwordField.forceActiveFocus()
+    Component.onCompleted: {
+        passwordField.forceActiveFocus();
+        takePlan();         // the island's clock (below)
+    }
 
     // ── fonts of the theme ────────────────────────────────────────────────
     readonly property string fontDir: lock.themeFound ? "file://" + lock.themeDir + "/assets/fonts/" : ""
@@ -464,7 +467,9 @@ Item {
                 duration: 300
             }
         }
-        opacity: readyOpacity * (1 - Shapes.clamp(askCard.p / 0.5, 0, 1))
+        readonly property real restOpacity: readyOpacity * (1 - Shapes.clamp(askCard.p / 0.5, 0, 1))
+        // while the island's clock flies (below) its copy takes this one's place
+        opacity: view.flying ? 0 : restOpacity
 
         readonly property string hourText: {
             let h = clock.hours;
@@ -521,6 +526,148 @@ Item {
             renderType: Text.CurveRendering !== undefined ? Text.CurveRendering : Text.QtRendering
             layer.enabled: true
             layer.smooth: true
+            layer.effect: SoftShadow {
+                shadowOpacity: 0.28
+                shadowBlur: 0.9
+            }
+        }
+    }
+
+    // ── the island's clock growing into the big one ──────────────────────
+    // Locking, the clock in the shell's island grows down into the big clock while the lock
+    // screen fades in around it; back in, it shrinks up into the island again while the lock
+    // screen fades out. Lock.qml finds out where the island's clock is on each screen (its
+    // plan: `flightFrom`). Meanwhile a copy of the clock is drawn above the fading lock screen,
+    // at full strength (Lock.qml's clockFlight): the island's clock - its font, size and
+    // colour, exactly where it is - moving and growing in a straight line to the big one's
+    // place and turning into the big one on the way (a quick crossfade while it is still
+    // small; the shadow comes with it). Under the lock screen (Lock.qml's clockCover) a block
+    // of the island's black hides the island's own clock, so there is only ever one. How far
+    // it has got follows the fade (Lock.qml's `shown`), so both end together. No plan for this
+    // screen: the big clock fades in and out with the rest, as before.
+    property string screenName: ""
+    property Item coverLayer: null
+    property Item flightLayer: null
+    // the island's clock on this screen ({ x, y, width, height, text, family, size, weight,
+    // color, fill, cover }), or null: no flight. Taken when Lock.qml has a new plan (never
+    // while a fade runs), and only with the big clock's colours known (uiReady): it has to
+    // land looking exactly like it
+    property var flightFrom: null
+    function takePlan() {
+        const p = view.lock.flightPlan[view.screenName];
+        view.flightFrom = view.uiReady && p ? p : null;
+    }
+    Connections {
+        target: view.lock
+        function onFlightPlanChanged() {
+            view.takePlan();
+        }
+    }
+    onScreenNameChanged: takePlan()
+    readonly property bool flying: flightFrom !== null && flightLayer !== null && coverLayer !== null && lock.shown < 1
+    // 0 = the island's clock, 1 = the big one: as far as the fade (`shown` is 0.02 until the
+    // fade starts, and 0.995 for a moment before it fades out)
+    readonly property real flight: Shapes.clamp((lock.shown - 0.02) / 0.975, 0, 1)
+    // the crossfade from the one to the other: early, quick, smooth
+    readonly property real swap: {
+        const t = Shapes.clamp((flight - 0.06) / 0.34, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    // Where the two meet: the middle of the digits' ink, and how tall the digits are -
+    // the island's ...
+    TextMetrics {
+        id: islandInk
+        font: flyFrom.font
+        text: flyFrom.text
+    }
+    TextMetrics {
+        id: islandDigits
+        font: flyFrom.font
+        text: "0123456789"
+    }
+    readonly property real fromX: flightFrom ? flightFrom.x + flyFrom.midX : 0
+    readonly property real fromY: flightFrom ? flightFrom.y + flyFrom.midY : 0
+    readonly property real fromH: Math.max(1, islandDigits.tightBoundingRect.height)
+    // ... and the big one's (its item is exactly its ink, see above)
+    readonly property real toX: bigClock.x + flyTo.midX
+    readonly property real toY: bigClock.y + flyTo.midY
+    readonly property real toH: Math.max(1, digitsInk.tightBoundingRect.height)
+    // where it is on the way, and how tall (a straight line, growing evenly)
+    readonly property real flyX: Shapes.lerp(fromX, toX, flight)
+    readonly property real flyY: Shapes.lerp(fromY, toY, flight)
+    readonly property real flyH: Shapes.lerp(fromH, toH, flight)
+
+    // the island's black over the island's own clock
+    Rectangle {
+        parent: view.coverLayer
+        readonly property var box: view.flightFrom ? view.flightFrom.cover : null
+        visible: view.flying && box !== null
+        x: box ? box.x : 0
+        y: box ? box.y : 0
+        width: box ? box.width : 0
+        height: box ? box.height : 0
+        color: view.flightFrom ? view.flightFrom.fill : "black"
+    }
+
+    // the island's clock: its text, font, size and colour (lock.qml loads the shell's font)
+    Txt {
+        id: flyFrom
+        parent: view.flightLayer
+        visible: view.flying
+        readonly property var src: view.flightFrom
+        text: src ? src.text : ""
+        color: src ? src.color : Config.text
+        font.family: src ? src.family : Theme.font
+        font.pixelSize: src ? src.size : Theme.fsClock
+        font.weight: src ? src.weight : Font.DemiBold
+        // the middle of its digits' ink, from its top-left corner
+        readonly property real midX: islandInk.tightBoundingRect.x + islandInk.tightBoundingRect.width / 2
+        readonly property real midY: baselineOffset + islandDigits.tightBoundingRect.y + islandDigits.tightBoundingRect.height / 2
+        // exactly on the island's own at the start
+        x: src && view.flight <= 0 ? src.x : view.flyX - midX
+        y: src && view.flight <= 0 ? src.y : view.flyY - midY
+        opacity: 1 - view.swap
+        transform: Scale {
+            origin.x: flyFrom.midX
+            origin.y: flyFrom.midY
+            xScale: view.flyH / view.fromH
+            yScale: view.flyH / view.fromH
+        }
+    }
+
+    // the big clock: drawn like it (its text, colours, font and shadow)
+    Item {
+        id: flyTo
+        parent: view.flightLayer
+        visible: view.flying
+        width: bigClock.width
+        height: bigClock.height
+        readonly property real midX: textInk.tightBoundingRect.width / 2
+        readonly property real midY: digitsInk.tightBoundingRect.height / 2
+        // exactly on the big clock at the end
+        x: view.flight >= 1 ? bigClock.x : view.flyX - midX
+        y: view.flight >= 1 ? bigClock.y : view.flyY - midY
+        opacity: view.swap * bigClock.restOpacity
+        transform: Scale {
+            origin.x: flyTo.midX
+            origin.y: flyTo.midY
+            xScale: view.flyH / view.toH
+            yScale: view.flyH / view.toH
+        }
+
+        Text {
+            x: clockText.x
+            y: clockText.y
+            text: clockText.text
+            textFormat: clockText.textFormat
+            color: clockText.color
+            font: clockText.font
+            antialiasing: true
+            renderType: clockText.renderType
+            layer.enabled: true
+            layer.smooth: true
+            layer.mipmap: true          // drawn smaller than it is on the way: smooth, not grainy
             layer.effect: SoftShadow {
                 shadowOpacity: 0.28
                 shadowBlur: 0.9
@@ -1128,7 +1275,6 @@ Item {
                         on: !!row.modelData.keyboard && view.lock.oskOpen
                         fillOnHover: true
                         outline: false
-                        edge: true
                         offColor: Config.frameColors.controlBackground
                         interactive: false
                         hot: rowArea.containsMouse
@@ -1375,8 +1521,6 @@ Item {
                                 height: Theme.px(38)
                                 radius: Theme.px(14)
                                 color: primary ? Config.frameColors.text : (askArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground)
-                                border.width: primary ? 0 : Theme.outlineW
-                                border.color: Theme.outlineColor
                                 scale: askArea.pressed ? 0.97 : 1
                                 Behavior on color {
                                     ColorAnimation {

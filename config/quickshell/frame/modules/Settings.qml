@@ -37,7 +37,7 @@ import "../components/search.js" as Search
 //                  (services/IconPacks.qml, Store.iconPack)
 //    "presets"     one card (services/Presets.qml): a field and Save - the settings now
 //                  become a preset under that name - and under it the presets as tiles of
-//                  one colour: "Default" and "Swapy" come with the shell, then the ones you
+//                  one colour: "Default", "Swapy" and "Swapy2" come with the shell, then the ones you
 //                  saved. A click makes a preset's settings the ones in use (the ones the
 //                  settings match have a white ring); the bin on one you saved deletes it
 //    "keybinds"    every shortcut Hyprland has now (hyprctl binds -j), by what it does
@@ -232,7 +232,7 @@ Scope {
                             key: "detailedMedia",
                             owner: "config",
                             name: "Detailed media controls",
-                            description: "The open island's media with the times beside the progress bar - a longer bar and bigger buttons."
+                            description: "The open island's media with the times beside the progress bar, and bigger buttons."
                         },
                         {
                             key: "flatSliders",
@@ -250,53 +250,66 @@ Scope {
             name: "Blur",
             icon: "set-blur",
             description: "The blur behind see-through windows.",
-            keywords: "blur transparent transparency opacity see-through glass frosted size passes brightness contrast",
+            keywords: "blur transparent transparency opacity see-through glass frosted size passes brightness contrast bubble bubbles mode liquid acrylic kitty terminal",
             settings: [
                 {
-                    key: "windowBlur",
+                    key: "bubbleMode",
                     owner: "config",
-                    name: "Apply blur to windows",
-                    description: "Blurs what is behind see-through windows, like kitty. It does not make a window see-through - the app does that itself."
-                },
+                    name: "Bubble mode",
+                    description: "See-through windows look like glass bubbles that bend what is behind them, and kitty gets a nearly clear black background. Works without Apply blur to windows; while it is on, the blur settings below have no effect. Needs Hyprland 0.57 or newer."
+                }
+            ],
+            // the blur on a card of its own: Bubble mode has nothing to do with it
+            sections: [
                 {
-                    key: "blurSize",
-                    kind: "slider",
-                    min: 1,
-                    max: 20,
-                    needs: ["windowBlur"],
-                    name: "Size",
-                    description: "How far the blur reaches."
-                },
-                {
-                    key: "blurPasses",
-                    kind: "slider",
-                    min: 1,
-                    max: 4,
-                    needs: ["windowBlur"],
-                    name: "Passes",
-                    description: "How many times it is blurred: more is smoother and stronger (and a little more work for the GPU)."
-                },
-                {
-                    key: "blurBrightness",
-                    kind: "slider",
-                    min: 0,
-                    max: 2,
-                    step: 0.05,
-                    decimals: 2,
-                    needs: ["windowBlur"],
-                    name: "Brightness",
-                    description: "How bright what is behind looks (1 = unchanged)."
-                },
-                {
-                    key: "blurContrast",
-                    kind: "slider",
-                    min: 0,
-                    max: 2,
-                    step: 0.05,
-                    decimals: 2,
-                    needs: ["windowBlur"],
-                    name: "Contrast",
-                    description: "How much contrast what is behind keeps (1 = unchanged)."
+                    settings: [
+                        {
+                            key: "windowBlur",
+                            owner: "config",
+                            name: "Apply blur to windows",
+                            description: "Blurs what is behind see-through windows, like kitty. It does not make a window see-through - the app does that itself."
+                        },
+                        {
+                            key: "blurSize",
+                            kind: "slider",
+                            min: 1,
+                            max: 20,
+                            needs: ["windowBlur"],
+                            name: "Size",
+                            description: "How far the blur reaches."
+                        },
+                        {
+                            key: "blurPasses",
+                            kind: "slider",
+                            min: 1,
+                            max: 4,
+                            needs: ["windowBlur"],
+                            name: "Passes",
+                            description: "How many times it is blurred: more is smoother and stronger (and a little more work for the GPU)."
+                        },
+                        {
+                            key: "blurBrightness",
+                            kind: "slider",
+                            min: 0,
+                            max: 2,
+                            step: 0.05,
+                            decimals: 2,
+                            needs: ["windowBlur"],
+                            name: "Brightness",
+                            description: "How bright what is behind looks (1 = unchanged)."
+                        },
+                        {
+                            key: "blurContrast",
+                            kind: "slider",
+                            min: 0,
+                            max: 2,
+                            step: 0.05,
+                            decimals: 2,
+                            needs: ["windowBlur"],
+                            name: "Contrast",
+                            description: "How much contrast what is behind keeps (1 = unchanged)."
+                        }
+                    ]
                 }
             ]
         },
@@ -437,7 +450,7 @@ Scope {
                 id: setting
                 required property var modelData
                 required property int index
-                readonly property real inset: Theme.px(16)
+                readonly property real inset: Theme.sp(16)
 
                 readonly property bool isSlider: modelData.kind === "slider"
                 readonly property var owner: isSlider || modelData.owner === "config" ? Config : Store
@@ -464,7 +477,7 @@ Scope {
                         duration: Theme.durFast
                     }
                 }
-                height: isSlider ? slider.y + slider.height + Theme.px(16) : Math.max(Theme.px(64), texts.height + 2 * Theme.px(14))
+                height: isSlider ? slider.y + slider.height + Theme.sp(16) : Math.max(Theme.sp(64), texts.height + 2 * Theme.sp(14))
 
                 Rectangle {
                     visible: setting.index > 0 || rows.lineFirst
@@ -477,22 +490,22 @@ Scope {
                 Column {
                     id: texts
                     x: setting.inset
-                    y: setting.isSlider ? Theme.px(14) : Math.round((parent.height - height) / 2)
+                    y: setting.isSlider ? Theme.sp(14) : Math.round((parent.height - height) / 2)
                     width: Math.max(0, (setting.isSlider ? valueLabel.x : switcher.x) - x - setting.inset)
-                    spacing: Theme.px(3)
+                    spacing: Theme.sp(3)
 
                     Txt {
                         id: nameLabel
                         width: parent.width
                         text: setting.modelData.name
-                        font.pixelSize: Theme.px(15)
+                        font.pixelSize: Theme.sp(15)
                         font.weight: Font.Medium
                     }
                     Txt {
                         width: parent.width
                         wrapMode: Text.WordWrap
                         text: setting.modelData.description
-                        font.pixelSize: Theme.px(12)
+                        font.pixelSize: Theme.sp(12)
                         font.weight: Font.Medium
                         color: Config.textSecondary
                     }
@@ -504,9 +517,9 @@ Scope {
                     enabled: setting.usable
                     x: parent.width - width - setting.inset
                     y: Math.round((parent.height - height) / 2)
-                    width: Theme.px(44)
-                    height: Theme.px(26)
-                    // the rows are Config.cardBackground - in Noir the toggle's own #060606:
+                    width: Theme.sp(44)
+                    height: Theme.sp(26)
+                    // the rows are Config.cardBackground - in Noir the toggle's own #070707:
                     // off, the theme's dim grey instead
                     offColor: Config.inactive
                     checked: setting.on
@@ -521,7 +534,7 @@ Scope {
                     y: texts.y + Math.round((nameLabel.height - height) / 2)
                     // as a percentage, or with its decimals and unit
                     text: setting.modelData.percent ? Math.round(setting.number * 100) + " %" : setting.number.toFixed(setting.modelData.decimals || 0) + (setting.modelData.unit ? " " + setting.modelData.unit : "")
-                    font.pixelSize: Theme.px(13)
+                    font.pixelSize: Theme.sp(13)
                     font.weight: Font.Medium
                     color: Config.textSecondary
                 }
@@ -532,8 +545,9 @@ Scope {
                     visible: setting.isSlider
                     interactive: setting.usable
                     x: setting.inset
-                    y: texts.y + texts.height + Theme.px(12)
+                    y: texts.y + texts.height + Theme.sp(12)
                     width: parent.width - 2 * setting.inset
+                    trackHeight: Theme.sp(8)
                     steps: setting.steps
                     value: setting.max > setting.min ? (setting.number - setting.min) / (setting.max - setting.min) : 0
                     onMoved: v => setting.apply(Number((setting.min + Math.round(v * setting.steps) * setting.step).toFixed(4)))
@@ -552,9 +566,9 @@ Scope {
     component KeyCap: Rectangle {
         property string label: ""
 
-        width: Math.max(height, capText.implicitWidth + Theme.px(14))
-        height: Theme.px(26)
-        radius: Theme.px(7)
+        width: Math.max(height, capText.implicitWidth + Theme.sp(14))
+        height: Theme.sp(26)
+        radius: Theme.sp(7)
         color: Config.controlBackground
         antialiasing: true
 
@@ -562,7 +576,7 @@ Scope {
             id: capText
             anchors.centerIn: parent
             text: parent.label
-            font.pixelSize: Theme.px(12)
+            font.pixelSize: Theme.sp(12)
             font.weight: Font.DemiBold
         }
     }
@@ -582,16 +596,16 @@ Scope {
         property bool collapsible: true
         property alias side: sideRow.data
         default property alias content: body.data
-        readonly property real inset: Theme.px(16)
+        readonly property real inset: Theme.sp(16)
 
         height: head.height + bodyClip.height
-        radius: Theme.px(16)
+        radius: Theme.sp(16)
         color: Config.cardBackground
 
         Item {
             id: head
             width: parent.width
-            height: Math.max(Theme.px(64), headText.height + 2 * Theme.px(14))
+            height: Math.max(Theme.sp(64), headText.height + 2 * Theme.sp(14))
 
             // the whole heading opens and closes it (the switch beside the arrow does its own thing)
             MouseArea {
@@ -607,7 +621,7 @@ Scope {
                 id: chip
                 x: dcard.inset
                 y: Math.round((parent.height - height) / 2)
-                width: Theme.px(32)
+                width: Theme.sp(32)
                 height: width
                 radius: width / 2
                 color: Config.controlBackground
@@ -617,14 +631,14 @@ Scope {
                     visible: !dcard.volumeIcon
                     x: Math.round((parent.width - width) / 2)
                     y: Math.round((parent.height - height) / 2)
-                    size: Theme.px(16)
+                    size: Theme.spFit(16, chip.width)
                     name: dcard.icon
                 }
                 VolumeIcon {
                     visible: dcard.volumeIcon
                     x: Math.round((parent.width - width) / 2)
                     y: Math.round((parent.height - height) / 2)
-                    size: Theme.px(16)
+                    size: Theme.spFit(16, chip.width)
                     level: dcard.level
                     muted: dcard.muted
                 }
@@ -632,15 +646,15 @@ Scope {
 
             Column {
                 id: headText
-                x: chip.x + chip.width + Theme.px(12)
+                x: chip.x + chip.width + Theme.sp(12)
                 y: Math.round((parent.height - height) / 2)
-                width: Math.max(0, (sideRow.width > 0 ? sideRow.x : arrow.visible ? arrow.x : parent.width - dcard.inset) - Theme.px(12) - x)
-                spacing: Theme.px(3)
+                width: Math.max(0, (sideRow.width > 0 ? sideRow.x : arrow.visible ? arrow.x : parent.width - dcard.inset) - Theme.sp(12) - x)
+                spacing: Theme.sp(3)
 
                 Txt {
                     width: parent.width
                     text: dcard.title
-                    font.pixelSize: Theme.px(15)
+                    font.pixelSize: Theme.sp(15)
                     font.weight: Font.Medium
                 }
                 Txt {
@@ -648,7 +662,7 @@ Scope {
                     wrapMode: Text.WordWrap
                     visible: text.length > 0
                     text: dcard.description
-                    font.pixelSize: Theme.px(12)
+                    font.pixelSize: Theme.sp(12)
                     font.weight: Font.Medium
                     color: Config.textSecondary
                 }
@@ -656,18 +670,18 @@ Scope {
 
             Row {
                 id: sideRow
-                x: arrow.visible ? arrow.x - width - Theme.px(14) : parent.width - width - dcard.inset
+                x: arrow.visible ? arrow.x - width - Theme.sp(14) : parent.width - width - dcard.inset
                 y: Math.round((parent.height - height) / 2)
-                spacing: Theme.px(8)
+                spacing: Theme.sp(8)
             }
 
             // the dropdown arrow: down while closed, up while open
             Icon {
                 id: arrow
                 visible: dcard.collapsible
-                x: parent.width - width - dcard.inset - Theme.px(2)
+                x: parent.width - width - dcard.inset - Theme.sp(2)
                 y: Math.round((parent.height - height) / 2)
-                size: Theme.px(14)
+                size: Theme.sp(14)
                 name: "chev-right"
                 color: Config.textSecondary
                 rotation: dcard.expanded ? -90 : 90
@@ -720,11 +734,11 @@ Scope {
         property string empty: ""
         signal picked(var node)
 
-        x: Theme.px(16)
+        x: Theme.sp(16)
         width: parent ? parent.width - 2 * x : 0
-        spacing: Theme.px(8)
-        topPadding: Theme.px(4)
-        bottomPadding: Theme.px(16)
+        spacing: Theme.sp(8)
+        topPadding: Theme.sp(4)
+        bottomPadding: Theme.sp(16)
 
         Repeater {
             model: list.nodes
@@ -735,8 +749,8 @@ Scope {
                 readonly property bool chosen: AudioDevices.isCurrent(modelData, list.current)
 
                 width: list.width
-                height: Theme.px(48)
-                radius: Theme.px(12)
+                height: Theme.sp(48)
+                radius: Theme.sp(12)
                 color: nodeArea.containsMouse && !chosen ? Config.controlBackground : Config.background
 
                 Behavior on color {
@@ -746,19 +760,19 @@ Scope {
                 // a round mark: filled for the one in use
                 Rectangle {
                     id: ring
-                    x: Theme.px(14)
+                    x: Theme.sp(14)
                     y: Math.round((parent.height - height) / 2)
-                    width: Theme.px(18)
+                    width: Theme.sp(18)
                     height: width
                     radius: width / 2
                     color: "transparent"
-                    border.width: Theme.px(2)
+                    border.width: Theme.sp(2)
                     border.color: nodeRow.chosen ? Config.text : Config.inactive
                     antialiasing: true
 
                     Rectangle {
                         anchors.centerIn: parent
-                        width: Theme.px(8)
+                        width: Theme.sp(8)
                         height: width
                         radius: width / 2
                         color: Config.text
@@ -768,11 +782,11 @@ Scope {
                 }
 
                 Txt {
-                    x: ring.x + ring.width + Theme.px(12)
+                    x: ring.x + ring.width + Theme.sp(12)
                     y: Math.round((parent.height - height) / 2)
-                    width: Math.max(0, parent.width - x - Theme.px(14))
+                    width: Math.max(0, parent.width - x - Theme.sp(14))
                     text: AudioDevices.label(nodeRow.modelData)
-                    font.pixelSize: Theme.px(14)
+                    font.pixelSize: Theme.sp(14)
                     font.weight: Font.Medium
                     elide: Text.ElideRight
                 }
@@ -790,15 +804,15 @@ Scope {
         // none
         Rectangle {
             width: list.width
-            height: Theme.px(48)
-            radius: Theme.px(12)
+            height: Theme.sp(48)
+            radius: Theme.sp(12)
             color: Config.background
             visible: list.nodes.length === 0
 
             Txt {
                 anchors.centerIn: parent
                 text: list.empty
-                font.pixelSize: Theme.px(13)
+                font.pixelSize: Theme.sp(13)
                 font.weight: Font.Medium
                 color: Config.textSecondary
             }
@@ -847,9 +861,9 @@ Scope {
                 id: ui
                 anchors.fill: parent
 
-                readonly property real pad: Theme.px(14)
-                readonly property real sideW: Theme.px(220)
-                readonly property real cardRadius: Theme.px(16)
+                readonly property real pad: Theme.sp(14)
+                readonly property real sideW: Theme.sp(220)
+                readonly property real cardRadius: Theme.sp(16)
 
                 // The thumbnails of the Wallpaper and Theme pages are as big as in a window that
                 // fills half the screen beside another one (tiled); a wider window (maximized,
@@ -862,21 +876,30 @@ Scope {
                 // page got smaller. So the Appearance page's settings never resize this.
                 readonly property real refGap: 15
                 readonly property real refBorder: 2
-                readonly property real halfCard: {
+                readonly property real halfWindow: {
                     const s = win.screen || Quickshell.screens[0];
-                    const halfWindow = ((s ? s.width : 1920) - 3 * refGap) / 2 - 2 * refBorder;
-                    return Math.max(Theme.px(200), Math.floor(halfWindow) - 3 * pad - sideW);
+                    return Math.floor(((s ? s.width : 1920) - 3 * refGap) / 2 - 2 * refBorder);
                 }
+                readonly property real halfCard: Math.max(Theme.px(200), halfWindow - 3 * pad - sideW)
                 // the thumbnails' card: its margin, the gap between them, their width (as in a
-                // half-screen window: as many of at least 150 px as fit, filling the row)
-                readonly property real thumbPad: Theme.px(16)
-                readonly property real thumbGap: Theme.px(14)
-                readonly property int halfCols: Math.max(2, Math.floor((halfCard - 2 * thumbPad + thumbGap) / (Theme.px(150) + thumbGap)))
+                // half-screen window: as many as fit, filling the row)
+                readonly property real thumbPad: Theme.sp(16)
+                readonly property real thumbGap: Theme.sp(14)
+                // How many thumbnails fit in a row is counted at the full size (px(), not sp()):
+                // at least 150 px each, beside a 220 px sidebar. Config.settingsScale leaves the
+                // pages more room - counted with that, one more fitted and all of them got smaller.
+                readonly property real countCard: Math.max(Theme.px(200), halfWindow - 3 * Theme.px(14) - Theme.px(220))
+                function colsIn(cardW) {
+                    const w = cardW - (halfCard - countCard);
+                    return Math.max(2, Math.floor((w - 2 * Theme.px(16) + Theme.px(14)) / (Theme.px(150) + Theme.px(14))));
+                }
+                readonly property int halfCols: colsIn(halfCard)
                 readonly property real thumbW: Math.max(1, Math.floor((halfCard - 2 * thumbPad - (halfCols - 1) * thumbGap) / halfCols))
                 // The page's width in a wide window (maximized, fullscreen): as many thumbnails
                 // as fit in 960 px (at 1080p), and the cards exactly as wide as a row of them
-                // with its margins - the same 16 px on the left, the right and below.
-                readonly property int wideCols: Math.max(halfCols, Math.floor((Theme.px(960) - 2 * thumbPad + thumbGap) / (thumbW + thumbGap)))
+                // with its margins - the same on the left, the right and below.
+                readonly property real countW: Math.max(1, Math.floor((countCard - 2 * Theme.px(16) - (halfCols - 1) * Theme.px(14)) / halfCols))
+                readonly property int wideCols: Math.max(halfCols, Math.floor((Theme.px(960) - 2 * Theme.px(16) + Theme.px(14)) / (countW + Theme.px(14))))
                 readonly property real pageMax: wideCols * thumbW + (wideCols - 1) * thumbGap + 2 * thumbPad
 
                 // a click on empty space takes the cursor out of the search field
@@ -897,8 +920,8 @@ Scope {
                     Rectangle {
                         id: search
                         width: parent.width
-                        height: Theme.px(36)
-                        radius: Theme.px(10)
+                        height: Theme.sp(36)
+                        radius: Theme.sp(10)
                         color: field.activeFocus ? Config.controlBackground : Config.cardBackground
 
                         Behavior on color {
@@ -913,9 +936,9 @@ Scope {
                         }
 
                         Icon {
-                            x: Theme.px(12)
+                            x: Theme.sp(12)
                             y: Math.round((parent.height - height) / 2)
-                            size: Theme.px(14)
+                            size: Theme.sp(14)
                             name: "search"
                             color: Config.textSecondary
                         }
@@ -925,19 +948,19 @@ Scope {
                             y: Math.round((parent.height - height) / 2)
                             visible: field.text.length === 0
                             text: "Search"
-                            font.pixelSize: Theme.px(14)
+                            font.pixelSize: Theme.sp(14)
                             font.weight: Font.Medium
                             color: Config.textSecondary
                         }
 
                         TextInput {
                             id: field
-                            x: Theme.px(34)
+                            x: Theme.sp(34)
                             y: Math.round((parent.height - height) / 2)
-                            width: parent.width - x - Theme.px(10)
+                            width: parent.width - x - Theme.sp(10)
                             clip: true
                             font.family: Theme.font
-                            font.pixelSize: Theme.px(14)
+                            font.pixelSize: Theme.sp(14)
                             font.weight: Font.Medium
                             color: Config.text
                             selectionColor: Config.selectionBackground
@@ -954,7 +977,7 @@ Scope {
                     // the pages (they scroll when the window is too low for all of them)
                     Flickable {
                         id: sideFlick
-                        y: search.height + Theme.px(12)
+                        y: search.height + Theme.sp(12)
                         width: parent.width
                         height: Math.max(0, parent.height - y)
                         contentHeight: pagesCol.height
@@ -965,7 +988,7 @@ Scope {
                     Column {
                         id: pagesCol
                         width: sideFlick.width
-                        spacing: Theme.px(4)
+                        spacing: Theme.sp(4)
 
                         Repeater {
                             model: win.shown
@@ -977,13 +1000,13 @@ Scope {
                                 readonly property bool hot: rowArea.containsMouse
 
                                 width: parent.width
-                                height: Theme.px(44)
+                                height: Theme.sp(44)
 
                                 // the page you are on: a grey highlight and a white circle
                                 // (like the power menu under the pointer)
                                 Rectangle {
                                     anchors.fill: parent
-                                    radius: Theme.px(10)
+                                    radius: Theme.sp(10)
                                     color: row.selected ? Config.controlBackground : Config.cardBackground
                                     opacity: row.selected || row.hot ? 1 : 0
 
@@ -999,14 +1022,12 @@ Scope {
 
                                 Rectangle {
                                     id: chip
-                                    x: Theme.px(7)
+                                    x: y
                                     y: Math.round((parent.height - height) / 2)
-                                    width: Theme.px(30)
+                                    width: Theme.spFit(30, row.height)
                                     height: width
                                     radius: width / 2
                                     color: row.selected ? Config.text : Config.controlBackground
-                                    border.width: row.selected ? 0 : Theme.outlineSmallW       // the small buttons' outline
-                                    border.color: Theme.outlineSmallColor
                                     antialiasing: true
 
                                     Behavior on color {
@@ -1016,17 +1037,17 @@ Scope {
                                     Icon {
                                         x: Math.round((parent.width - width) / 2)
                                         y: Math.round((parent.height - height) / 2)
-                                        size: Theme.px(16)
+                                        size: Theme.spFit(16, chip.width)
                                         name: row.modelData.icon
                                         color: row.selected ? Config.background : Config.text
                                     }
                                 }
 
                                 Txt {
-                                    x: chip.x + chip.width + Theme.px(11)
+                                    x: chip.x + chip.width + Theme.sp(11)
                                     y: Math.round((parent.height - height) / 2)
                                     text: row.modelData.name
-                                    font.pixelSize: Theme.px(15)
+                                    font.pixelSize: Theme.sp(15)
                                     font.weight: Font.Medium
                                 }
 
@@ -1054,11 +1075,11 @@ Scope {
                     }
 
                     Txt {
-                        x: Theme.px(10)
-                        y: search.height + Theme.px(22)
+                        x: Theme.sp(10)
+                        y: search.height + Theme.sp(22)
                         visible: win.shown.length === 0
                         text: "No results"
-                        font.pixelSize: Theme.px(14)
+                        font.pixelSize: Theme.sp(14)
                         font.weight: Font.Medium
                         color: Config.textSecondary
                     }
@@ -1078,28 +1099,28 @@ Scope {
                     visible: win.page !== null
 
                     // in a wide window (maximized, fullscreen) the cards stop growing at
-                    // ui.pageMax (882 px at 1080p) and stay in the middle
+                    // ui.pageMax (909 px at 1080p) and stay in the middle
                     Column {
                         id: pageCol
                         width: Math.min(flick.width, ui.pageMax)
                         x: Math.round((flick.width - width) / 2)
-                        spacing: Theme.px(12)
+                        spacing: Theme.sp(12)
 
                         // its icon, name and what it is about
                         Rectangle {
                             width: parent.width
-                            height: header.height + 2 * Theme.px(24)
+                            height: header.height + 2 * Theme.sp(24)
                             radius: ui.cardRadius
                             color: Config.cardBackground
 
                             Column {
                                 id: header
-                                y: Theme.px(24)
+                                y: Theme.sp(24)
                                 width: parent.width
 
                                 Rectangle {
                                     x: Math.round((parent.width - width) / 2)
-                                    width: Theme.px(56)
+                                    width: Theme.sp(56)
                                     height: width
                                     radius: width / 2
                                     color: Config.border
@@ -1108,37 +1129,37 @@ Scope {
                                     Icon {
                                         x: Math.round((parent.width - width) / 2)
                                         y: Math.round((parent.height - height) / 2)
-                                        size: Theme.px(28)
+                                        size: Theme.spFit(28, parent.width)
                                         name: win.page ? win.page.icon : ""
                                     }
                                 }
 
                                 Item {
                                     width: 1
-                                    height: Theme.px(14)
+                                    height: Theme.sp(14)
                                 }
 
                                 Txt {
                                     width: parent.width
                                     horizontalAlignment: Text.AlignHCenter
                                     text: win.page ? win.page.name : ""
-                                    font.pixelSize: Theme.px(20)
+                                    font.pixelSize: Theme.sp(20)
                                     font.family: Theme.fontDisplay
                                     font.weight: Font.DemiBold
                                 }
 
                                 Item {
                                     width: 1
-                                    height: Theme.px(6)
+                                    height: Theme.sp(6)
                                 }
 
                                 Txt {
-                                    x: Theme.px(28)
+                                    x: Theme.sp(28)
                                     width: Math.max(0, parent.width - 2 * x)
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.WordWrap
                                     text: win.page ? win.page.description : ""
-                                    font.pixelSize: Theme.px(13)
+                                    font.pixelSize: Theme.sp(13)
                                     font.weight: Font.Medium
                                     color: Config.textSecondary
                                 }
@@ -1272,7 +1293,7 @@ Scope {
                     readonly property bool overflows: flick.visible && flick.contentHeight > flick.height + 1
                     x: flick.x + flick.width + Math.round((ui.pad - width) / 2)
                     y: flick.y + Math.max(0, flick.visibleArea.yPosition) * flick.height
-                    width: Theme.px(3)
+                    width: Theme.sp(3)
                     height: Math.min(flick.visibleArea.heightRatio, 1 - Math.max(0, flick.visibleArea.yPosition)) * flick.height
                     radius: width / 2
                     color: Config.scrollbar
@@ -1305,13 +1326,13 @@ Scope {
                         // the thumbnails' size: as in a half-screen window (ui.thumbW; a narrower
                         // card: as they fit); wider: more in a row
                         readonly property real refW: Math.min(width, ui.halfCard)
-                        readonly property int refCols: Math.max(2, Math.floor((refW - 2 * pad + gap) / (Theme.px(150) + gap)))
+                        readonly property int refCols: ui.colsIn(refW)
                         readonly property real cellW: Math.max(1, Math.floor((refW - 2 * pad - (refCols - 1) * gap) / refCols))
                         readonly property int cols: Math.max(refCols, Math.floor((width - 2 * pad + gap) / (cellW + gap)))
                         readonly property real cellH: Math.max(1, Math.round(cellW * 9 / 16))
-                        readonly property real tileRadius: Theme.px(12)
+                        readonly property real tileRadius: Theme.sp(12)
                         // the pictures are only read once the card has its width (at the size they are shown)
-                        readonly property bool sized: cellW > Theme.px(40)
+                        readonly property bool sized: cellW > Theme.sp(40)
 
                         height: grid.height + 2 * pad
                         radius: ui.cardRadius
@@ -1472,10 +1493,10 @@ Scope {
                                     // the wallpaper: a ring round it, a little away from the picture
                                     Rectangle {
                                         anchors.fill: parent
-                                        anchors.margins: -Theme.px(4)
-                                        radius: wcard.tileRadius + Theme.px(4)
+                                        anchors.margins: -Theme.sp(4)
+                                        radius: wcard.tileRadius + Theme.sp(4)
                                         color: "transparent"
-                                        border.width: Theme.px(2)
+                                        border.width: Theme.sp(2)
                                         border.color: Config.text
                                         antialiasing: true
                                         opacity: tile.isCurrent ? 1 : 0
@@ -1546,8 +1567,8 @@ Scope {
 
                                         anchors.top: parent.top
                                         anchors.right: parent.right
-                                        anchors.margins: Theme.px(7)
-                                        width: Theme.px(26)
+                                        anchors.margins: Theme.sp(7)
+                                        width: Theme.sp(26)
                                         height: width
                                         radius: width / 2
                                         color: Config.background
@@ -1572,7 +1593,7 @@ Scope {
                                         // in the exact middle: about 15 px, with the same whole number
                                         // of pixels between it and the circle's edge on every side
                                         Icon {
-                                            readonly property int room: Math.floor((bin.width - Theme.px(15)) / 2)
+                                            readonly property int room: Math.floor((bin.width - Theme.sp(15)) / 2)
                                             x: room
                                             y: room
                                             name: "bin"
@@ -1615,7 +1636,7 @@ Scope {
                                     anchors.fill: parent
                                     radius: wcard.tileRadius
                                     color: dropArea.containsDrag ? Config.controlBackground : "transparent"
-                                    border.width: Theme.px(1.5)
+                                    border.width: Theme.sp(1.5)
                                     border.color: dropArea.containsDrag ? Config.text : Config.inactive
                                     antialiasing: true
 
@@ -1629,24 +1650,24 @@ Scope {
 
                                 Column {
                                     anchors.centerIn: parent
-                                    spacing: Theme.px(8)
+                                    spacing: Theme.sp(8)
 
                                     // a plus
                                     Item {
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        width: Theme.px(20)
+                                        width: Theme.sp(20)
                                         height: width
 
                                         Rectangle {
                                             y: Math.round((parent.height - height) / 2)
                                             width: parent.width
-                                            height: Theme.px(2.5)
+                                            height: Theme.sp(2.5)
                                             radius: height / 2
                                             color: Config.text
                                         }
                                         Rectangle {
                                             x: Math.round((parent.width - width) / 2)
-                                            width: Theme.px(2.5)
+                                            width: Theme.sp(2.5)
                                             height: parent.height
                                             radius: width / 2
                                             color: Config.text
@@ -1656,7 +1677,7 @@ Scope {
                                     Txt {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: dropArea.containsDrag ? "Drop to add" : (Wallpapers.adding ? "Adding…" : "Add")
-                                        font.pixelSize: Theme.px(13)
+                                        font.pixelSize: Theme.sp(13)
                                         font.weight: Font.Medium
                                         color: dropArea.containsDrag ? Config.text : Config.textSecondary
                                     }
@@ -1701,11 +1722,11 @@ Scope {
                         readonly property real gap: ui.thumbGap
                         // like the wallpapers': as big as in a half-screen window
                         readonly property real refW: Math.min(width, ui.halfCard)
-                        readonly property int refCols: Math.max(2, Math.floor((refW - 2 * pad + gap) / (Theme.px(150) + gap)))
+                        readonly property int refCols: ui.colsIn(refW)
                         readonly property real cellW: Math.max(1, Math.floor((refW - 2 * pad - (refCols - 1) * gap) / refCols))
                         readonly property int cols: Math.max(refCols, Math.floor((width - 2 * pad + gap) / (cellW + gap)))
                         readonly property real cellH: Math.max(1, Math.round(cellW * 9 / 16))
-                        readonly property real tileRadius: Theme.px(12)
+                        readonly property real tileRadius: Theme.sp(12)
 
                         height: themeGrid.height + 2 * pad
                         radius: ui.cardRadius
@@ -1741,10 +1762,10 @@ Scope {
                                     // the theme in use: a ring round it, a little away from the card
                                     Rectangle {
                                         anchors.fill: parent
-                                        anchors.margins: -Theme.px(4)
-                                        radius: tcard.tileRadius + Theme.px(4)
+                                        anchors.margins: -Theme.sp(4)
+                                        radius: tcard.tileRadius + Theme.sp(4)
                                         color: "transparent"
-                                        border.width: Theme.px(2)
+                                        border.width: Theme.sp(2)
                                         border.color: Config.text
                                         antialiasing: true
                                         opacity: themeTile.isCurrent ? 1 : 0
@@ -1768,18 +1789,18 @@ Scope {
 
                                         Column {
                                             anchors.centerIn: parent
-                                            spacing: Theme.px(10)
+                                            spacing: Theme.sp(10)
 
                                             Row {
                                                 anchors.horizontalCenter: parent.horizontalCenter
-                                                spacing: Theme.px(6)
+                                                spacing: Theme.sp(6)
 
                                                 Repeater {
                                                     model: Themes.dots(themeTile.modelData)
 
                                                     Rectangle {
                                                         required property color modelData
-                                                        width: Theme.px(12)
+                                                        width: Theme.sp(12)
                                                         height: width
                                                         radius: width / 2
                                                         color: modelData
@@ -1792,7 +1813,7 @@ Scope {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 text: themeTile.modelData.name
                                                 color: Config.themeColor(themeTile.modelData, "text")
-                                                font.pixelSize: Theme.px(14)
+                                                font.pixelSize: Theme.sp(14)
                                                 font.weight: Font.Medium
                                             }
                                         }
@@ -1820,7 +1841,7 @@ Scope {
                     id: iconsCard
 
                     Column {
-                        spacing: Theme.px(12)
+                        spacing: Theme.sp(12)
 
                         // over it: the bottom bar's power button - the Frameshell logo (on) or the
                         // power sign (Store.powerLogo)
@@ -1872,14 +1893,14 @@ Scope {
                             readonly property real gap: ui.thumbGap
                             // as big as the themes' cards
                             readonly property real refW: Math.min(width, ui.halfCard)
-                            readonly property int refCols: Math.max(2, Math.floor((refW - 2 * pad + gap) / (Theme.px(150) + gap)))
+                            readonly property int refCols: ui.colsIn(refW)
                             readonly property real cellW: Math.max(1, Math.floor((refW - 2 * pad - (refCols - 1) * gap) / refCols))
                             readonly property int cols: Math.max(refCols, Math.floor((width - 2 * pad + gap) / (cellW + gap)))
                             readonly property real cellH: Math.max(1, Math.round(cellW * 9 / 16))
-                            readonly property real tileRadius: Theme.px(12)
+                            readonly property real tileRadius: Theme.sp(12)
                             readonly property var samples: IconPacks.samples(4)
-                            readonly property real iconGap: Theme.px(6)
-                            readonly property real iconSize: Math.max(Theme.px(16), Math.min(Theme.px(28), Math.floor((cellW - 2 * Theme.px(16) - 3 * iconGap) / 4)))
+                            readonly property real iconGap: Theme.sp(6)
+                            readonly property real iconSize: Math.max(Theme.sp(16), Math.min(Theme.sp(28), Math.floor((cellW - 2 * Theme.sp(16) - 3 * iconGap) / 4)))
 
                             // a pack installed since the shell started shows up
                             Component.onCompleted: IconPacks.rescan()
@@ -1892,13 +1913,13 @@ Scope {
 
                             Item {
                                 width: icard.width
-                                height: packGrid.height + icard.pad + Theme.px(4)
+                                height: packGrid.height + icard.pad + Theme.sp(4)
 
                                 Grid {
                                     id: packGrid
                                     // like the themes: from the left (a place left empty on the right)
                                     x: Math.max(icard.pad, Math.round((icard.width - icard.cols * icard.cellW - (icard.cols - 1) * icard.gap) / 2))
-                                    y: Theme.px(4)
+                                    y: Theme.sp(4)
                                     columns: icard.cols
                                     spacing: icard.gap
 
@@ -1926,10 +1947,10 @@ Scope {
                                             // the pack in use: a ring round it, a little away from the card
                                             Rectangle {
                                                 anchors.fill: parent
-                                                anchors.margins: -Theme.px(4)
-                                                radius: icard.tileRadius + Theme.px(4)
+                                                anchors.margins: -Theme.sp(4)
+                                                radius: icard.tileRadius + Theme.sp(4)
                                                 color: "transparent"
-                                                border.width: Theme.px(2)
+                                                border.width: Theme.sp(2)
                                                 border.color: Config.text
                                                 antialiasing: true
                                                 opacity: packTile.isCurrent ? 1 : 0
@@ -1949,8 +1970,8 @@ Scope {
 
                                                 Column {
                                                     anchors.centerIn: parent
-                                                    width: parent.width - 2 * Theme.px(12)
-                                                    spacing: Theme.px(4)
+                                                    width: parent.width - 2 * Theme.sp(12)
+                                                    spacing: Theme.sp(4)
 
                                                     Row {
                                                         anchors.horizontalCenter: parent.horizontalCenter
@@ -1970,7 +1991,7 @@ Scope {
 
                                                     Item {
                                                         width: 1
-                                                        height: Theme.px(6)
+                                                        height: Theme.sp(6)
                                                     }
 
                                                     Txt {
@@ -1978,7 +1999,7 @@ Scope {
                                                         horizontalAlignment: Text.AlignHCenter
                                                         elide: Text.ElideRight
                                                         text: packTile.modelData.title || packTile.modelData.name
-                                                        font.pixelSize: Theme.px(14)
+                                                        font.pixelSize: Theme.sp(14)
                                                         font.weight: Font.Medium
                                                     }
                                                     Txt {
@@ -1986,7 +2007,7 @@ Scope {
                                                         horizontalAlignment: Text.AlignHCenter
                                                         elide: Text.ElideRight
                                                         text: packTile.usable ? packTile.modelData.about : "Not installed"
-                                                        font.pixelSize: Theme.px(11)
+                                                        font.pixelSize: Theme.sp(11)
                                                         font.weight: Font.Medium
                                                         color: Config.textSecondary
                                                     }
@@ -2051,11 +2072,11 @@ Scope {
                             readonly property real gap: ui.thumbGap
                             // the tiles: as big as the themes' cards
                             readonly property real refW: Math.min(width, ui.halfCard)
-                            readonly property int refCols: Math.max(2, Math.floor((refW - 2 * pad + gap) / (Theme.px(150) + gap)))
+                            readonly property int refCols: ui.colsIn(refW)
                             readonly property real cellW: Math.max(1, Math.floor((refW - 2 * pad - (refCols - 1) * gap) / refCols))
                             readonly property int cols: Math.max(refCols, Math.floor((width - 2 * pad + gap) / (cellW + gap)))
                             readonly property real cellH: Math.max(1, Math.round(cellW * 9 / 16))
-                            readonly property real tileRadius: Theme.px(12)
+                            readonly property real tileRadius: Theme.sp(12)
                             // every tile the same colour, whatever its preset's theme: the
                             // shell's frame colour, like the icon packs' tiles
                             readonly property color tileColor: Config.background
@@ -2066,10 +2087,10 @@ Scope {
                             Rectangle {
                                 id: nameBox
                                 x: presetsBody.pad
-                                y: Theme.px(4)
-                                width: Math.max(0, saveBtn.x - Theme.px(8) - x)
-                                height: Theme.px(36)
-                                radius: Theme.px(10)
+                                y: Theme.sp(4)
+                                width: Math.max(0, saveBtn.x - Theme.sp(8) - x)
+                                height: Theme.sp(36)
+                                radius: Theme.sp(10)
                                 color: Config.background
                                 border.width: Theme.border
                                 border.color: presetName.activeFocus ? Config.fieldFocusBorder : Config.background
@@ -2084,14 +2105,14 @@ Scope {
                                 TextInput {
                                     id: presetName
                                     anchors.fill: parent
-                                    anchors.leftMargin: Theme.px(12)
-                                    anchors.rightMargin: Theme.px(12)
+                                    anchors.leftMargin: Theme.sp(12)
+                                    anchors.rightMargin: Theme.sp(12)
                                     verticalAlignment: TextInput.AlignVCenter
                                     color: Config.text
                                     selectionColor: Config.selectionBackground
                                     selectedTextColor: Config.text
                                     font.family: Theme.font
-                                    font.pixelSize: Theme.px(14)
+                                    font.pixelSize: Theme.sp(14)
                                     renderType: Text.QtRendering
                                     clip: true
                                     selectByMouse: true
@@ -2114,7 +2135,7 @@ Scope {
                                     verticalAlignment: Text.AlignVCenter
                                     visible: presetName.text.length === 0
                                     text: "Name"
-                                    font.pixelSize: Theme.px(14)
+                                    font.pixelSize: Theme.sp(14)
                                     color: Config.textTertiary
                                 }
                             }
@@ -2126,9 +2147,9 @@ Scope {
 
                                 x: presetsBody.width - width - presetsBody.pad
                                 y: nameBox.y + Math.round((nameBox.height - height) / 2)
-                                width: saveLabel.implicitWidth + Theme.px(24)
-                                height: Theme.px(32)
-                                radius: Theme.px(10)
+                                width: saveLabel.implicitWidth + Theme.sp(24)
+                                height: Theme.sp(32)
+                                radius: Theme.sp(10)
                                 color: Config.text
                                 opacity: usable ? 1 : 0.45
                                 scale: saveArea.pressed ? 0.95 : 1
@@ -2143,7 +2164,7 @@ Scope {
                                     id: saveLabel
                                     anchors.centerIn: parent
                                     text: "Save"
-                                    font.pixelSize: Theme.px(13)
+                                    font.pixelSize: Theme.sp(13)
                                     font.weight: Font.Medium
                                     color: Config.background
                                 }
@@ -2162,11 +2183,11 @@ Scope {
                                 id: saveNote
                                 visible: saveCard.note.length > 0
                                 x: presetsBody.pad
-                                y: nameBox.y + nameBox.height + Theme.px(10)
+                                y: nameBox.y + nameBox.height + Theme.sp(10)
                                 width: presetsBody.width - 2 * presetsBody.pad
                                 wrapMode: Text.WordWrap
                                 text: saveCard.note
-                                font.pixelSize: Theme.px(12)
+                                font.pixelSize: Theme.sp(12)
                                 font.weight: Font.Medium
                                 color: saveCard.failed ? Config.warning : Config.textSecondary
                             }
@@ -2175,7 +2196,7 @@ Scope {
                                 id: presetGrid
                                 // like the themes: from the left (a place left empty on the right)
                                 x: Math.max(presetsBody.pad, Math.round((presetsBody.width - presetsBody.cols * presetsBody.cellW - (presetsBody.cols - 1) * presetsBody.gap) / 2))
-                                y: (saveNote.visible ? saveNote.y + saveNote.height : nameBox.y + nameBox.height) + Theme.px(16)
+                                y: (saveNote.visible ? saveNote.y + saveNote.height : nameBox.y + nameBox.height) + Theme.sp(16)
                                 columns: presetsBody.cols
                                 spacing: presetsBody.gap
 
@@ -2213,10 +2234,10 @@ Scope {
                                         // away from the tile
                                         Rectangle {
                                             anchors.fill: parent
-                                            anchors.margins: -Theme.px(4)
-                                            radius: presetsBody.tileRadius + Theme.px(4)
+                                            anchors.margins: -Theme.sp(4)
+                                            radius: presetsBody.tileRadius + Theme.sp(4)
                                             color: "transparent"
-                                            border.width: Theme.px(2)
+                                            border.width: Theme.sp(2)
                                             border.color: Config.previewSelectedBorder
                                             antialiasing: true
                                             opacity: presetTile.isCurrent ? 1 : 0
@@ -2237,8 +2258,8 @@ Scope {
 
                                             Column {
                                                 anchors.centerIn: parent
-                                                width: parent.width - 2 * Theme.px(12)
-                                                spacing: Theme.px(4)
+                                                width: parent.width - 2 * Theme.sp(12)
+                                                spacing: Theme.sp(4)
 
                                                 Txt {
                                                     width: parent.width
@@ -2246,7 +2267,7 @@ Scope {
                                                     elide: Text.ElideRight
                                                     text: presetTile.modelData.name
                                                     color: Config.text
-                                                    font.pixelSize: Theme.px(14)
+                                                    font.pixelSize: Theme.sp(14)
                                                     font.weight: Font.Medium
                                                 }
                                                 Txt {
@@ -2255,7 +2276,7 @@ Scope {
                                                     elide: Text.ElideRight
                                                     text: presetTile.about
                                                     color: Config.textSecondary
-                                                    font.pixelSize: Theme.px(11)
+                                                    font.pixelSize: Theme.sp(11)
                                                     font.weight: Font.Medium
                                                 }
                                             }
@@ -2277,8 +2298,8 @@ Scope {
 
                                             anchors.top: parent.top
                                             anchors.right: parent.right
-                                            anchors.margins: Theme.px(7)
-                                            width: Theme.px(26)
+                                            anchors.margins: Theme.sp(7)
+                                            width: Theme.sp(26)
                                             height: width
                                             radius: width / 2
                                             color: Config.background
@@ -2301,7 +2322,7 @@ Scope {
 
                                             // in the exact middle, like the wallpapers' bin
                                             Icon {
-                                                readonly property int room: Math.floor((presetBin.width - Theme.px(15)) / 2)
+                                                readonly property int room: Math.floor((presetBin.width - Theme.sp(15)) / 2)
                                                 x: room
                                                 y: room
                                                 name: "bin"
@@ -2341,9 +2362,9 @@ Scope {
                         id: kcol
                         property var sections: []
                         property bool failed: false
-                        readonly property real inset: Theme.px(16)
+                        readonly property real inset: Theme.sp(16)
 
-                        spacing: Theme.px(12)
+                        spacing: Theme.sp(12)
 
                         // Hyprland's modifier bits: SHIFT 1, CTRL 4, ALT 8, SUPER 64
                         function modsOf(mask) {
@@ -2539,7 +2560,7 @@ Scope {
                                 width: parent.width - 2 * kcol.inset
                                 wrapMode: Text.WordWrap
                                 text: "Hyprland's shortcuts could not be read (hyprctl binds). They are in ~/.config/hypr/hyprland.lua."
-                                font.pixelSize: Theme.px(13)
+                                font.pixelSize: Theme.sp(13)
                                 font.weight: Font.Medium
                                 color: Config.textSecondary
                             }
@@ -2553,7 +2574,7 @@ Scope {
                                 required property var modelData
 
                                 width: kcol.width
-                                height: sectionCol.height + Theme.px(6)
+                                height: sectionCol.height + Theme.sp(6)
                                 radius: ui.cardRadius
                                 color: Config.cardBackground
 
@@ -2564,13 +2585,13 @@ Scope {
                                     // the card's name
                                     Item {
                                         width: parent.width
-                                        height: Theme.px(44)
+                                        height: Theme.sp(44)
 
                                         Txt {
                                             x: kcol.inset
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: section.modelData.title
-                                            font.pixelSize: Theme.px(14)
+                                            font.pixelSize: Theme.sp(14)
                                             font.weight: Font.DemiBold
                                         }
                                     }
@@ -2587,7 +2608,7 @@ Scope {
                                             readonly property bool stacked: oneLine.implicitWidth > keysMax
 
                                             width: parent.width
-                                            height: Math.max(bindText.implicitHeight, keys.height) + 2 * Theme.px(10)
+                                            height: Math.max(bindText.implicitHeight, keys.height) + 2 * Theme.sp(10)
 
                                             Rectangle {
                                                 x: kcol.inset
@@ -2599,11 +2620,11 @@ Scope {
                                             Txt {
                                                 id: bindText
                                                 x: kcol.inset
-                                                width: Math.max(0, keys.x - Theme.px(16) - x)
+                                                width: Math.max(0, keys.x - Theme.sp(16) - x)
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 wrapMode: Text.WordWrap
                                                 text: bindRow.modelData.text
-                                                font.pixelSize: Theme.px(13)
+                                                font.pixelSize: Theme.sp(13)
                                                 font.weight: Font.Medium
                                             }
 
@@ -2618,7 +2639,7 @@ Scope {
                                                 Row {
                                                     id: oneLine
                                                     visible: !bindRow.stacked
-                                                    spacing: Theme.px(8)
+                                                    spacing: Theme.sp(8)
 
                                                     Repeater {
                                                         model: bindRow.modelData.combos
@@ -2627,14 +2648,14 @@ Scope {
                                                             id: combo
                                                             required property var modelData
                                                             required property int index
-                                                            spacing: Theme.px(4)
+                                                            spacing: Theme.sp(4)
 
                                                             Txt {
                                                                 visible: combo.index > 0
                                                                 anchors.verticalCenter: parent.verticalCenter
-                                                                rightPadding: Theme.px(4)
+                                                                rightPadding: Theme.sp(4)
                                                                 text: "or"
-                                                                font.pixelSize: Theme.px(12)
+                                                                font.pixelSize: Theme.sp(12)
                                                                 font.weight: Font.Medium
                                                                 color: Config.textSecondary
                                                             }
@@ -2655,7 +2676,7 @@ Scope {
                                                     id: stackCol
                                                     visible: bindRow.stacked
                                                     width: bindRow.keysMax
-                                                    spacing: Theme.px(6)
+                                                    spacing: Theme.sp(6)
 
                                                     Repeater {
                                                         model: bindRow.modelData.combos
@@ -2669,7 +2690,7 @@ Scope {
                                                             Row {
                                                                 id: stackRow
                                                                 anchors.right: parent.right
-                                                                spacing: Theme.px(4)
+                                                                spacing: Theme.sp(4)
 
                                                                 Repeater {
                                                                     model: stackItem.modelData
@@ -2706,8 +2727,8 @@ Scope {
 
                     Rectangle {
                         id: pcard
-                        readonly property real inset: Theme.px(16)
-                        readonly property real faceSize: Theme.px(72)
+                        readonly property real inset: Theme.sp(16)
+                        readonly property real faceSize: Theme.sp(72)
                         property bool editing: false
                         // the bin was clicked: the picture fades out, then it is taken away
                         property bool removing: false
@@ -2742,8 +2763,8 @@ Scope {
                             editing = false;
                         }
 
-                        height: Math.max(face.height, info.height) + 2 * inset + (note.visible ? note.height + Theme.px(10) : 0)
-                        radius: Theme.px(16)
+                        height: Math.max(face.height, info.height) + 2 * inset + (note.visible ? note.height + Theme.sp(10) : 0)
+                        radius: Theme.sp(16)
                         color: Config.cardBackground
 
                         // the picture, or the first letter of the name (they fade into each other)
@@ -2820,7 +2841,7 @@ Scope {
 
                                 anchors.top: parent.top
                                 anchors.right: parent.right
-                                width: Theme.px(26)
+                                width: Theme.sp(26)
                                 height: width
                                 radius: width / 2
                                 color: Config.background
@@ -2845,7 +2866,7 @@ Scope {
                                 // in the exact middle: about 15 px, with the same whole number of
                                 // pixels between it and the circle's edge on every side
                                 Icon {
-                                    readonly property int room: Math.floor((faceBin.width - Theme.px(15)) / 2)
+                                    readonly property int room: Math.floor((faceBin.width - Theme.sp(15)) / 2)
                                     x: room
                                     y: room
                                     name: "bin"
@@ -2871,25 +2892,25 @@ Scope {
                         // the name and the user name - or, while you change it, the field
                         Column {
                             id: info
-                            x: face.x + face.width + Theme.px(16)
+                            x: face.x + face.width + Theme.sp(16)
                             y: face.y + Math.round((face.height - height) / 2)
-                            width: Math.max(0, buttons.x - Theme.px(16) - x)
-                            spacing: Theme.px(4)
+                            width: Math.max(0, buttons.x - Theme.sp(16) - x)
+                            spacing: Theme.sp(4)
 
                             Txt {
                                 visible: !pcard.editing
                                 width: parent.width
                                 elide: Text.ElideRight
                                 text: Profile.shownName
-                                font.pixelSize: Theme.px(18)
+                                font.pixelSize: Theme.sp(18)
                                 font.weight: Font.DemiBold
                             }
 
                             Rectangle {
                                 visible: pcard.editing
                                 width: parent.width
-                                height: Theme.px(36)
-                                radius: Theme.px(10)
+                                height: Theme.sp(36)
+                                radius: Theme.sp(10)
                                 color: Config.background
                                 border.width: Theme.border
                                 border.color: nameInput.activeFocus ? Config.fieldFocusBorder : Config.background
@@ -2897,14 +2918,14 @@ Scope {
                                 TextInput {
                                     id: nameInput
                                     anchors.fill: parent
-                                    anchors.leftMargin: Theme.px(12)
-                                    anchors.rightMargin: Theme.px(12)
+                                    anchors.leftMargin: Theme.sp(12)
+                                    anchors.rightMargin: Theme.sp(12)
                                     verticalAlignment: TextInput.AlignVCenter
                                     color: Config.text
                                     selectionColor: Config.selectionBackground
                                     selectedTextColor: Config.text
                                     font.family: Theme.font
-                                    font.pixelSize: Theme.px(14)
+                                    font.pixelSize: Theme.sp(14)
                                     renderType: Text.QtRendering
                                     clip: true
                                     maximumLength: 64
@@ -2918,7 +2939,7 @@ Scope {
                                     verticalAlignment: Text.AlignVCenter
                                     visible: nameInput.text.length === 0
                                     text: "Your name"
-                                    font.pixelSize: Theme.px(14)
+                                    font.pixelSize: Theme.sp(14)
                                     color: Config.textTertiary
                                 }
 
@@ -2934,7 +2955,7 @@ Scope {
                                 width: parent.width
                                 elide: Text.ElideRight
                                 text: Profile.busy ? Profile.busyText : (pcard.editing ? "Your full name." : Profile.user)
-                                font.pixelSize: Theme.px(13)
+                                font.pixelSize: Theme.sp(13)
                                 font.weight: Font.Medium
                                 color: Config.textSecondary
                             }
@@ -2945,7 +2966,7 @@ Scope {
                             id: buttons
                             x: pcard.width - width - pcard.inset
                             y: face.y + Math.round((face.height - height) / 2)
-                            spacing: Theme.px(8)
+                            spacing: Theme.sp(8)
 
                             Repeater {
                                 model: pcard.editing ? [
@@ -2974,9 +2995,9 @@ Scope {
                                     // Save is white, like the Wi-Fi password's Join
                                     readonly property bool strong: modelData.key === "save"
 
-                                    width: pbtnLabel.implicitWidth + Theme.px(24)
-                                    height: Theme.px(32)
-                                    radius: Theme.px(10)
+                                    width: pbtnLabel.implicitWidth + Theme.sp(24)
+                                    height: Theme.sp(32)
+                                    radius: Theme.sp(10)
                                     opacity: Profile.busy ? 0.45 : 1
                                     color: strong ? Config.text : (pbtnArea.containsMouse ? Config.controlHover : Config.controlBackground)
                                     scale: pbtnArea.pressed ? 0.95 : 1
@@ -2989,7 +3010,7 @@ Scope {
                                         id: pbtnLabel
                                         anchors.centerIn: parent
                                         text: pbtn.modelData.label
-                                        font.pixelSize: Theme.px(13)
+                                        font.pixelSize: Theme.sp(13)
                                         font.weight: Font.Medium
                                         color: pbtn.strong ? Config.background : Config.text
                                     }
@@ -3021,11 +3042,11 @@ Scope {
                             id: note
                             visible: Profile.message.length > 0
                             x: pcard.inset
-                            y: Math.max(face.y + face.height, info.y + info.height) + Theme.px(10)
+                            y: Math.max(face.y + face.height, info.y + info.height) + Theme.sp(10)
                             width: pcard.width - 2 * pcard.inset
                             wrapMode: Text.WordWrap
                             text: Profile.message
-                            font.pixelSize: Theme.px(12)
+                            font.pixelSize: Theme.sp(12)
                             font.weight: Font.Medium
                             color: Config.warning
                         }
@@ -3208,12 +3229,12 @@ Scope {
                         Item {
                             visible: acard.logo.length > 0 && logoImg.status === Image.Ready
                             width: acard.width
-                            height: visible ? Theme.px(72) + Theme.px(16) : 0
+                            height: visible ? Theme.sp(72) + Theme.sp(16) : 0
 
                             Image {
                                 id: logoImg
                                 x: Math.round((parent.width - width) / 2)
-                                width: Theme.px(72)
+                                width: Theme.sp(72)
                                 height: width
                                 source: acard.logo
                                 sourceSize.width: width * 2
@@ -3232,10 +3253,10 @@ Scope {
                                 id: aboutRow
                                 required property var modelData
                                 required property int index
-                                readonly property real inset: Theme.px(16)
+                                readonly property real inset: Theme.sp(16)
 
                                 width: acard.width
-                                height: Math.max(rowLabel.height, rowValue.height) + 2 * Theme.px(12)
+                                height: Math.max(rowLabel.height, rowValue.height) + 2 * Theme.sp(12)
 
                                 Rectangle {
                                     x: aboutRow.inset
@@ -3247,22 +3268,22 @@ Scope {
                                 Txt {
                                     id: rowLabel
                                     x: aboutRow.inset
-                                    y: Theme.px(12)
+                                    y: Theme.sp(12)
                                     width: Math.round(parent.width * 0.32)
                                     text: aboutRow.modelData.label
-                                    font.pixelSize: Theme.px(13)
+                                    font.pixelSize: Theme.sp(13)
                                     font.weight: Font.Medium
                                     color: Config.textSecondary
                                 }
                                 Txt {
                                     id: rowValue
-                                    x: rowLabel.x + rowLabel.width + Theme.px(12)
-                                    y: Theme.px(12)
+                                    x: rowLabel.x + rowLabel.width + Theme.sp(12)
+                                    y: Theme.sp(12)
                                     width: parent.width - x - aboutRow.inset
                                     horizontalAlignment: Text.AlignRight
                                     wrapMode: Text.Wrap
                                     text: aboutRow.modelData.value
-                                    font.pixelSize: Theme.px(13)
+                                    font.pixelSize: Theme.sp(13)
                                     font.weight: Font.Medium
                                 }
                             }
@@ -3270,7 +3291,7 @@ Scope {
 
                         Item {
                             width: 1
-                            height: Theme.px(4)
+                            height: Theme.sp(4)
                         }
                     }
                 }
@@ -3316,8 +3337,8 @@ Scope {
                         side: Toggle {
                             visible: wfcard.ready
                             enabled: wfcard.ready && wfcard.w.hardwareEnabled
-                            width: Theme.px(44)
-                            height: Theme.px(26)
+                            width: Theme.sp(44)
+                            height: Theme.sp(26)
                             offColor: Config.inactive
                             checked: wfcard.on
                             onToggled: on => wfcard.w.setEnabled(on)
@@ -3327,38 +3348,38 @@ Scope {
                             id: wfList
                             x: wfcard.inset
                             width: parent.width - 2 * x
-                            spacing: Theme.px(8)
-                            topPadding: Theme.px(4)
-                            bottomPadding: Theme.px(16)
+                            spacing: Theme.sp(8)
+                            topPadding: Theme.sp(4)
+                            bottomPadding: Theme.sp(16)
 
                             // a cable
                             Rectangle {
                                 width: wfList.width
-                                height: Theme.px(52)
-                                radius: Theme.px(12)
+                                height: Theme.sp(52)
+                                radius: Theme.sp(12)
                                 color: Config.background
                                 visible: wfcard.ready && wfcard.w.wiredConnected
 
                                 Icon {
                                     id: cableIcon
-                                    x: Theme.px(14)
+                                    x: Theme.sp(14)
                                     y: Math.round((parent.height - height) / 2)
-                                    size: Theme.px(16)
+                                    size: Theme.sp(16)
                                     name: "ethernet"
                                 }
                                 Column {
-                                    x: cableIcon.x + cableIcon.width + Theme.px(12)
+                                    x: cableIcon.x + cableIcon.width + Theme.sp(12)
                                     y: Math.round((parent.height - height) / 2)
-                                    spacing: Theme.px(2)
+                                    spacing: Theme.sp(2)
 
                                     Txt {
                                         text: "Cable"
-                                        font.pixelSize: Theme.px(14)
+                                        font.pixelSize: Theme.sp(14)
                                         font.weight: Font.Medium
                                     }
                                     Txt {
                                         text: "Connected"
-                                        font.pixelSize: Theme.px(12)
+                                        font.pixelSize: Theme.sp(12)
                                         font.weight: Font.Medium
                                         color: Config.textSecondary
                                     }
@@ -3378,7 +3399,7 @@ Scope {
                                     readonly property bool locked: w.secured(net) && !net.known
 
                                     width: wfList.width
-                                    spacing: Theme.px(6)
+                                    spacing: Theme.sp(6)
 
                                     // the password field takes the keyboard when it opens (empty)
                                     onAskingChanged: {
@@ -3397,8 +3418,8 @@ Scope {
                                     Rectangle {
                                         id: netRow
                                         width: parent.width
-                                        height: Theme.px(52)
-                                        radius: Theme.px(12)
+                                        height: Theme.sp(52)
+                                        radius: Theme.sp(12)
                                         color: netArea.containsMouse ? Config.controlBackground : Config.background
 
                                         Behavior on color {
@@ -3415,29 +3436,29 @@ Scope {
 
                                         WifiIcon {
                                             id: netIcon
-                                            x: Theme.px(14)
+                                            x: Theme.sp(14)
                                             y: Math.round((parent.height - height) / 2)
-                                            size: Theme.px(20)
+                                            size: Theme.sp(20)
                                             level: netItem.w.level(netItem.net.signalStrength)
                                         }
 
                                         Column {
-                                            x: netIcon.x + netIcon.width + Theme.px(12)
+                                            x: netIcon.x + netIcon.width + Theme.sp(12)
                                             y: Math.round((parent.height - height) / 2)
-                                            width: Math.max(0, (netForget.visible ? netForget.x : netLock.visible ? netLock.x : parent.width) - x - Theme.px(12))
-                                            spacing: Theme.px(2)
+                                            width: Math.max(0, (netForget.visible ? netForget.x : netLock.visible ? netLock.x : parent.width) - x - Theme.sp(12))
+                                            spacing: Theme.sp(2)
 
                                             Txt {
                                                 width: parent.width
                                                 text: netItem.net.name
-                                                font.pixelSize: Theme.px(14)
+                                                font.pixelSize: Theme.sp(14)
                                                 font.weight: Font.Medium
                                                 elide: Text.ElideRight
                                             }
                                             Txt {
                                                 width: parent.width
                                                 text: netItem.net.stateChanging ? (netItem.net.connected ? "Disconnecting…" : "Connecting…") : netItem.net.connected ? (netArea.containsMouse ? "Connected - click to disconnect" : "Connected") : netItem.net.known ? "Saved" : netItem.locked ? "Needs a password" : "Open"
-                                                font.pixelSize: Theme.px(12)
+                                                font.pixelSize: Theme.sp(12)
                                                 font.weight: Font.Medium
                                                 color: Config.textSecondary
                                                 elide: Text.ElideRight
@@ -3448,9 +3469,9 @@ Scope {
                                         Icon {
                                             id: netLock
                                             visible: netItem.locked && !netForget.visible
-                                            x: parent.width - width - Theme.px(16)
+                                            x: parent.width - width - Theme.sp(16)
                                             y: Math.round((parent.height - height) / 2)
-                                            size: Theme.px(14)
+                                            size: Theme.sp(14)
                                             name: "lock"
                                             color: Config.textSecondary
                                         }
@@ -3459,11 +3480,11 @@ Scope {
                                         Rectangle {
                                             id: netForget
                                             visible: netItem.net.known && !netItem.net.connected && !netItem.net.stateChanging
-                                            x: parent.width - width - Theme.px(10)
+                                            x: parent.width - width - Theme.sp(10)
                                             y: Math.round((parent.height - height) / 2)
-                                            width: netForgetLabel.implicitWidth + Theme.px(24)
-                                            height: Theme.px(30)
-                                            radius: Theme.px(11)
+                                            width: netForgetLabel.implicitWidth + Theme.sp(24)
+                                            height: Theme.sp(30)
+                                            radius: Theme.sp(11)
                                             color: netForgetArea.containsMouse ? Config.controlHover : Config.controlBackground
 
                                             Behavior on color {
@@ -3474,7 +3495,7 @@ Scope {
                                                 id: netForgetLabel
                                                 anchors.centerIn: parent
                                                 text: "Forget"
-                                                font.pixelSize: Theme.px(13)
+                                                font.pixelSize: Theme.sp(13)
                                                 font.weight: Font.Medium
                                             }
 
@@ -3491,14 +3512,14 @@ Scope {
                                     // the password: Join (or Enter) connects, Esc closes the field
                                     Item {
                                         width: parent.width
-                                        height: Theme.px(36)
+                                        height: Theme.sp(36)
                                         visible: netItem.asking
 
                                         Rectangle {
                                             id: passField
-                                            width: parent.width - joinBtn.width - Theme.px(8)
+                                            width: parent.width - joinBtn.width - Theme.sp(8)
                                             height: parent.height
-                                            radius: Theme.px(10)
+                                            radius: Theme.sp(10)
                                             color: Config.background
                                             border.width: Theme.border
                                             border.color: pass.activeFocus ? Config.fieldFocusBorder : Config.background
@@ -3506,8 +3527,8 @@ Scope {
                                             TextInput {
                                                 id: pass
                                                 anchors.fill: parent
-                                                anchors.leftMargin: Theme.px(12)
-                                                anchors.rightMargin: Theme.px(12)
+                                                anchors.leftMargin: Theme.sp(12)
+                                                anchors.rightMargin: Theme.sp(12)
                                                 verticalAlignment: TextInput.AlignVCenter
                                                 echoMode: TextInput.Password
                                                 passwordCharacter: "•"
@@ -3515,7 +3536,7 @@ Scope {
                                                 selectionColor: Config.selectionBackground
                                                 selectedTextColor: Config.text
                                                 font.family: Theme.font
-                                                font.pixelSize: Theme.px(14)
+                                                font.pixelSize: Theme.sp(14)
                                                 renderType: Text.QtRendering
                                                 clip: true
                                                 Keys.onReturnPressed: netItem.w.submit(netItem.net, text)
@@ -3528,7 +3549,7 @@ Scope {
                                                 verticalAlignment: Text.AlignVCenter
                                                 visible: pass.text.length === 0
                                                 text: "Password"
-                                                font.pixelSize: Theme.px(14)
+                                                font.pixelSize: Theme.sp(14)
                                                 color: Config.textTertiary
                                             }
                                         }
@@ -3537,9 +3558,9 @@ Scope {
                                         Rectangle {
                                             id: joinBtn
                                             x: parent.width - width
-                                            width: joinLabel.implicitWidth + Theme.px(28)
+                                            width: joinLabel.implicitWidth + Theme.sp(28)
                                             height: parent.height
-                                            radius: Theme.px(10)
+                                            radius: Theme.sp(10)
                                             color: pass.text.length > 0 ? Config.text : Config.controlDisabled
                                             scale: joinArea.pressed ? 0.95 : 1
 
@@ -3551,7 +3572,7 @@ Scope {
                                                 id: joinLabel
                                                 anchors.centerIn: parent
                                                 text: "Join"
-                                                font.pixelSize: Theme.px(14)
+                                                font.pixelSize: Theme.sp(14)
                                                 font.weight: Font.Medium
                                                 color: pass.text.length > 0 ? Config.background : Config.textSecondary
                                             }
@@ -3568,11 +3589,11 @@ Scope {
                                     // why the last attempt failed
                                     Txt {
                                         visible: netItem.failed
-                                        x: Theme.px(10)
+                                        x: Theme.sp(10)
                                         width: parent.width - x
                                         wrapMode: Text.WordWrap
                                         text: netItem.failed ? netItem.w.errorText : ""
-                                        font.pixelSize: Theme.px(12)
+                                        font.pixelSize: Theme.sp(12)
                                         font.weight: Font.Medium
                                         color: Config.warning
                                     }
@@ -3582,15 +3603,15 @@ Scope {
                             // nothing yet
                             Rectangle {
                                 width: wfList.width
-                                height: Theme.px(48)
-                                radius: Theme.px(12)
+                                height: Theme.sp(48)
+                                radius: Theme.sp(12)
                                 color: Config.background
                                 visible: wfcard.ready && wfcard.w.networks.length === 0
 
                                 Txt {
                                     anchors.centerIn: parent
                                     text: "Looking for networks…"
-                                    font.pixelSize: Theme.px(13)
+                                    font.pixelSize: Theme.sp(13)
                                     font.weight: Font.Medium
                                     color: Config.textSecondary
                                 }
@@ -3634,8 +3655,8 @@ Scope {
                         side: Toggle {
                             visible: bcard.ready
                             enabled: bcard.ready && !bcard.bt.busy
-                            width: Theme.px(44)
-                            height: Theme.px(26)
+                            width: Theme.sp(44)
+                            height: Theme.sp(26)
                             offColor: Config.inactive
                             checked: bcard.on
                             onToggled: on => bcard.bt.setEnabled(on)
@@ -3645,9 +3666,9 @@ Scope {
                             id: btList
                             x: bcard.inset
                             width: parent.width - 2 * x
-                            spacing: Theme.px(8)
-                            topPadding: Theme.px(4)
-                            bottomPadding: Theme.px(16)
+                            spacing: Theme.sp(8)
+                            topPadding: Theme.sp(4)
+                            bottomPadding: Theme.sp(16)
 
                             Repeater {
                                 model: bcard.ready ? bcard.bt.devices : []
@@ -3658,11 +3679,11 @@ Scope {
                                     readonly property bool known: bcard.bt.known(modelData)
                                     readonly property bool busy: bcard.bt.busyDevice(modelData)
                                     readonly property bool failed: bcard.bt.errorDev === modelData
-                                    readonly property real rowH: Theme.px(52)
+                                    readonly property real rowH: Theme.sp(52)
 
                                     width: btList.width
-                                    height: rowH + (failed ? btError.height + Theme.px(10) : 0)
-                                    radius: Theme.px(12)
+                                    height: rowH + (failed ? btError.height + Theme.sp(10) : 0)
+                                    radius: Theme.sp(12)
                                     color: btArea.containsMouse ? Config.controlBackground : Config.background
 
                                     Behavior on color {
@@ -3679,31 +3700,31 @@ Scope {
 
                                     Icon {
                                         id: btIcon
-                                        x: Theme.px(14)
+                                        x: Theme.sp(14)
                                         y: Math.round((btRow.rowH - height) / 2)
-                                        size: Theme.px(20)
+                                        size: Theme.sp(20)
                                         name: bcard.bt.glyph(btRow.modelData)
                                         color: btRow.modelData.connected ? Config.text : Config.textSecondary
                                     }
 
                                     Column {
                                         id: btTexts
-                                        x: btIcon.x + btIcon.width + Theme.px(12)
+                                        x: btIcon.x + btIcon.width + Theme.sp(12)
                                         y: Math.round((btRow.rowH - height) / 2)
-                                        width: Math.max(0, (forget.visible ? forget.x : parent.width) - x - Theme.px(12))
-                                        spacing: Theme.px(2)
+                                        width: Math.max(0, (forget.visible ? forget.x : parent.width) - x - Theme.sp(12))
+                                        spacing: Theme.sp(2)
 
                                         Txt {
                                             width: parent.width
                                             text: bcard.bt.label(btRow.modelData)
-                                            font.pixelSize: Theme.px(14)
+                                            font.pixelSize: Theme.sp(14)
                                             font.weight: Font.Medium
                                             elide: Text.ElideRight
                                         }
                                         Txt {
                                             width: parent.width
                                             text: bcard.bt.stateText(btRow.modelData) || (btRow.modelData.connected ? (btArea.containsMouse ? "Connected - click to disconnect" : "Connected") : btRow.known ? "Paired" : "New - click to pair")
-                                            font.pixelSize: Theme.px(12)
+                                            font.pixelSize: Theme.sp(12)
                                             font.weight: Font.Medium
                                             color: Config.textSecondary
                                             elide: Text.ElideRight
@@ -3714,11 +3735,11 @@ Scope {
                                     Rectangle {
                                         id: forget
                                         visible: btRow.known && !btRow.busy
-                                        x: parent.width - width - Theme.px(10)
+                                        x: parent.width - width - Theme.sp(10)
                                         y: Math.round((btRow.rowH - height) / 2)
-                                        width: forgetLabel.implicitWidth + Theme.px(24)
-                                        height: Theme.px(30)
-                                        radius: Theme.px(11)
+                                        width: forgetLabel.implicitWidth + Theme.sp(24)
+                                        height: Theme.sp(30)
+                                        radius: Theme.sp(11)
                                         color: forgetArea.containsMouse ? Config.controlHover : Config.controlBackground
 
                                         Behavior on color {
@@ -3729,7 +3750,7 @@ Scope {
                                             id: forgetLabel
                                             anchors.centerIn: parent
                                             text: "Forget"
-                                            font.pixelSize: Theme.px(13)
+                                            font.pixelSize: Theme.sp(13)
                                             font.weight: Font.Medium
                                         }
 
@@ -3747,11 +3768,11 @@ Scope {
                                         id: btError
                                         visible: btRow.failed
                                         x: btTexts.x
-                                        y: btRow.rowH - Theme.px(4)
-                                        width: Math.max(0, parent.width - x - Theme.px(14))
+                                        y: btRow.rowH - Theme.sp(4)
+                                        width: Math.max(0, parent.width - x - Theme.sp(14))
                                         wrapMode: Text.WordWrap
                                         text: bcard.bt.errorText
-                                        font.pixelSize: Theme.px(12)
+                                        font.pixelSize: Theme.sp(12)
                                         font.weight: Font.Medium
                                         color: Config.warning
                                     }
@@ -3761,15 +3782,15 @@ Scope {
                             // nothing yet
                             Rectangle {
                                 width: btList.width
-                                height: Theme.px(48)
-                                radius: Theme.px(12)
+                                height: Theme.sp(48)
+                                radius: Theme.sp(12)
                                 color: Config.background
                                 visible: bcard.ready && bcard.bt.devices.length === 0
 
                                 Txt {
                                     anchors.centerIn: parent
                                     text: "Looking for devices…"
-                                    font.pixelSize: Theme.px(13)
+                                    font.pixelSize: Theme.sp(13)
                                     font.weight: Font.Medium
                                     color: Config.textSecondary
                                 }
@@ -3789,7 +3810,7 @@ Scope {
 
                     Column {
                         id: dev
-                        spacing: Theme.px(12)
+                        spacing: Theme.sp(12)
 
                         // is there a touchpad? (its card only then)
                         property bool hasTouchpad: false
@@ -4085,30 +4106,30 @@ Scope {
                             id: pinCol
                             width: parent.width
 
-                            readonly property real inset: Theme.px(16)
+                            readonly property real inset: Theme.sp(16)
 
                             Item {
                                 width: parent.width
-                                height: Math.max(Theme.px(64), pinHead.height + 2 * Theme.px(14))
+                                height: Math.max(Theme.sp(64), pinHead.height + 2 * Theme.sp(14))
 
                                 Column {
                                     id: pinHead
                                     x: pinCol.inset
                                     y: Math.round((parent.height - height) / 2)
                                     width: Math.max(0, addBtn.x - x - pinCol.inset)
-                                    spacing: Theme.px(3)
+                                    spacing: Theme.sp(3)
 
                                     Txt {
                                         width: parent.width
                                         text: "Pinned apps"
-                                        font.pixelSize: Theme.px(15)
+                                        font.pixelSize: Theme.sp(15)
                                         font.weight: Font.Medium
                                     }
                                     Txt {
                                         width: parent.width
                                         wrapMode: Text.WordWrap
                                         text: "Always in the dock, before your open apps - a line between them. A click opens the app, or goes to its window when it is open."
-                                        font.pixelSize: Theme.px(12)
+                                        font.pixelSize: Theme.sp(12)
                                         font.weight: Font.Medium
                                         color: Config.textSecondary
                                     }
@@ -4119,9 +4140,9 @@ Scope {
                                     id: addBtn
                                     x: parent.width - width - pinCol.inset
                                     y: Math.round((parent.height - height) / 2)
-                                    width: addLabel.implicitWidth + Theme.px(28)
-                                    height: Theme.px(32)
-                                    radius: Theme.px(11)
+                                    width: addLabel.implicitWidth + Theme.sp(28)
+                                    height: Theme.sp(32)
+                                    radius: Theme.sp(11)
                                     color: addArea.containsMouse ? Config.controlHover : Config.controlBackground
                                     scale: addArea.pressed ? 0.97 : 1
 
@@ -4138,7 +4159,7 @@ Scope {
                                         id: addLabel
                                         anchors.centerIn: parent
                                         text: pcard.adding ? "Done" : "Add"
-                                        font.pixelSize: Theme.px(14)
+                                        font.pixelSize: Theme.sp(14)
                                         font.weight: Font.Medium
                                     }
 
@@ -4157,7 +4178,7 @@ Scope {
                                 id: pins
                                 x: pinCol.inset
                                 width: Math.max(0, parent.width - 2 * pinCol.inset)
-                                spacing: Theme.px(8)
+                                spacing: Theme.sp(8)
 
                                 Repeater {
                                     model: Apps.pinned
@@ -4167,37 +4188,37 @@ Scope {
                                         required property var modelData
                                         required property int index
                                         readonly property var inf: Apps.entryInfo(modelData)
-                                        readonly property real pad: Theme.px(12)
+                                        readonly property real pad: Theme.sp(12)
 
                                         width: pins.width
-                                        height: Theme.px(52)
-                                        radius: Theme.px(12)
+                                        height: Theme.sp(52)
+                                        radius: Theme.sp(12)
                                         color: Config.background
 
                                         AppIcon {
                                             id: pinIcon
                                             x: pinRow.pad
                                             y: Math.round((parent.height - height) / 2)
-                                            size: Theme.px(28)
+                                            size: Theme.sp(28)
                                             source: pinRow.inf.icon
                                             label: pinRow.inf.name
                                         }
 
                                         Txt {
-                                            x: pinIcon.x + pinIcon.width + Theme.px(12)
+                                            x: pinIcon.x + pinIcon.width + Theme.sp(12)
                                             y: Math.round((parent.height - height) / 2)
-                                            width: Math.max(0, pinButtons.x - x - Theme.px(10))
+                                            width: Math.max(0, pinButtons.x - x - Theme.sp(10))
                                             text: pinRow.inf.name
-                                            font.pixelSize: Theme.px(15)
+                                            font.pixelSize: Theme.sp(15)
                                             font.weight: Font.Medium
                                             elide: Text.ElideRight
                                         }
 
                                         Row {
                                             id: pinButtons
-                                            x: parent.width - width - Theme.px(10)
+                                            x: parent.width - width - Theme.sp(10)
                                             y: Math.round((parent.height - height) / 2)
-                                            spacing: Theme.px(6)
+                                            spacing: Theme.sp(6)
 
                                             // up = one place to the left in the dock, down = to the right
                                             Repeater {
@@ -4207,7 +4228,7 @@ Scope {
                                                     id: moveBtn
                                                     required property int modelData
                                                     readonly property bool usable: modelData < 0 ? pinRow.index > 0 : pinRow.index < Apps.pinned.length - 1
-                                                    width: Theme.px(32)
+                                                    width: Theme.sp(32)
                                                     height: width
                                                     radius: width / 2
                                                     color: moveArea.containsMouse && usable ? Config.controlHover : Config.controlBackground
@@ -4227,7 +4248,7 @@ Scope {
                                                     Icon {
                                                         x: Math.round((parent.width - width) / 2)
                                                         y: Math.round((parent.height - height) / 2)
-                                                        size: Theme.px(14)
+                                                        size: Theme.spFit(14, moveBtn.width)
                                                         // the chevrons turned: < becomes ^, > becomes v
                                                         name: moveBtn.modelData < 0 ? "chev-left" : "chev-right"
                                                         rotation: 90
@@ -4246,9 +4267,9 @@ Scope {
 
                                             Rectangle {
                                                 id: unpinBtn
-                                                width: unpinLabel.implicitWidth + Theme.px(24)
-                                                height: Theme.px(32)
-                                                radius: Theme.px(11)
+                                                width: unpinLabel.implicitWidth + Theme.sp(24)
+                                                height: Theme.sp(32)
+                                                radius: Theme.sp(11)
                                                 color: unpinArea.containsMouse ? Config.controlHover : Config.controlBackground
                                                 scale: unpinArea.pressed ? 0.97 : 1
 
@@ -4265,7 +4286,7 @@ Scope {
                                                     id: unpinLabel
                                                     anchors.centerIn: parent
                                                     text: "Unpin"
-                                                    font.pixelSize: Theme.px(14)
+                                                    font.pixelSize: Theme.sp(14)
                                                     font.weight: Font.Medium
                                                 }
 
@@ -4284,15 +4305,15 @@ Scope {
                                 // nothing yet
                                 Rectangle {
                                     width: pins.width
-                                    height: Theme.px(52)
-                                    radius: Theme.px(12)
+                                    height: Theme.sp(52)
+                                    radius: Theme.sp(12)
                                     color: Config.background
                                     visible: Apps.pinned.length === 0
 
                                     Txt {
                                         anchors.centerIn: parent
                                         text: "No pinned apps yet"
-                                        font.pixelSize: Theme.px(13)
+                                        font.pixelSize: Theme.sp(13)
                                         font.weight: Font.Medium
                                         color: Config.textSecondary
                                     }
@@ -4304,25 +4325,25 @@ Scope {
                                 id: picker
                                 x: pinCol.inset
                                 width: Math.max(0, parent.width - 2 * pinCol.inset)
-                                spacing: Theme.px(8)
+                                spacing: Theme.sp(8)
                                 visible: pcard.adding
 
                                 Item {
                                     width: 1
-                                    height: Theme.px(8)
+                                    height: Theme.sp(8)
                                 }
 
                                 Txt {
                                     text: "Add an app"
-                                    font.pixelSize: Theme.px(15)
+                                    font.pixelSize: Theme.sp(15)
                                     font.weight: Font.Medium
                                 }
 
                                 // a search field like the sidebar's
                                 Rectangle {
                                     width: parent.width
-                                    height: Theme.px(36)
-                                    radius: Theme.px(10)
+                                    height: Theme.sp(36)
+                                    radius: Theme.sp(10)
                                     color: pickField.activeFocus ? Config.controlBackground : Config.background
 
                                     Behavior on color {
@@ -4336,9 +4357,9 @@ Scope {
                                     }
 
                                     Icon {
-                                        x: Theme.px(12)
+                                        x: Theme.sp(12)
                                         y: Math.round((parent.height - height) / 2)
-                                        size: Theme.px(14)
+                                        size: Theme.sp(14)
                                         name: "search"
                                         color: Config.textSecondary
                                     }
@@ -4348,19 +4369,19 @@ Scope {
                                         y: Math.round((parent.height - height) / 2)
                                         visible: pickField.text.length === 0
                                         text: "Search your apps"
-                                        font.pixelSize: Theme.px(14)
+                                        font.pixelSize: Theme.sp(14)
                                         font.weight: Font.Medium
                                         color: Config.textSecondary
                                     }
 
                                     TextInput {
                                         id: pickField
-                                        x: Theme.px(34)
+                                        x: Theme.sp(34)
                                         y: Math.round((parent.height - height) / 2)
-                                        width: parent.width - x - Theme.px(10)
+                                        width: parent.width - x - Theme.sp(10)
                                         clip: true
                                         font.family: Theme.font
-                                        font.pixelSize: Theme.px(14)
+                                        font.pixelSize: Theme.sp(14)
                                         font.weight: Font.Medium
                                         color: Config.text
                                         selectionColor: Config.selectionBackground
@@ -4388,11 +4409,11 @@ Scope {
                                     Rectangle {
                                         id: appRow
                                         required property var modelData
-                                        readonly property real pad: Theme.px(12)
+                                        readonly property real pad: Theme.sp(12)
 
                                         width: picker.width
-                                        height: Theme.px(44)
-                                        radius: Theme.px(12)
+                                        height: Theme.sp(44)
+                                        radius: Theme.sp(12)
                                         color: appArea.containsMouse ? Config.controlBackground : Config.background
 
                                         Behavior on color {
@@ -4403,17 +4424,17 @@ Scope {
                                             id: appIcon
                                             x: appRow.pad
                                             y: Math.round((parent.height - height) / 2)
-                                            size: Theme.px(24)
+                                            size: Theme.sp(24)
                                             source: IconPacks.path(appRow.modelData.entry.icon)
                                             label: appRow.modelData.name
                                         }
 
                                         Txt {
-                                            x: appIcon.x + appIcon.width + Theme.px(12)
+                                            x: appIcon.x + appIcon.width + Theme.sp(12)
                                             y: Math.round((parent.height - height) / 2)
-                                            width: Math.max(0, plus.x - x - Theme.px(10))
+                                            width: Math.max(0, plus.x - x - Theme.sp(10))
                                             text: appRow.modelData.name
-                                            font.pixelSize: Theme.px(14)
+                                            font.pixelSize: Theme.sp(14)
                                             font.weight: Font.Medium
                                             elide: Text.ElideRight
                                         }
@@ -4421,22 +4442,22 @@ Scope {
                                         // a plus: pin it
                                         Item {
                                             id: plus
-                                            x: parent.width - width - appRow.pad - Theme.px(2)
+                                            x: parent.width - width - appRow.pad - Theme.sp(2)
                                             y: Math.round((parent.height - height) / 2)
-                                            width: Theme.px(14)
+                                            width: Theme.sp(14)
                                             height: width
                                             opacity: appArea.containsMouse ? 1 : 0.6
 
                                             Rectangle {
                                                 y: Math.round((parent.height - height) / 2)
                                                 width: parent.width
-                                                height: Theme.px(2)
+                                                height: Theme.sp(2)
                                                 radius: height / 2
                                                 color: Config.text
                                             }
                                             Rectangle {
                                                 x: Math.round((parent.width - width) / 2)
-                                                width: Theme.px(2)
+                                                width: Theme.sp(2)
                                                 height: parent.height
                                                 radius: width / 2
                                                 color: Config.text
@@ -4456,15 +4477,15 @@ Scope {
                                 // nothing found
                                 Rectangle {
                                     width: picker.width
-                                    height: Theme.px(44)
-                                    radius: Theme.px(12)
+                                    height: Theme.sp(44)
+                                    radius: Theme.sp(12)
                                     color: Config.background
                                     visible: pcard.results.length === 0
 
                                     Txt {
                                         anchors.centerIn: parent
                                         text: pcard.apps.length === 0 ? "All your apps are pinned" : "No apps found"
-                                        font.pixelSize: Theme.px(13)
+                                        font.pixelSize: Theme.sp(13)
                                         font.weight: Font.Medium
                                         color: Config.textSecondary
                                     }
@@ -4473,16 +4494,16 @@ Scope {
                                 // more than 8: "Show all" under them (then "Show less"), like the history's
                                 Item {
                                     width: parent.width
-                                    height: moreBtn.height + Theme.px(4)
+                                    height: moreBtn.height + Theme.sp(4)
                                     visible: pcard.results.length > pcard.shortCount
 
                                     Rectangle {
                                         id: moreBtn
                                         x: Math.round((parent.width - width) / 2)
-                                        y: Theme.px(4)
-                                        width: moreLabel.implicitWidth + Theme.px(28)
-                                        height: Theme.px(32)
-                                        radius: Theme.px(11)
+                                        y: Theme.sp(4)
+                                        width: moreLabel.implicitWidth + Theme.sp(28)
+                                        height: Theme.sp(32)
+                                        radius: Theme.sp(11)
                                         color: moreArea.containsMouse ? Config.controlHover : Config.controlBackground
                                         scale: moreArea.pressed ? 0.97 : 1
 
@@ -4499,7 +4520,7 @@ Scope {
                                             id: moreLabel
                                             anchors.centerIn: parent
                                             text: pcard.showAll ? "Show less" : "Show all " + pcard.results.length
-                                            font.pixelSize: Theme.px(14)
+                                            font.pixelSize: Theme.sp(14)
                                             font.weight: Font.Medium
                                         }
 
@@ -4543,30 +4564,30 @@ Scope {
                             id: histCol
                             width: parent.width
 
-                            readonly property real inset: Theme.px(16)
+                            readonly property real inset: Theme.sp(16)
 
                             Item {
                                 width: parent.width
-                                height: Math.max(Theme.px(64), histHead.height + 2 * Theme.px(14))
+                                height: Math.max(Theme.sp(64), histHead.height + 2 * Theme.sp(14))
 
                                 Column {
                                     id: histHead
                                     x: histCol.inset
                                     y: Math.round((parent.height - height) / 2)
                                     width: Math.max(0, clearBtn.x - x - histCol.inset)
-                                    spacing: Theme.px(3)
+                                    spacing: Theme.sp(3)
 
                                     Txt {
                                         width: parent.width
                                         text: "History"
-                                        font.pixelSize: Theme.px(15)
+                                        font.pixelSize: Theme.sp(15)
                                         font.weight: Font.Medium
                                     }
                                     Txt {
                                         width: parent.width
                                         wrapMode: Text.WordWrap
                                         text: "The last " + Notifs.historyMax + ", newest first - also the ones from Do not disturb."
-                                        font.pixelSize: Theme.px(12)
+                                        font.pixelSize: Theme.sp(12)
                                         font.weight: Font.Medium
                                         color: Config.textSecondary
                                     }
@@ -4578,9 +4599,9 @@ Scope {
                                     readonly property bool usable: Notifs.history.length > 0
                                     x: parent.width - width - histCol.inset
                                     y: Math.round((parent.height - height) / 2)
-                                    width: clearLabel.implicitWidth + Theme.px(28)
-                                    height: Theme.px(32)
-                                    radius: Theme.px(11)
+                                    width: clearLabel.implicitWidth + Theme.sp(28)
+                                    height: Theme.sp(32)
+                                    radius: Theme.sp(11)
                                     color: clearArea.containsMouse && usable ? Config.controlHover : Config.controlBackground
                                     opacity: usable ? 1 : 0.4
                                     scale: clearArea.pressed && usable ? 0.97 : 1
@@ -4598,7 +4619,7 @@ Scope {
                                         id: clearLabel
                                         anchors.centerIn: parent
                                         text: "Clear"
-                                        font.pixelSize: Theme.px(14)
+                                        font.pixelSize: Theme.sp(14)
                                         font.weight: Font.Medium
                                     }
 
@@ -4622,7 +4643,7 @@ Scope {
                                 id: entries
                                 x: histCol.inset
                                 width: Math.max(0, parent.width - 2 * histCol.inset)
-                                spacing: Theme.px(8)
+                                spacing: Theme.sp(8)
 
                                 Repeater {
                                     model: hcard.showAll ? Notifs.history : Notifs.history.slice(0, hcard.shortCount)
@@ -4638,13 +4659,13 @@ Scope {
                                         readonly property string title: headIsApp ? (modelData.summary || "") : ""
                                         readonly property string text: modelData.body || ""
                                         readonly property string iconSource: IconPacks.path(modelData.icon)
-                                        readonly property real iconSize: Theme.px(28)
-                                        readonly property real gap: Theme.px(12)
-                                        readonly property real pad: Theme.px(12)
+                                        readonly property real iconSize: Theme.sp(28)
+                                        readonly property real gap: Theme.sp(12)
+                                        readonly property real pad: Theme.sp(12)
 
                                         width: entries.width
-                                        height: Math.max(Theme.px(52), entryText.height + 2 * pad)
-                                        radius: Theme.px(12)
+                                        height: Math.max(Theme.sp(52), entryText.height + 2 * pad)
+                                        radius: Theme.sp(12)
                                         color: Config.background
 
                                         AppIcon {
@@ -4662,7 +4683,7 @@ Scope {
                                             x: entry.pad + entry.iconSize + entry.gap
                                             y: Math.round((parent.height - height) / 2)
                                             width: Math.max(0, parent.width - x - entry.pad)
-                                            spacing: Theme.px(3)
+                                            spacing: Theme.sp(3)
 
                                             Item {
                                                 id: entryHead
@@ -4671,10 +4692,10 @@ Scope {
 
                                                 Txt {
                                                     id: headLabel
-                                                    width: Math.max(0, parent.width - timeLabel.width - Theme.px(10))
+                                                    width: Math.max(0, parent.width - timeLabel.width - Theme.sp(10))
                                                     text: entry.head
                                                     textFormat: Text.PlainText
-                                                    font.pixelSize: entry.headIsApp ? Theme.px(13) : Theme.px(15)
+                                                    font.pixelSize: entry.headIsApp ? Theme.sp(13) : Theme.sp(15)
                                                     font.weight: entry.headIsApp ? Font.Medium : Font.DemiBold
                                                     color: entry.headIsApp ? Config.textSecondary : Config.text
                                                     elide: Text.ElideRight
@@ -4684,7 +4705,7 @@ Scope {
                                                     x: parent.width - width
                                                     y: Math.round((parent.height - height) / 2)
                                                     text: root.when(entry.modelData.time)
-                                                    font.pixelSize: Theme.px(12)
+                                                    font.pixelSize: Theme.sp(12)
                                                     font.weight: Font.Medium
                                                     color: Config.textSecondary
                                                 }
@@ -4698,7 +4719,7 @@ Scope {
                                                 elide: Text.ElideRight
                                                 textFormat: Text.PlainText
                                                 text: entry.title
-                                                font.pixelSize: Theme.px(15)
+                                                font.pixelSize: Theme.sp(15)
                                                 font.weight: Font.DemiBold
                                             }
 
@@ -4709,7 +4730,7 @@ Scope {
                                                 maximumLineCount: 3
                                                 elide: Text.ElideRight
                                                 text: entry.text
-                                                font.pixelSize: Theme.px(14)
+                                                font.pixelSize: Theme.sp(14)
                                                 color: Config.textSecondary
                                             }
                                         }
@@ -4719,15 +4740,15 @@ Scope {
                                 // nothing yet
                                 Rectangle {
                                     width: entries.width
-                                    height: Theme.px(52)
-                                    radius: Theme.px(12)
+                                    height: Theme.sp(52)
+                                    radius: Theme.sp(12)
                                     color: Config.background
                                     visible: Notifs.history.length === 0
 
                                     Txt {
                                         anchors.centerIn: parent
                                         text: "No notifications yet"
-                                        font.pixelSize: Theme.px(13)
+                                        font.pixelSize: Theme.sp(13)
                                         font.weight: Font.Medium
                                         color: Config.textSecondary
                                     }
@@ -4737,16 +4758,16 @@ Scope {
                             // more than 5: "Show all" under them (then "Show less"), like Clear
                             Item {
                                 width: parent.width
-                                height: moreBtn.height + Theme.px(12)
+                                height: moreBtn.height + Theme.sp(12)
                                 visible: Notifs.history.length > hcard.shortCount
 
                                 Rectangle {
                                     id: moreBtn
                                     x: Math.round((parent.width - width) / 2)
-                                    y: Theme.px(12)
-                                    width: moreLabel.implicitWidth + Theme.px(28)
-                                    height: Theme.px(32)
-                                    radius: Theme.px(11)
+                                    y: Theme.sp(12)
+                                    width: moreLabel.implicitWidth + Theme.sp(28)
+                                    height: Theme.sp(32)
+                                    radius: Theme.sp(11)
                                     color: moreArea.containsMouse ? Config.controlHover : Config.controlBackground
                                     scale: moreArea.pressed ? 0.97 : 1
 
@@ -4763,7 +4784,7 @@ Scope {
                                         id: moreLabel
                                         anchors.centerIn: parent
                                         text: hcard.showAll ? "Show less" : "Show all"
-                                        font.pixelSize: Theme.px(14)
+                                        font.pixelSize: Theme.sp(14)
                                         font.weight: Font.Medium
                                     }
 

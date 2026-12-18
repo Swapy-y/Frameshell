@@ -1,7 +1,7 @@
 /**
  * frameshell: the keys of the on-screen keyboard (osk.js), a copy of the shell's
- * components/OskKeys.qml - drawn like the shell's frame buttons: dark on the black
- * with a faint outline, a modifier that is on white with the label dark on it.
+ * components/OskKeys.qml - drawn like the shell's frame buttons: dark on the black,
+ * a modifier that is on white with the label dark on it.
  * Main.qml grows it out of the password notch (the power menu's "Keyboard") and
  * says what a key does:
  *   shift, caps, ctrl, alt, superOn   the modifiers that are on (drawn white)
@@ -34,14 +34,12 @@ Item {
     property bool active: true
 
     // the shell's frame colours (its Config.qml frameBase): the keys (controlBackground),
-    // under the pointer (controlHover), pressed (inactive), the outline (its outlineColor)
+    // under the pointer (controlHover), pressed (inactive)
     property color textColor: "#e3e3e3"
-    property color keyColor: "#060606"
+    property color keyColor: "#070707"
     property color keyHover: "#0c0c0c"
     property color keyDown: "#1a1a1a"
     property color inkOnColor: "#000000"        // the label on a white key
-    property real outlineW: 1
-    property color outlineColor: Qt.rgba(1, 1, 1, 0.07)
     property string fontFamily: ""
 
     signal keyPressed(var key)
@@ -115,8 +113,6 @@ Item {
             height: root.keyH
             radius: root.keyRadius
             color: latched ? root.textColor : (keyMouse.pressed ? root.keyDown : (keyMouse.containsMouse ? root.keyHover : root.keyColor))
-            border.width: latched ? 0 : root.outlineW
-            border.color: root.outlineColor
 
             Text {
                 visible: !keyItem.k.icon

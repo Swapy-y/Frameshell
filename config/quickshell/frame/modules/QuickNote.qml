@@ -82,7 +82,6 @@ Panel {
             icon: "note-save"
             iconSize: Theme.px(16)
             outline: false
-            edge: true                       // the outline
             offColor: Config.frameColors.controlBackground
             hoverColor: offColor             // no change under the pointer
             iconColor: Config.text
@@ -127,17 +126,39 @@ Panel {
         height: root.contentH - root.titleBlock - root.edge
         radius: Theme.px(12)
         color: Config.frameColors.fieldBackground
-        // a field's thin line (not the buttons' outline)
-        border.width: 1
-        border.color: Config.frameColors.fieldOutline
 
-        // a click anywhere on the card (around the text too) starts typing at the end
+        // a click on the card around the text puts the cursor in the row beside it:
+        // left of a row → its start, right of it → its end, above the text → the
+        // first visible row; under the last row → the end of the note. Dragging from
+        // there selects, like dragging in the text.
         MouseArea {
+            id: cardMouse
             anchors.fill: parent
             cursorShape: Qt.IBeamCursor
-            onClicked: {
+
+            // the text position for a point of the card (null: under the last row)
+            function textPos(mx, my) {
+                const p = mapToItem(edit, mx, my);
+                if (p.y >= edit.contentHeight)
+                    return null;
+                // keep to the rows on screen (the note may be scrolled)
+                const top = Math.max(0, flick.contentY + 1);
+                const bottom = Math.max(top, Math.min(edit.contentHeight, flick.contentY + flick.height) - 1);
+                const x = Shapes.clamp(p.x, 0, edit.width);
+                const y = Shapes.clamp(p.y, top, bottom);
+                return edit.positionAt(x, y);
+            }
+
+            onPressed: mouse => {
                 edit.forceActiveFocus();
-                edit.cursorPosition = edit.length;
+                const pos = textPos(mouse.x, mouse.y);
+                edit.cursorPosition = pos === null ? edit.length : pos;
+            }
+            onPositionChanged: mouse => {
+                if (!pressed)
+                    return;
+                const pos = textPos(mouse.x, mouse.y);
+                edit.moveCursorSelection(pos === null ? edit.length : pos, TextEdit.SelectCharacters);
             }
         }
 

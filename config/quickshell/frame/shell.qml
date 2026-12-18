@@ -4,6 +4,7 @@
 import QtQuick
 import Quickshell
 import qs.modules
+import qs.services
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  shell.qml - entry point of the "frame" shell for Hyprland + Quickshell.
@@ -34,6 +35,10 @@ import qs.modules
 //    services/               data: clock, battery, volume, apps, notifications ...
 // ═══════════════════════════════════════════════════════════════════════════
 ShellRoot {
+    // the calendar's reminders: loaded at the start, so their notifications come
+    // whether or not the calendar is ever opened (services/Reminders.qml)
+    readonly property var reminders: Reminders
+
     // Inter, bundled: the shell's font when SF Pro isn't installed (Theme.font)
     FontLoader {
         source: Qt.resolvedUrl("assets/fonts/Inter-Regular.otf")

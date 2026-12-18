@@ -18,7 +18,7 @@ import qs
 //                      top edge, as with auto hide (modules/Island.qml, components/IslandSheet.qml)
 //    dockDisabled      the Settings app's Dock page ("Disable dock"): no dock at all - no bar or
 //                      notch, no corner blocks, not on hover either, no space kept for it. The
-//                      power menu and the calendar (SUPER + ,) still open, in the bottom corners
+//                      power menu and the calendar (their IPC calls) still open, in the bottom corners
 //                      (modules/Overlay.qml)
 //    dockNotch         the Settings app's Dock page: the dock as a notch at the bottom, the
 //                      power button and the date as blocks in the bottom corners

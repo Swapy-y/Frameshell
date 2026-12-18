@@ -5,7 +5,7 @@ import "osk.js" as Layout
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  OskKeys.qml - the keys of the on-screen keyboard (components/osk.js), drawn
-//  like the frame's buttons: dark on the black with a faint outline, a
+//  like the frame's buttons: dark on the black, a
 //  modifier that is on white with the label dark on it. The shell's keyboard
 //  (modules/OnScreenKeyboard.qml) and the lock screen's (modules/LockView.qml)
 //  are this; what a key does is up to them:
@@ -40,8 +40,6 @@ Item {
     property color keyHover: Config.frameColors.controlHover
     property color keyDown: Config.frameColors.inactive
     property color inkOnColor: Config.frameColors.background      // the label on a white key
-    property real outlineW: Theme.outlineW
-    property color outlineColor: Theme.outlineColor
     property string fontFamily: Theme.font
 
     signal keyPressed(var key)
@@ -115,8 +113,6 @@ Item {
             height: root.keyH
             radius: root.keyRadius
             color: latched ? root.textColor : (keyMouse.pressed ? root.keyDown : (keyMouse.containsMouse ? root.keyHover : root.keyColor))
-            border.width: latched ? 0 : root.outlineW
-            border.color: root.outlineColor
 
             Text {
                 visible: !keyItem.k.icon

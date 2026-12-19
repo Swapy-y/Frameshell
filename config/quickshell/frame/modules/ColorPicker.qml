@@ -59,7 +59,7 @@ Panel {
         width: root.circleSize
         height: width
         radius: width / 2
-        color: "#242424"
+        color: Config.frameColors.tileButton
         antialiasing: true
         scale: area.pressed ? 0.9 : 1
 

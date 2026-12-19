@@ -63,7 +63,7 @@ Panel {
     }
 
     // the circle behind a row's icon: the same grey as in the island's tiles
-    readonly property color circleColor: "#242424"
+    readonly property color circleColor: Config.frameColors.tileButton
 
     // the tile behind the rows
     Rectangle {
@@ -119,7 +119,7 @@ Panel {
                     level: Volume.volume
                     muted: Volume.muted
                     color: Volume.muted ? Config.frameColors.textSecondary : Config.text
-                    dim: Config.frameColors.workspaceUntiled      // (the parts not lit: lighter than the circle)
+                    dim: Config.frameColors.tileDim      // (the parts not lit: lighter than the circle)
                 }
 
                 MouseArea {
@@ -149,6 +149,7 @@ Panel {
                 x: root.lead
                 y: Theme.px(19)
                 width: parent.width - x
+                trackColor: Config.frameColors.tileTrack
                 value: Volume.muted ? 0 : Volume.volume
                 interactive: Volume.ready
                 onMoved: v => Volume.setVolume(v)
@@ -193,6 +194,7 @@ Panel {
                 x: root.lead
                 y: Theme.px(19)
                 width: parent.width - x
+                trackColor: Config.frameColors.tileTrack
                 value: Backlight.value
                 interactive: Backlight.supported
                 onMoved: v => Backlight.setValue(v)

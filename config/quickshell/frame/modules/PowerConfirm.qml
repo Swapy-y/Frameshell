@@ -10,7 +10,7 @@ import qs.components
 //  (Shut down / Restart / Log out in the power menu, SUPER + M open
 //  it: Ui.ask()).
 //  Drawn like the password dialog: a black card that grows out of the island
-//  (components/IslandSheet.qml). No countdown: nothing happens until you choose.
+//  (components/IslandSheet.qml), all of it on a rounded tile. No countdown: nothing happens until you choose.
 //
 //  Enter or the white button goes ahead; Esc, "Cancel" or a click outside the
 //  card closes it. Logging out fades the screen to black first
@@ -145,6 +145,17 @@ Scope {
                     anchors.fill: parent
                 }
 
+                // the tile behind it all: the same air on every side, as in the panels
+                Rectangle {
+                    x: Theme.px(10)
+                    y: Theme.px(10)
+                    width: card.width - 2 * x
+                    height: card.height - 2 * y
+                    radius: Theme.px(16)
+                    color: Config.frameColors.cardBackground
+                    antialiasing: true
+                }
+
                 Column {
                     id: column
                     x: card.pad
@@ -200,7 +211,7 @@ Scope {
                                 width: (parent.width - parent.spacing) / 2
                                 height: Theme.px(38)
                                 radius: Theme.px(14)
-                                color: primary ? Config.text : (buttonArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground)
+                                color: primary ? Config.text : (buttonArea.containsMouse ? Config.frameColors.tileButtonHover : Config.frameColors.tileButton)
                                 scale: buttonArea.pressed ? 0.97 : 1
 
                                 Behavior on color {

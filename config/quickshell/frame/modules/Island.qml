@@ -198,7 +198,7 @@ Item {
     readonly property real wantedH: tileTop + tilesH + tilePad
 
     // the light behind a media button under the pointer
-    readonly property color buttonGrey: "#161616"
+    readonly property color buttonGrey: Config.frameColors.tileField
 
     property real fullH: wantedH
     Behavior on fullH {
@@ -764,7 +764,7 @@ Item {
                         width: nowPlaying.coverSize
                         height: nowPlaying.coverSize
                         radius: Theme.px(8)
-                        color: Config.frameColors.inactive           // no picture (yet)
+                        color: Config.frameColors.tileTrack          // no picture (yet)
 
                         property int current: -1        // which image is shown, -1 = none
                         property int under: -1          // the one before, kept under the new one while it fades in
@@ -931,6 +931,7 @@ Item {
                         width: seekRow.width - 2 * x
                         anchors.verticalCenter: parent.verticalCenter
                         trackHeight: Theme.px(6)
+                        trackColor: Config.frameColors.tileTrack
                         interactive: Media.player !== null && Media.player.canSeek
                         value: Media.progress
                         onMoved: v => Media.seekTo(v)

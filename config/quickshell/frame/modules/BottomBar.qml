@@ -431,14 +431,14 @@ Item {
             opacity: cell.grow * cell.grow
             scale: 0.6 + 0.4 * cell.grow
 
-            // the "square" of the concept
+            // the "square" of the concept: the same dark grey in every colour theme (Noir's)
             Rectangle {
                 id: square
                 anchors.centerIn: parent
                 width: Math.min(cell.squareH + Theme.px(2), cell.pitch - Theme.px(4))
                 height: cell.squareH
                 radius: Theme.px(8)
-                color: Config.plainSquares ? (cell.current ? "#ffffff" : "#c9c9c9") : (cell.current ? Config.frameColors.controlBackground : (cellArea.containsMouse ? Config.frameColors.cardBackground : "transparent"))
+                color: Config.plainSquares ? (cell.current ? "#ffffff" : "#c9c9c9") : (cell.current ? Config.frameBase.controlBackground : (cellArea.containsMouse ? Config.frameBase.cardBackground : "transparent"))
 
                 // dips when pressed
                 scale: cellArea.pressed ? 0.92 : 1

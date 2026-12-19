@@ -372,9 +372,9 @@ Singleton {
     // theme" is on (the Settings app's Screenshot page: modules/Screenshot.qml).
     // Change a theme's colours, or add a theme: a name and the
     // colours it changes - a colour it leaves out is Default's. The frame, the island,
-    // the bar and the panels that slide out of them take only `text`, `notificationText` and `sliderFill`
-    // from a theme: the rest of their colours are the same in every theme (frameBase,
-    // below the themes).
+    // the bar and the panels that slide out of them are black in every theme; from a theme
+    // they take `blockTile`, `blockButton` and what lies on those, `text`,
+    // `notificationText` and `sliderFill` (frameColors, below the themes).
     // GTK and Qt apps switch along (scripts/theme.sh): Default uses the GTK theme
     // Frame and the Kvantum theme Frame, the others Frame-<name> / Frame<name>
     // (made by themes/make-themes.py and themes/Kvantum/make-frame.py in the
@@ -384,6 +384,8 @@ Singleton {
             name: "Default",
             // surfaces
             background: "#1a1a1a",            // the Settings app's window, and the pop-ups and panels drawn in the theme's colours; the dark text on white buttons
+            blockTile: "#121212",             // the tiles in the frame's panels (the island, the calendar, the power menu ...): the top bar of the theme's Firefox look
+            blockButton: "#1a1a1a",           // the round buttons and the lines on them: the theme's background
             cardBackground: "#222222",        // the Settings app's cards and search field; a row or button under the pointer
             controlBackground: "#2a2a2a",     // buttons (Cancel, Done ...), text fields, round icons, a switch when off, a selected row
             controlHover: "#313131",          // a button under the pointer
@@ -416,6 +418,8 @@ Singleton {
         {
             name: "Noir",
             background: "#000000",
+            blockTile: "#070707",
+            blockButton: "#242424",
             cardBackground: "#070707",
             controlBackground: "#070707",
             controlHover: "#0c0c0c",
@@ -444,6 +448,8 @@ Singleton {
         {
             name: "Catppuccin Mocha",
             background: "#1e1e2e",
+            blockTile: "#151520",
+            blockButton: "#1e1e2e",
             cardBackground: "#262637",
             controlBackground: "#2d2e3f",
             controlHover: "#343546",
@@ -457,7 +463,7 @@ Singleton {
             notificationText: "#bcc4e0",
             fieldFocusBorder: "#4b4e61",
             inactive: "#4a4d60",
-            sliderFill: "#89b4fa",
+            sliderFill: "#cba6f7",
             scrollbar: "#3c3e50",
             appIconFallback: "#cdd6f4",
             colorPickerIcon: "#aeb5d0",
@@ -472,6 +478,8 @@ Singleton {
         {
             name: "Everblush",
             background: "#141b1e",
+            blockTile: "#0e1315",
+            blockButton: "#141b1e",
             cardBackground: "#1c2326",
             controlBackground: "#232a2d",
             controlHover: "#2b3235",
@@ -485,7 +493,7 @@ Singleton {
             notificationText: "#c6c7c7",
             fieldFocusBorder: "#444b4e",
             inactive: "#434a4d",
-            sliderFill: "#67b0e8",
+            sliderFill: "#6cbfbf",
             scrollbar: "#343b3e",
             appIconFallback: "#dadada",
             colorPickerIcon: "#b6b8b8",
@@ -500,6 +508,8 @@ Singleton {
         {
             name: "Everforest",
             background: "#2d353b",
+            blockTile: "#202529",
+            blockButton: "#2d353b",
             cardBackground: "#343e43",
             controlBackground: "#3b464b",
             controlHover: "#424e52",
@@ -528,6 +538,8 @@ Singleton {
         {
             name: "Rose Pine",
             background: "#191724",
+            blockTile: "#121019",
+            blockButton: "#191724",
             cardBackground: "#211e2d",
             controlBackground: "#282636",
             controlHover: "#2f2c3e",
@@ -556,6 +568,8 @@ Singleton {
         {
             name: "Gruvbox",
             background: "#282828",
+            blockTile: "#1c1c1c",
+            blockButton: "#282828",
             cardBackground: "#31302f",
             controlBackground: "#3b3836",
             controlHover: "#433e3c",
@@ -584,6 +598,8 @@ Singleton {
         {
             name: "Kanagawa",
             background: "#1f1f28",
+            blockTile: "#16161c",
+            blockButton: "#1f1f28",
             cardBackground: "#262631",
             controlBackground: "#2e2e3b",
             controlHover: "#343443",
@@ -612,6 +628,8 @@ Singleton {
         {
             name: "Nord",
             background: "#2e3440",
+            blockTile: "#20242d",
+            blockButton: "#2e3440",
             cardBackground: "#353c4a",
             controlBackground: "#3b4353",
             controlHover: "#414a5c",
@@ -640,6 +658,8 @@ Singleton {
         {
             name: "Tokyo Night",
             background: "#1a1b26",
+            blockTile: "#12131b",
+            blockButton: "#1a1b26",
             cardBackground: "#202231",
             controlBackground: "#262a3c",
             controlHover: "#2b3045",
@@ -724,13 +744,26 @@ Singleton {
     // The frame, the island, the bar and the panels that slide out of them (Overlay.qml:
     // the quick note, the clipboard, the sliders, the notifications, the power menu, the
     // calendar ...) are one colour in every theme: #000000, their edge too (no border of
-    // another colour). In them #070707 is the buttons and rows, the tiles the quick
-    // note's, the clipboard's ... content sits on (`fieldBackground`), all without an
-    // outline, #060606 the thin lines and #1a1a1a the unlit parts of icons - Noir's. Only their text and icons (`text`), a
-    // notification's text (`notificationText`) and the sliders (`sliderFill`) follow the theme. So do the launcher and the app switcher,
-    // which grow out of the island (components/IslandSheet.qml). Everything else - the
-    // Settings app, the pop-ups - keeps the theme's colours. The keys are the themes' (see
-    // Default's comments).
+    // another colour). What has a background of its own in them follows the theme: the
+    // tiles, rows and fields are its `blockTile` (the top bar of its Firefox look), the round
+    // buttons on them its `blockButton` (its background), the greys between the two are mixed
+    // from them. So do their text and icons (`text`), a notification's text
+    // (`notificationText`), the sliders (`sliderFill`) and the faintest and the selected text.
+    // The launcher and the app switcher, which grow out of the island
+    // (components/IslandSheet.qml), are the same. Everything else - the Settings app, the
+    // pop-ups - has the theme's colours as they are. The keys are the themes' (see Default's
+    // comments), and:
+    //    tileButton      a button or a password field on a tile, the lines of the power menu, the note, the clipboard
+    //    tileButtonHover a wide button (Cancel, Done) under the pointer
+    //    tileHover       a row under the pointer, the island's tile in use
+    //    tileField       a field on a tile (the search, the time), the light behind a media button
+    //    tileFieldHover  ... under the pointer
+    //    tileLine        the calendar's thin lines
+    //    tileTrack       the empty part of a slider, a pressed key, the unlit parts of an icon on a tile
+    //    tileDim         the unlit parts of an icon on a round button
+    //
+    // frameBase: Noir's, and the lock screen's (it looks like the login screen) and the dock's
+    // in every theme.
     readonly property var frameBase: ({
             background: "#000000",
             border: "#000000",                // the same: the overlay is all one colour
@@ -738,7 +771,14 @@ Singleton {
             controlBackground: "#070707",
             cardBackground: "#070707",
             fieldBackground: "#070707",       // the quick note's and the clipboard's tile
-            fieldLine: "#0c0c0c",             // the thin lines between the rows of the calendar's reminder form
+            tileButton: "#242424",
+            tileButtonHover: "#2e2e2e",
+            tileHover: "#121212",
+            tileField: "#161616",
+            tileFieldHover: "#1c1c1c",
+            tileLine: "#131313",
+            tileTrack: "#1a1a1a",
+            tileDim: "#3a3a3a",
             controlHover: "#0c0c0c",
             controlDisabled: "#3a3a3a",
             textSecondary: "#8c8c8c",
@@ -758,8 +798,46 @@ Singleton {
             batteryCharging: "#ffb454",
             warning: "#ff6b6b"
         })
-    // the frame's colours: those, and the theme's text, notification text and slider colour
-    readonly property var frameColors: Object.assign({}, frameBase, {
+    // the lock screen (modules/Lock.qml) sets this: frameBase's greys in every theme
+    property bool plainFrame: false
+
+    // `a` with `part` (0..1) of `b` in it, both "#rrggbb"; as text, like the themes' colours
+    function mixed(a, b, part) {
+        let out = "#";
+        for (let i = 1; i < 7; i += 2) {
+            const from = parseInt(a.substr(i, 2), 16);
+            const to = parseInt(b.substr(i, 2), 16);
+            out += ("0" + Math.round(from + (to - from) * part).toString(16)).slice(-2);
+        }
+        return out;
+    }
+    // what follows the theme's blockTile / blockButton (a theme with Noir's keeps frameBase's)
+    readonly property var blockColors: {
+        const tile = themeColor(theme, "blockTile");
+        const button = themeColor(theme, "blockButton");
+        if (plainFrame || (tile === frameBase.cardBackground && button === frameBase.tileButton))
+            return {};
+        const hover = mixed(tile, button, 0.6);
+        return {
+            divider: tile,
+            controlBackground: tile,
+            cardBackground: tile,
+            fieldBackground: tile,
+            controlHover: hover,
+            tileButton: button,
+            tileButtonHover: themeColor(theme, "controlBackground"),
+            tileHover: hover,
+            tileField: mixed(tile, button, 0.5),
+            tileFieldHover: mixed(tile, button, 0.8),
+            tileLine: mixed(tile, button, 0.6),
+            tileTrack: themeColor(theme, "controlBackground"),
+            tileDim: themeColor(theme, "inactive"),
+            textTertiary: themeColor(theme, "textTertiary"),
+            selectionBackground: themeColor(theme, "selectionBackground")
+        };
+    }
+    // the frame's colours: frameBase, those, and the theme's text, notification text and slider colour
+    readonly property var frameColors: Object.assign({}, frameBase, blockColors, {
         text: themeColor(theme, "text"),
         notificationText: themeColor(theme, "notificationText"),   // a notification's text follows the theme like its title
         sliderFill: themeColor(theme, "sliderFill")       // the sliders' filled part follows the theme too
@@ -775,10 +853,6 @@ Singleton {
     // the colours for something in `window`: the frame's in the frame (Overlay.qml's window
     // says so: framePalette), the theme's anywhere else - components/ use it as
     //    readonly property var pal: Config.paletteFor(QsWindow.window)
-    // black like the frame, in every theme, see-through with the shell's blur like
-    // Config.surface (the Wi-Fi / Bluetooth card's fading edge, modules/NetPopup.qml)
-    readonly property color frameSurface: Qt.rgba(0, 0, 0, shellAlpha)
-
     function paletteFor(window) {
         return window && window.framePalette === true ? frameColors : themeColors;
     }

@@ -67,9 +67,9 @@ Panel {
     readonly property real insetX: Theme.px(9)
     readonly property real insetY: insetX - Math.round((rowH - 1 - ringSize) / 2)
     // on the tile, a little lighter than in the rest of the frame (there they are its colour)
-    readonly property color circleColor: "#242424"         // as the circles in the island's tiles
-    readonly property color hoverColor: "#121212"          // as the island's tile in use
-    readonly property color lineColor: "#242424"           // as the clipboard's and the quick note's
+    readonly property color circleColor: Config.frameColors.tileButton       // as the circles in the island's tiles
+    readonly property color hoverColor: Config.frameColors.tileHover       // as the island's tile in use
+    readonly property color lineColor: Config.frameColors.tileButton       // as the clipboard's and the quick note's
 
     FontMetrics {
         id: fm

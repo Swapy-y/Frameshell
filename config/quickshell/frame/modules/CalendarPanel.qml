@@ -149,10 +149,10 @@ Panel {
     // Store.dockDisabled: no date - the frame and the same air as beside it)
     readonly property real under: Store.dockDisabled ? Theme.frame + pad : Theme.bar
     // on the tile, a little lighter than in the rest of the frame (there they are its colour)
-    readonly property color buttonColor: "#242424"         // the round buttons: as the circles in the island's tiles
-    readonly property color fieldColor: "#161616"          // the time's fields
-    readonly property color fieldHoverColor: "#1c1c1c"
-    readonly property color lineColor: "#131313"
+    readonly property color buttonColor: Config.frameColors.tileButton       // the round buttons: as the circles in the island's tiles
+    readonly property color fieldColor: Config.frameColors.tileField       // the time's fields
+    readonly property color fieldHoverColor: Config.frameColors.tileFieldHover
+    readonly property color lineColor: Config.frameColors.tileLine
 
     // the day picked's reminders, right under the month (20 px from the last row's
     // numbers to a reminder's bar: they start a little inside the last row's cells,
@@ -889,7 +889,7 @@ Panel {
         x: Theme.px(14)
         width: parent.width - x - Theme.px(7)
         height: 1
-        color: "#131313"                  // root.lineColor
+        color: Config.frameColors.tileLine
     }
 
     // a row: its name on the left, its control (the children) on the right
@@ -924,7 +924,7 @@ Panel {
         width: Theme.px(32)
         height: Theme.px(26)
         radius: Theme.px(7)
-        color: input.activeFocus ? Config.frameColors.selectionBackground : (segArea.containsMouse ? "#1c1c1c" : "#161616")   // root.fieldHoverColor / fieldColor
+        color: input.activeFocus ? Config.frameColors.selectionBackground : (segArea.containsMouse ? Config.frameColors.tileFieldHover : Config.frameColors.tileField)
 
         Behavior on color {
             CAnim {}

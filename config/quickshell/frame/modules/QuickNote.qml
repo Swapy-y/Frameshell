@@ -81,7 +81,7 @@ Panel {
         y: root.textTop - 1
         width: root.tileW - 2 * root.textPadX
         height: 1
-        color: "#242424"                     // as the clipboard's and the power menu's
+        color: Config.frameColors.tileButton    // as the clipboard's and the power menu's
     }
 
     // "Quick note" and its Save button (the island's round buttons), the two in
@@ -111,7 +111,7 @@ Panel {
             icon: "note-save"
             iconSize: Theme.px(16)
             outline: false
-            offColor: "#242424"              // as the circles in the island's tiles
+            offColor: Config.frameColors.tileButton    // as the circles in the island's tiles
             hoverColor: offColor             // no change under the pointer
             iconColor: Config.text
             onClicked: root.save()

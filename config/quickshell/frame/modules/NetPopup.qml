@@ -11,7 +11,9 @@ import qs.components
 //  that grows out of the island (components/IslandSheet.qml). Esc, "Done" or a
 //  click outside the card closes it.
 //
-//  On top only the title, with the on/off switch on its right.
+//  All of it sits on one rounded dark tile, like the clipboard and the power menu: on
+//  top the icon on its circle (white = on, as in the island's tiles), the title and the
+//  on/off switch, a thin line, the rows with a line between them, and "Done".
 //
 //  Wi-Fi:      the cable connection (if any), then the networks:
 //              connected first, saved ones, then by signal. Click a network to
@@ -55,13 +57,17 @@ Scope {
         Ui.netPage = "";
     }
 
-    // ── sizes (the card like "Shut down?", the rows like before) ──────────
-    readonly property real pad: Theme.px(24)
+    // ── sizes (the card and its tile like "Shut down?", the rows like the power menu's) ──
+    readonly property real pad: Theme.px(10)            // round the tile
     readonly property real cardW: Theme.px(380)
-    readonly property real listW: cardW - 2 * pad
-    readonly property real rowH: Theme.px(38)
-    readonly property real rowGap: Theme.px(2)
-    readonly property real maxListH: Math.max(1, Config.netMaxRows) * (rowH + rowGap)
+    readonly property real tileW: cardW - 2 * pad
+    readonly property real inset: Theme.px(14)          // the circles, the lines and "Done", from the tile's sides
+    readonly property real circleSize: Theme.px(32)
+    readonly property real headerH: circleSize + 2 * Theme.px(12)
+    readonly property real rowH: Theme.px(46)           // without the line under it
+    readonly property real maxListH: Math.max(1, Config.netMaxRows) * (rowH + 1) - 1
+    readonly property color tileColor: Config.frameColors.cardBackground
+    readonly property color lineColor: Config.frameColors.tileButton        // as the power menu's
 
     // the keyboard arrives a moment after the window maps
     Timer {
@@ -123,7 +129,7 @@ Scope {
             Item {
                 id: card
 
-                readonly property real wantH: root.pad + top.height + Theme.px(16) + pages.height + Theme.px(18) + doneBtn.height + root.pad
+                readonly property real wantH: root.pad + top.height + 1 + pages.height + Theme.px(8) + doneBtn.height + root.inset + root.pad
 
                 width: root.cardW
                 height: wantH
@@ -139,25 +145,65 @@ Scope {
                     onPressed: keys.forceActiveFocus()
                 }
 
-                // ── the title, with the on/off switch on its right ────────────
-                Item {
-                    id: top
+                // the tile behind it all (it grows and shrinks with the list)
+                Rectangle {
                     x: root.pad
                     y: root.pad
-                    width: root.listW
-                    height: Theme.px(30)
+                    width: root.tileW
+                    height: card.height - 2 * root.pad
+                    radius: Theme.px(16)
+                    color: root.tileColor
+                    antialiasing: true
+                }
+
+                // ── the icon and the title, with the on/off switch on the right ──
+                Item {
+                    id: top
+                    readonly property bool on: root.page === "wifi" ? wifiPage.hasDevice && wifiPage.w.enabled : btPage.on
+                    x: root.pad
+                    y: root.pad
+                    width: root.tileW
+                    height: root.headerH
+
+                    // white with a dark icon = on, grey with a white one = off (components/IslandTile.qml)
+                    Rectangle {
+                        id: topCircle
+                        x: root.inset
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: root.circleSize
+                        height: width
+                        radius: width / 2
+                        color: top.on ? Config.text : Config.frameColors.tileButton
+                        antialiasing: true
+
+                        Behavior on color {
+                            CAnim {}
+                        }
+
+                        Icon {
+                            x: Math.round((parent.width - width) / 2)
+                            y: Math.round((parent.height - height) / 2)
+                            size: root.page === "wifi" ? Theme.px(23) : Theme.px(22)      // as in the island's tiles
+                            name: root.page
+                            color: top.on ? Config.frameColors.background : Config.text
+                        }
+                    }
 
                     Txt {
-                        anchors.centerIn: parent
+                        anchors.left: topCircle.right
+                        anchors.leftMargin: Theme.px(12)
+                        anchors.verticalCenter: parent.verticalCenter
                         text: root.page === "wifi" ? "Wi-Fi" : "Bluetooth"
-                        font.pixelSize: Theme.px(24)
+                        font.pixelSize: Theme.px(21)
                         font.family: Theme.fontDisplay
-                        font.weight: Font.Medium
+                        font.weight: Font.DemiBold
                     }
 
                     Toggle {
                         anchors.right: parent.right
+                        anchors.rightMargin: root.inset
                         anchors.verticalCenter: parent.verticalCenter
+                        offColor: Config.frameColors.tileButton
                         visible: root.page === "wifi" ? wifiPage.hasDevice : btPage.ready
                         enabled: root.page === "wifi" ? wifiPage.hasDevice && wifiPage.w.hardwareEnabled : btPage.ready && !btPage.b.busy
                         checked: root.page === "wifi" ? wifiPage.hasDevice && wifiPage.w.enabled : btPage.on
@@ -170,13 +216,22 @@ Scope {
                     }
                 }
 
+                // the line under the title
+                Rectangle {
+                    x: root.pad + root.inset
+                    y: top.y + top.height
+                    width: root.tileW - 2 * root.inset
+                    height: 1
+                    color: root.lineColor
+                }
+
                 // ── the list of the page on screen ────────────────────────────
                 // its height glides when the list grows or shrinks (the card follows)
                 Item {
                     id: pages
                     x: root.pad
-                    y: top.y + top.height + Theme.px(16)
-                    width: root.listW + Theme.px(12)        // + the scroll bar beside the list
+                    y: top.y + top.height + 1
+                    width: root.tileW
                     height: Math.max(1, root.page === "wifi" ? wifiPage.wantH : btPage.wantH)
                     clip: true
 
@@ -191,7 +246,7 @@ Scope {
                     // ── Wi-Fi ─────────────────────────────────────────────────────────────
                     Item {
                         id: wifiPage
-                        width: root.listW
+                        width: root.tileW
                         height: wantH
                         visible: opacity > 0.01
                         opacity: root.page === "wifi" ? 1 : 0
@@ -210,23 +265,22 @@ Scope {
                         // room for the password field and an error line on top of the rows
                         readonly property real extraH: wifiPage.ready ? (w.askNet !== null ? Theme.px(46) : 0) + (w.errorNet !== null && w.errorText.length > 0 ? Theme.px(22) : 0) : 0
                         readonly property real listH: Math.min(wifiList.contentHeight, root.maxListH + extraH)
-                        readonly property real wantH: listH + (message.length > 0 ? Theme.px(34) : 0)
+                        readonly property real wantH: listH + (message.length > 0 ? root.rowH : 0)
 
                         ListView {
                             id: wifiList
                             x: 0
                             y: 0
-                            width: root.listW
+                            width: root.tileW
                             height: wifiPage.listH
                             clip: true
-                            spacing: root.rowGap
                             boundsBehavior: Flickable.StopAtBounds
                             model: wifiPage.nets
 
                             // the cable, when one is plugged in
                             header: Item {
                                 width: wifiList.width
-                                height: wifiPage.ready && wifiPage.w.wiredConnected ? root.rowH + root.rowGap : 0
+                                height: wifiPage.ready && wifiPage.w.wiredConnected ? root.rowH + (wifiPage.nets.length > 0 ? 1 : 0) : 0
                                 visible: height > 0
 
                                 ListRow {
@@ -238,18 +292,24 @@ Scope {
 
                                     // even-sized, so it sits exactly in the middle of the (even) badge
                                     Icon {
-                                        size: Theme.px(14)
+                                        size: Theme.px(16)
                                         x: Math.round((parent.width - width) / 2)
                                         y: Math.round((parent.height - height) / 2)
                                         name: "ethernet"
                                         color: wiredRow.glyphColor
                                     }
                                 }
+
+                                Line {
+                                    visible: wifiPage.nets.length > 0
+                                    anchors.bottom: parent.bottom
+                                }
                             }
 
                             delegate: Column {
                                 id: netItem
                                 required property var modelData
+                                required property int index
                                 readonly property var net: modelData
                                 readonly property var w: wifiPage.w
                                 readonly property bool asking: w.askNet === net
@@ -280,7 +340,7 @@ Scope {
 
                                     WifiIcon {
                                         anchors.centerIn: parent
-                                        size: Theme.px(15)
+                                        size: Theme.px(18)
                                         level: netItem.w.level(netItem.net.signalStrength)
                                         color: netRow.glyphColor
                                         dim: netRow.glyphDim
@@ -295,14 +355,12 @@ Scope {
 
                                     Rectangle {
                                         id: field
-                                        x: Theme.px(4)
-                                        y: Theme.px(6)
-                                        width: parent.width - joinBtn.width - Theme.px(14)
+                                        x: root.inset
+                                        y: Theme.px(2)
+                                        width: parent.width - joinBtn.width - 2 * root.inset - Theme.px(8)
                                         height: Theme.px(34)
                                         radius: Theme.px(10)
-                                        color: Config.frameColors.controlBackground
-                                        border.width: Theme.border
-                                        border.color: pass.activeFocus ? Config.frameColors.fieldFocusBorder : Config.frameColors.controlBackground
+                                        color: Config.frameColors.tileButton
 
                                         TextInput {
                                             id: pass
@@ -343,12 +401,12 @@ Scope {
                                     Rectangle {
                                         id: joinBtn
                                         anchors.right: parent.right
-                                        anchors.rightMargin: Theme.px(4)
+                                        anchors.rightMargin: root.inset
                                         y: field.y
-                                        width: joinText.implicitWidth + Theme.px(24)
+                                        width: Math.ceil(joinText.implicitWidth) + Theme.px(24)
                                         height: field.height
                                         radius: Theme.px(10)
-                                        color: pass.text.length > 0 ? Config.text : Config.frameColors.controlDisabled
+                                        color: pass.text.length > 0 ? Config.text : Config.frameColors.tileButton
                                         scale: joinArea.pressed ? 0.95 : 1
 
                                         Behavior on color {
@@ -378,11 +436,17 @@ Scope {
                                     width: parent.width
                                     height: netItem.failed ? Theme.px(22) : 0
                                     visible: netItem.failed
-                                    leftPadding: Theme.px(10)
+                                    // in line with the text in the password field, without one with the name
+                                    leftPadding: root.inset + Theme.px(12) + (netItem.asking ? 0 : root.circleSize)
+                                    rightPadding: root.inset
                                     text: netItem.failed ? netItem.w.errorText : ""
                                     font.pixelSize: Theme.fsTiny + 1
                                     color: Config.frameColors.warning
                                     elide: Text.ElideRight
+                                }
+
+                                Line {
+                                    visible: netItem.index < wifiPage.nets.length - 1
                                 }
                             }
                         }
@@ -404,7 +468,7 @@ Scope {
                     // ── Bluetooth ─────────────────────────────────────────────────────────
                     Item {
                         id: btPage
-                        width: root.listW
+                        width: root.tileW
                         height: wantH
                         visible: opacity > 0.01
                         opacity: root.page === "bluetooth" ? 1 : 0
@@ -422,22 +486,22 @@ Scope {
                         readonly property string message: b === null ? "Bluetooth needs Quickshell's Bluetooth module" : !b.available ? "No Bluetooth adapter (is bluetooth.service running?)" : !b.enabled ? "Bluetooth is off" : b.devices.length === 0 ? "Looking for devices…" : searching ? "Looking for new devices…" : ""
                         readonly property var devs: on ? b.devices : []
                         readonly property real listH: Math.min(btList.contentHeight, root.maxListH + (ready && b.errorDev !== null && b.errorText.length > 0 ? Theme.px(22) : 0))
-                        readonly property real wantH: listH + (message.length > 0 ? Theme.px(34) : 0)
+                        readonly property real wantH: listH + (message.length > 0 ? root.rowH : 0)
 
                         ListView {
                             id: btList
                             x: 0
                             y: 0
-                            width: root.listW
+                            width: root.tileW
                             height: btPage.listH
                             clip: true
-                            spacing: root.rowGap
                             boundsBehavior: Flickable.StopAtBounds
                             model: btPage.devs
 
                             delegate: Column {
                                 id: devItem
                                 required property var modelData
+                                required property int index
                                 readonly property var dev: modelData
                                 readonly property var b: btPage.b
                                 readonly property bool known: dev.paired || dev.bonded
@@ -462,7 +526,7 @@ Scope {
                                     // the kind of device (headphones, mouse …), else the Bluetooth sign
                                     Icon {
                                         anchors.centerIn: parent
-                                        size: devItem.glyph === "bluetooth" ? Theme.px(13) : Theme.px(15)
+                                        size: devItem.glyph === "bluetooth" ? Theme.px(16) : Theme.px(18)
                                         name: devItem.glyph
                                         color: devRow.glyphColor
                                     }
@@ -472,11 +536,16 @@ Scope {
                                     width: parent.width
                                     height: devItem.failed ? Theme.px(22) : 0
                                     visible: devItem.failed
-                                    leftPadding: Theme.px(10)
+                                    leftPadding: root.inset + root.circleSize + Theme.px(12)
+                                    rightPadding: root.inset
                                     text: devItem.failed ? devItem.b.errorText : ""
                                     font.pixelSize: Theme.fsTiny + 1
                                     color: Config.frameColors.warning
                                     elide: Text.ElideRight
+                                }
+
+                                Line {
+                                    visible: devItem.index < btPage.devs.length - 1
                                 }
                             }
                         }
@@ -499,12 +568,12 @@ Scope {
                 // ── Done ──────────────────────────────────────────────────────
                 Rectangle {
                     id: doneBtn
-                    x: root.pad
-                    y: pages.y + pages.height + Theme.px(18)
-                    width: root.listW
+                    x: root.pad + root.inset
+                    y: pages.y + pages.height + Theme.px(8)
+                    width: root.tileW - 2 * root.inset
                     height: Theme.px(38)
                     radius: Theme.px(14)
-                    color: doneArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground
+                    color: doneArea.containsMouse ? Config.frameColors.tileButtonHover : Config.frameColors.tileButton
                     scale: doneArea.pressed ? 0.97 : 1
 
                     Behavior on color {
@@ -550,17 +619,22 @@ Scope {
         readonly property bool hovered: rowArea.containsMouse || sideArea.containsMouse
         // the icon's colours: dark on the white badge, white on the grey one
         readonly property color glyphColor: highlighted ? Config.frameColors.background : Config.text
-        readonly property color glyphDim: highlighted ? Qt.rgba(0, 0, 0, 0.3) : Config.frameColors.inactive
+        readonly property color glyphDim: highlighted ? Qt.rgba(0, 0, 0, 0.3) : Config.frameColors.tileDim
         signal clicked
         signal sideClicked
 
         width: parent ? parent.width : 0
         height: root.rowH
 
+        // a rounded highlight under the pointer, a little away from the lines and the tile's sides
         Rectangle {
-            anchors.fill: parent
-            radius: Theme.px(10)
-            color: Config.frameColors.cardBackground
+            x: Theme.px(6)
+            y: Theme.px(2)
+            width: parent.width - 2 * x
+            height: parent.height - 2 * y
+            radius: Theme.px(12)
+            color: Config.frameColors.tileHover
+            antialiasing: true
             opacity: row.hovered ? 1 : 0
 
             Behavior on opacity {
@@ -573,12 +647,12 @@ Scope {
         // the round badge the icon sits on: white when connected, else grey
         Rectangle {
             id: badge
-            x: Theme.px(6)
-            width: Theme.px(26)
+            x: root.inset
+            width: root.circleSize
             height: width
             y: Math.round((parent.height - height) / 2)
             radius: width / 2
-            color: row.highlighted ? Config.text : Config.frameColors.controlBackground
+            color: row.highlighted ? Config.text : Config.frameColors.tileButton
             antialiasing: true
 
             Behavior on color {
@@ -596,7 +670,7 @@ Scope {
         Txt {
             id: nameText
             anchors.left: iconSlot.right
-            anchors.leftMargin: Theme.px(10)
+            anchors.leftMargin: Theme.px(12)
             anchors.right: side.left
             anchors.rightMargin: Theme.px(8)
             anchors.verticalCenter: parent.verticalCenter
@@ -604,6 +678,7 @@ Scope {
             textFormat: Text.PlainText
             elide: Text.ElideRight
             font.pixelSize: Theme.px(15)
+            font.weight: Font.Medium
             color: Config.text
         }
 
@@ -611,7 +686,7 @@ Scope {
         Item {
             id: side
             anchors.right: parent.right
-            anchors.rightMargin: Theme.px(10)
+            anchors.rightMargin: root.inset
             height: parent.height
             width: Math.max(statusText.visible ? statusText.implicitWidth : 0, lock.visible ? lock.width : 0, sideText.visible ? sideText.implicitWidth : 0)
 
@@ -661,7 +736,7 @@ Scope {
             id: sideArea
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: sideText.implicitWidth + Theme.px(20)
+            width: sideText.implicitWidth + 2 * root.inset
             height: parent.height
             enabled: row.sideAction.length > 0 && row.hovered
             hoverEnabled: true
@@ -670,12 +745,23 @@ Scope {
         }
     }
 
+    // the thin line between two rows
+    component Line: Rectangle {
+        x: root.inset
+        width: root.tileW - 2 * root.inset
+        height: 1
+        color: root.lineColor
+    }
+
     // a grey line of text: "Wi-Fi is off", "Looking for networks…"
     component Note: Txt {
         x: 0
-        width: root.listW
-        height: Theme.px(34)
+        width: root.tileW
+        leftPadding: root.inset
+        rightPadding: root.inset
+        height: root.rowH
         horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
         wrapMode: Text.WordWrap
         font.pixelSize: Theme.fsSmall
         color: Config.frameColors.textSecondary
@@ -693,11 +779,11 @@ Scope {
         gradient: Gradient {
             GradientStop {
                 position: 0
-                color: Qt.rgba(Config.frameSurface.r, Config.frameSurface.g, Config.frameSurface.b, 0)
+                color: Qt.rgba(root.tileColor.r, root.tileColor.g, root.tileColor.b, 0)
             }
             GradientStop {
                 position: 1
-                color: Config.frameSurface
+                color: root.tileColor
             }
         }
 
@@ -708,11 +794,11 @@ Scope {
         }
     }
 
-    // a thin bar in the right margin showing where you are in a long list
+    // a thin bar at the right edge of the tile showing where you are in a long list
     component ListScrollBar: Rectangle {
         required property ListView list
         readonly property bool overflows: list.contentHeight > list.height + 1
-        x: list.x + list.width + Theme.px(5)
+        x: list.x + list.width - Theme.px(5)
         y: list.y + Math.max(0, list.visibleArea.yPosition) * list.height
         width: Theme.px(3)
         height: Math.min(list.visibleArea.heightRatio, 1 - Math.max(0, list.visibleArea.yPosition)) * list.height

@@ -1475,6 +1475,17 @@ Item {
                     anchors.fill: parent
                 }
 
+                // the tile behind it all: the same air on every side, as in the panels
+                Rectangle {
+                    x: Theme.px(10)
+                    y: Theme.px(10)
+                    width: askBox.width - 2 * x
+                    height: askBox.height - 2 * y
+                    radius: Theme.px(16)
+                    color: Config.frameColors.cardBackground
+                    antialiasing: true
+                }
+
                 Column {
                     id: askColumn
                     x: askBox.pad
@@ -1520,7 +1531,7 @@ Item {
                                 width: (parent.width - parent.spacing) / 2
                                 height: Theme.px(38)
                                 radius: Theme.px(14)
-                                color: primary ? Config.frameColors.text : (askArea.containsMouse ? Config.frameColors.controlHover : Config.frameColors.controlBackground)
+                                color: primary ? Config.frameColors.text : (askArea.containsMouse ? Config.frameColors.tileButtonHover : Config.frameColors.tileButton)
                                 scale: askArea.pressed ? 0.97 : 1
                                 Behavior on color {
                                     ColorAnimation {

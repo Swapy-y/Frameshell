@@ -8,7 +8,7 @@ import qs.components
 //  AuthDialog.qml - the password dialog for apps that need admin rights
 //  (pkexec, saving a system file, installing software). It is drawn like the
 //  launcher: a black card that grows out of the island
-//  (components/IslandSheet.qml), with only "Authentication required" (no icon,
+//  (components/IslandSheet.qml), all of it on a rounded tile, with only "Authentication required" (no icon,
 //  like the other pop-ups) and the password field - no buttons (the password
 //  is asked for the account polkit picks).
 //
@@ -153,6 +153,17 @@ Scope {
                     onPressed: input.forceActiveFocus()
                 }
 
+                // the tile behind it all: the same air on every side, as in the panels
+                Rectangle {
+                    x: Theme.px(10)
+                    y: Theme.px(10)
+                    width: card.width - 2 * x
+                    height: card.height - 2 * y
+                    radius: Theme.px(16)
+                    color: Config.frameColors.cardBackground
+                    antialiasing: true
+                }
+
                 Column {
                     id: column
                     x: card.pad
@@ -183,7 +194,7 @@ Scope {
                         width: parent.width
                         height: Theme.px(40)
                         radius: Theme.px(12)
-                        color: Config.frameColors.controlBackground
+                        color: Config.frameColors.tileButton
 
                         TextInput {
                             id: input

@@ -249,6 +249,8 @@ Scope {
     readonly property string startMode: Quickshell.env("FRAME_LOCK_START") || (Quickshell.env("FRAME_LOCK_INSTANT") === "1" ? "now" : "lock")
 
     Component.onCompleted: {
+        // the same greys in every colour theme, like the login screen (Config.frameBase)
+        Config.plainFrame = true;
         probe.running = true;
         if (startMode !== "idle")
             lockScreen(startMode === "now");

@@ -152,10 +152,10 @@ Panel {
     readonly property real tileW: Theme.clipW - Theme.edge - 2 * pad
     readonly property real inset: Theme.px(12)          // the text and the lines, from the tile's sides
     readonly property real hoverGap: Theme.px(4)        // an entry's highlight, from the lines and the tile's sides
-    readonly property color lineColor: "#242424"        // as the power menu's
-    readonly property color buttonColor: "#242424"      // as the circles in the island's tiles
-    readonly property color fieldColor: "#161616"       // the search field (as the calendar's fields)
-    readonly property color hoverColor: "#121212"       // the entry under the pointer (as the power menu's)
+    readonly property color lineColor: Config.frameColors.tileButton     // as the power menu's
+    readonly property color buttonColor: Config.frameColors.tileButton   // as the circles in the island's tiles
+    readonly property color fieldColor: Config.frameColors.tileField    // the search field (as the calendar's fields)
+    readonly property color hoverColor: Config.frameColors.tileHover    // the entry under the pointer (as the power menu's)
 
     // the title row, the tile's first: the button in its middle, then a line
     readonly property real headerPad: Theme.px(9)

@@ -1026,6 +1026,17 @@ Rectangle {
                     anchors.fill: parent
                 }
 
+                // the tile behind it all: the same air on every side, as in the panels
+                Rectangle {
+                    x: 10
+                    y: 10
+                    width: askBox.width - 2 * x
+                    height: askBox.height - 2 * y
+                    radius: 16
+                    color: "#070707"
+                    antialiasing: true
+                }
+
                 Column {
                     id: askColumn
                     x: askBox.pad
@@ -1074,7 +1085,7 @@ Rectangle {
                                 height: 38
                                 radius: 14
                                 // the shell's frame colours: a white button, a dark one
-                                color: primary ? container.textColor : (askArea.containsMouse ? "#0c0c0c" : "#070707")
+                                color: primary ? container.textColor : (askArea.containsMouse ? "#2e2e2e" : "#242424")
                                 scale: askArea.pressed ? 0.97 : 1
                                 Behavior on color { ColorAnimation { duration: 110 } }
                                 Behavior on scale { NumberAnimation { duration: 110 } }

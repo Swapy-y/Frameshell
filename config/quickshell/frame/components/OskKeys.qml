@@ -38,7 +38,7 @@ Item {
     property color textColor: Config.frameColors.text
     property color keyColor: Config.frameColors.controlBackground
     property color keyHover: Config.frameColors.controlHover
-    property color keyDown: Config.frameColors.inactive
+    property color keyDown: Config.frameColors.tileTrack
     property color inkOnColor: Config.frameColors.background      // the label on a white key
     property string fontFamily: Theme.font
 

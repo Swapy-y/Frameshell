@@ -28,8 +28,8 @@ Item {
     property string title: ""
     property string status: ""
 
-    property color tileColor: "#070707"
-    property color activeColor: "#121212"
+    property color tileColor: Config.frameColors.cardBackground
+    property color activeColor: Config.frameColors.tileHover
     property real radius: Theme.px(16)
     property real headHeight: height
     property real circle: Theme.px(32)
@@ -66,7 +66,7 @@ Item {
         width: root.circle
         height: width
         radius: width / 2
-        color: root.on ? Config.text : "#242424"
+        color: root.on ? Config.text : Config.frameColors.tileButton
         antialiasing: true
 
         Behavior on color {

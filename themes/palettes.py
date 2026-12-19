@@ -24,10 +24,11 @@ CONFIG = os.path.join(ROOT, 'config', 'quickshell', 'frame', 'Config.qml')
 HANDMADE = ('Default', 'Noir')
 
 # the colours a theme's own palette has besides the shell's: success (green), links,
-# visited links - from each theme's published palette
+# visited links - from each theme's published palette. ACCENT: the GTK and Qt apps' accent,
+# where it is not the shell's slider colour
 EXTRA = {
-    'Catppuccin Mocha': dict(GREEN='#a6e3a1', LINK='#89b4fa', VISITED='#b4befe'),   # Green, Blue, Lavender
-    'Everblush': dict(GREEN='#8ccf7e', LINK='#67b0e8', VISITED='#c47fd5'),
+    'Catppuccin Mocha': dict(GREEN='#a6e3a1', LINK='#89b4fa', VISITED='#b4befe', ACCENT='#89b4fa'),   # Green, Blue, Lavender
+    'Everblush': dict(GREEN='#8ccf7e', LINK='#67b0e8', VISITED='#c47fd5', ACCENT='#67b0e8'),
     'Everforest': dict(GREEN='#a7c080', LINK='#7fbbb3', VISITED='#d699b6'),
     'Rose Pine': dict(GREEN='#9ccfd8', LINK='#c4a7e7', VISITED='#ebbcba'),          # Foam, Iris, Rose
     'Gruvbox': dict(GREEN='#a9b665', LINK='#7daea3', VISITED='#d3869b'),            # Gruvbox Material
@@ -98,11 +99,13 @@ def base(name):
     e = EXTRA.get(name)
     if e is None:
         raise SystemExit('palettes.py: no EXTRA colours for the theme "%s"' % name)
+    e = dict(e)
+    accent = e.pop('ACCENT', t['sliderFill'])
     bg, card = t['background'], t['cardBackground']
     return dict(
         BG=bg, CARD=card, CTRL=t['controlBackground'], HOVER=t['controlHover'],
         STEP=t['controlDisabled'], BORDER=t['border'], TEXT=t['text'], TEXT2=t['textSecondary'],
-        TEXT3=t['textTertiary'], SEL=t['selectionBackground'], ACCENT=t['sliderFill'],
+        TEXT3=t['textTertiary'], SEL=t['selectionBackground'], ACCENT=accent,
         RED=t['warning'], YELLOW=t['batteryCharging'], ACTIVE=t['windowBorderActive'],
         SIDEBAR=mix(bg, card, 0.625), SIDEBAR2=mix(bg, card, 0.25),
         DARK=mix(bg, '#000000', 0.42), **e)

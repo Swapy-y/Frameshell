@@ -1,11 +1,10 @@
 import QtQuick
-import Quickshell
 import qs
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  AppRow.qml - One row of the app switcher / app launcher: the app's icon and
-//  name. The selected row: a grey card and a white name; the others: a grey
-//  name (a faint card under the pointer).
+//  name, on the pop-up's rounded tile. The selected row: a lighter card and a white
+//  name; the others: a grey name (a faint card under the pointer).
 //
 //    name, icon   what to show           selected   highlighted by the keyboard
 //    faded        a minimized window (the app switcher): its icon and name faded,
@@ -17,8 +16,8 @@ import qs
 Item {
     id: root
 
-    // the frame's colours inside the frame (Overlay.qml), else the theme's (Config.paletteFor)
-    readonly property var pal: Config.paletteFor(QsWindow.window)
+    // the tile's colours (both pop-ups are part of the island)
+    readonly property var pal: Config.frameColors
 
     property string name: ""
     property string icon: ""
@@ -28,6 +27,8 @@ Item {
     property real fontSize: Theme.pop(17)
     property string detail: ""                  // smaller text under the name ("" = none)
     property real detailSize: Theme.pop(13)
+    property real sidePad: Theme.pop(10)        // from the card's sides to the icon and the text
+    property real iconGap: Theme.pop(14)        // between the icon and the name
 
     signal clicked
 
@@ -43,17 +44,24 @@ Item {
     // highlight
     Rectangle {
         anchors.fill: parent
-        radius: Theme.pop(14)
-        color: root.selected ? root.pal.controlBackground : (area.containsMouse ? root.pal.cardBackground : "transparent")
+        radius: Theme.px(12)
+        color: root.selected ? root.pal.tileButton : root.pal.tileHover
+        opacity: root.selected || area.containsMouse ? 1 : 0
+        antialiasing: true
 
         Behavior on color {
             CAnim {}
+        }
+        Behavior on opacity {
+            Anim {
+                duration: Theme.durFast
+            }
         }
     }
 
     AppIcon {
         id: appIcon
-        x: Theme.pop(13)
+        x: root.sidePad
         y: Math.round((parent.height - height) / 2)
         size: root.iconSize
         source: root.icon
@@ -69,9 +77,9 @@ Item {
 
     Txt {
         id: nameText
-        x: appIcon.x + appIcon.width + Theme.pop(16)
+        x: appIcon.x + appIcon.width + root.iconGap
         y: Math.round((parent.height - root.textBlockH) / 2)
-        width: parent.width - x - Theme.pop(16)
+        width: parent.width - x - root.sidePad - Theme.pop(4)
         text: root.name
         font.pixelSize: root.fontSize
         font.weight: Font.Medium

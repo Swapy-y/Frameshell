@@ -10,7 +10,8 @@ import "../components/search.js" as Search
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  Launcher.qml - app launcher: the island grows into it - a search field on
-//  top, the apps under it (components/IslandSheet.qml).
+//  top, a thin line, the apps under it, all on one rounded dark tile like the
+//  panels' (components/IslandSheet.qml).
 //
 //  Open it with Super+R (hyprland.lua calls it through IPC):
 //    qs -c frame ipc call launcher toggle | open | close
@@ -203,21 +204,23 @@ Scope {
 
                 // (a little more compact than the switcher)
                 readonly property real rowH: Theme.pop(47)
-                readonly property real rowGap: Theme.pop(4)        // between two rows
-                readonly property real pad: Theme.pop(12)          // the sides and the bottom
-                readonly property real padTop: Theme.pop(9)        // above the search field (under the frame)
-                readonly property real searchH: Theme.pop(40)
-                readonly property real gap: Theme.pop(9)           // search field - first row
+                readonly property real rowGap: Theme.pop(2)        // between two rows
+                readonly property real pad: Theme.px(10)           // round the tile
+                readonly property real rowPad: Theme.px(6)         // from the tile's sides and the line to the rows' cards
+                readonly property real iconSize: Theme.pop(29)
+                readonly property real inset: rowPad + Theme.pop(10)               // ... to the icons and the line (AppRow's sidePad)
+                readonly property real textX: inset + iconSize + Theme.pop(14)     // ... to the names and the search's text
+                readonly property real searchH: Theme.pop(50)
                 readonly property real emptyH: Theme.pop(47)       // "No apps found"
                 function listHeight(rows) {
                     return rows > 0 ? rows * rowH + (rows - 1) * rowGap : emptyH;
                 }
                 readonly property int shownRows: Math.min(root.results.length, Config.launcherMaxRows)
-                readonly property real listTop: sheet.contentTop + padTop + searchH + gap
+                readonly property real listTop: sheet.contentTop + pad + searchH + 1 + rowPad
 
                 open: root.open
                 sheetW: Theme.pop(500)
-                sheetH: listTop + listHeight(shownRows) + pad
+                sheetH: listTop + listHeight(shownRows) + rowPad + pad
 
                 // it grows / shrinks with the number of results - while it is open
                 // (opening, it is at once as tall as the empty search makes it: the last
@@ -230,16 +233,24 @@ Scope {
                     }
                 }
 
-                // ── search field ──────────────────────────────────────────
+                // the tile behind it all (it grows and shrinks with the results)
                 Rectangle {
+                    x: sheet.pad
+                    y: sheet.contentTop + sheet.pad
+                    width: parent.width - 2 * sheet.pad
+                    height: Math.max(0, parent.height - y - sheet.pad)
+                    radius: Theme.px(16)
+                    color: Config.frameColors.cardBackground
+                    antialiasing: true
+                }
+
+                // ── search field: no background of its own, straight on the tile ──
+                Item {
                     id: searchBar
                     x: sheet.pad
-                    y: sheet.contentTop + sheet.padTop
+                    y: sheet.contentTop + sheet.pad
                     width: parent.width - 2 * sheet.pad
                     height: sheet.searchH
-                    radius: height / 2
-                    // no background of its own: the panel's black
-                    color: Config.frameColors.background
 
                     // the whole field: the text cursor, and a click puts the cursor in it (the text
                     // itself handles its own clicks)
@@ -249,19 +260,29 @@ Scope {
                         onClicked: input.forceActiveFocus()
                     }
 
-                    Icon {
-                        id: magnifier
-                        x: Theme.pop(14)
+                    // the magnifier on a circle (as the clipboard's), as big as the apps' icons under it
+                    Rectangle {
+                        x: sheet.inset
                         y: Math.round((parent.height - height) / 2)
-                        size: Theme.pop(16)
-                        name: "search"
-                        color: Config.frameColors.textSecondary
+                        width: sheet.iconSize
+                        height: width
+                        radius: width / 2
+                        color: Config.frameColors.tileButton
+                        antialiasing: true
+
+                        Icon {
+                            x: (parent.width - width) / 2
+                            y: (parent.height - height) / 2
+                            size: Theme.pop(15)
+                            name: "search"
+                            color: Config.text
+                        }
                     }
 
                     TextInput {
                         id: input
                         anchors.fill: parent
-                        anchors.leftMargin: magnifier.x + magnifier.width + Theme.pop(10)
+                        anchors.leftMargin: sheet.textX
                         anchors.rightMargin: Theme.pop(16)
                         verticalAlignment: TextInput.AlignVCenter
                         color: Config.text
@@ -317,15 +338,24 @@ Scope {
                     }
                 }
 
+                // the line under it
+                Rectangle {
+                    x: sheet.pad + sheet.inset
+                    y: searchBar.y + searchBar.height
+                    width: parent.width - 2 * x
+                    height: 1
+                    color: Config.frameColors.tileButton        // as the clipboard's and the power menu's
+                }
+
                 // ── results ───────────────────────────────────────────────
                 ListView {
                     id: list
-                    x: sheet.pad
+                    x: sheet.pad + sheet.rowPad
                     y: sheet.listTop
-                    width: parent.width - 2 * sheet.pad
+                    width: parent.width - 2 * x
                     // no taller than the sheet is right now: while it grows (the search
                     // emptied) the rows come into view with it, never below it
-                    height: Math.max(0, Math.min(sheet.listHeight(sheet.shownRows), parent.height - y - sheet.pad))
+                    height: Math.max(0, Math.min(sheet.listHeight(sheet.shownRows), parent.height - y - sheet.rowPad - sheet.pad))
                     interactive: root.results.length > Config.launcherMaxRows     // wheel / drag scrolling
                     clip: true
                     spacing: sheet.rowGap
@@ -345,7 +375,7 @@ Scope {
                         height: sheet.rowH
                         name: modelData.name
                         icon: IconPacks.path(modelData.entry.icon)
-                        iconSize: Theme.pop(29)
+                        iconSize: sheet.iconSize
                         fontSize: Theme.pop(16)
                         selected: index === root.index
                         onClicked: root.launch(modelData)
@@ -359,6 +389,7 @@ Scope {
                     width: parent.width - 2 * sheet.pad
                     height: sheet.emptyH
                     horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                     text: "No apps found"
                     color: Config.frameColors.textSecondary
                     font.pixelSize: Theme.pop(16)

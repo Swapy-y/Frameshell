@@ -23,8 +23,8 @@ import qs.components
 //  (frameshell_switcher). So does a click anywhere outside it (SUPER held: Hyprland's
 //  SUPER + drag is off meanwhile).
 //
-//  The island grows into it (components/IslandSheet.qml): its clock row becomes
-//  the title, the apps come out under it. It fits its content: with 2 open apps
+//  The island grows into it (components/IslandSheet.qml): the title, a thin line and
+//  the apps under it, all on one rounded dark tile, like the launcher. It fits its content: with 2 open apps
 //  it shows 2 rows, with more than Config.switcherMaxRows the list scrolls (Space,
 //  Tab, arrow keys or the mouse wheel). Its width follows the longest app name.
 //  Each row also has its window's title under the name - unless "Less app switcher
@@ -145,12 +145,12 @@ Scope {
         return windowInfo ? Apps.windowDetail(t, Apps.info(t).name) : "";
     }
 
-    // geometry: the launcher's rows and sides; the title sits where the island's clock is
+    // geometry: the launcher's tile, rows and sides
     // (the rows a little taller with the window info under the names)
-    readonly property real rowH: Theme.pop(windowInfo ? 58 : 52)
-    readonly property real rowGap: Theme.pop(4)
-    readonly property real pad: Theme.pop(14)          // the sides and the bottom
-    readonly property real gap: Theme.pop(6)           // title row - first row
+    readonly property real rowH: Theme.pop(windowInfo ? 56 : 50)
+    readonly property real rowGap: Theme.pop(2)
+    readonly property real pad: Theme.px(10)           // round the tile
+    readonly property real rowPad: Theme.px(6)         // from the tile's sides to the rows' cards
     readonly property real minW: Theme.pop(420)
     readonly property real maxW: Theme.pop(620)        // the launcher's width
     function listHeight(rows) {
@@ -179,12 +179,12 @@ Scope {
             if (windowInfo)
                 longest = Math.max(longest, fmDetail.advanceWidth(detailOf(items[i])));
         }
-        return Math.min(maxW, Math.max(minW, Math.ceil(2 * pad + Theme.pop(13 + 32 + 16 + 16) + longest)));
+        return Math.min(maxW, Math.max(minW, Math.ceil(2 * (pad + rowPad) + Theme.pop(10 + 32 + 14 + 14) + longest)));
     }
     readonly property real shownRows: Math.max(1, Math.min(items.length, Config.switcherMaxRows))
 
-    // The island grows into it (components/IslandSheet.qml): its clock row becomes the
-    // title, the open apps come out under it, and it shrinks back into the notch. In its
+    // The island grows into it (components/IslandSheet.qml): the title and the open apps
+    // on their tile, and it shrinks back into the notch. In its
     // own window above everything (it also opens over a fullscreen app), with the
     // island's colours (framePalette).
     Variants {
@@ -263,29 +263,50 @@ Scope {
             IslandSheet {
                 id: sheet
 
-                // the title's row: the island's clock row (what you see of the closed notch)
-                readonly property real titleRowH: Theme.notchH - Theme.notchShift
-                readonly property real titleY: Theme.notchH / 2 - Theme.notchShift
-                readonly property real listTop: titleRowH + root.gap
+                // the title's row, the tile's first; under it the line
+                readonly property real titleRowH: Theme.pop(46)
+                readonly property real listTop: contentTop + root.pad + titleRowH + 1 + root.rowPad
 
                 open: root.open
                 sheetW: root.wantedW
-                sheetH: listTop + root.listHeight(root.shownRows) + root.pad
+                sheetH: listTop + root.listHeight(root.shownRows) + root.rowPad + root.pad
 
-                // the title, where the island's clock is
+                // the tile behind it all
+                Rectangle {
+                    id: tile
+                    x: root.pad
+                    y: sheet.contentTop + root.pad
+                    width: parent.width - 2 * root.pad
+                    height: Math.max(0, parent.height - y - root.pad)
+                    radius: Theme.px(16)
+                    color: Config.frameColors.cardBackground
+                    antialiasing: true
+                }
+
+                // the title, as the clipboard's
                 Txt {
                     x: Math.round((parent.width - width) / 2)
-                    y: Math.round(sheet.titleY - height / 2)
+                    y: tile.y + Math.round((sheet.titleRowH - height) / 2)
                     text: "Switch app"
-                    font.pixelSize: Theme.fsClock
+                    font.pixelSize: Theme.pop(21)
+                    font.family: Theme.fontDisplay
                     font.weight: Font.DemiBold
+                }
+
+                // the line under it, from the icons on (as the launcher's)
+                Rectangle {
+                    x: root.pad + root.rowPad + Theme.pop(10)
+                    y: tile.y + sheet.titleRowH
+                    width: parent.width - 2 * x
+                    height: 1
+                    color: Config.frameColors.tileButton
                 }
 
                 ListView {
                     id: list
-                    x: root.pad
+                    x: root.pad + root.rowPad
                     y: sheet.listTop
-                    width: parent.width - 2 * root.pad
+                    width: parent.width - 2 * x
                     height: root.listHeight(root.shownRows)
                     interactive: root.items.length > Config.switcherMaxRows     // wheel / drag scrolling
                     clip: true

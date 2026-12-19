@@ -26,7 +26,7 @@ import qs.components
 //  The island grows into it (components/IslandSheet.qml): the title, a thin line and
 //  the apps under it, all on one rounded dark tile, like the launcher. It fits its content: with 2 open apps
 //  it shows 2 rows, with more than Config.switcherMaxRows the list scrolls (Space,
-//  Tab, arrow keys or the mouse wheel). Its width follows the longest app name.
+//  Tab, arrow keys or the mouse wheel). It is always 420 px wide.
 //  Each row also has its window's title under the name - unless "Less app switcher
 //  info" is on (Config.lessSwitcherInfo, the Settings app's Appearance page).
 // ═══════════════════════════════════════════════════════════════════════════
@@ -151,36 +151,11 @@ Scope {
     readonly property real rowGap: Theme.pop(2)
     readonly property real pad: Theme.px(10)           // round the tile
     readonly property real rowPad: Theme.px(6)         // from the tile's sides to the rows' cards
-    readonly property real minW: Theme.pop(420)
-    readonly property real maxW: Theme.pop(620)        // the launcher's width
+    readonly property real sheetW: Theme.pop(420)      // a longer name or window title is cut off with "…"
     function listHeight(rows) {
         return rows * rowH + (rows - 1) * rowGap;
     }
 
-    FontMetrics {
-        id: fm
-        font.family: Theme.font
-        font.pixelSize: Theme.pop(17)
-        font.weight: Font.Medium
-    }
-    FontMetrics {
-        id: fmDetail
-        font.family: Theme.font
-        font.pixelSize: Theme.pop(13)
-        font.weight: Font.Normal
-    }
-
-    // width: icon + longest name (or window title under it) + paddings (as AppRow lays them
-    // out); a long title is cut off with "…" at the launcher's width
-    readonly property real wantedW: {
-        let longest = 0;
-        for (let i = 0; i < items.length; i++) {
-            longest = Math.max(longest, fm.advanceWidth(Apps.info(items[i]).name));
-            if (windowInfo)
-                longest = Math.max(longest, fmDetail.advanceWidth(detailOf(items[i])));
-        }
-        return Math.min(maxW, Math.max(minW, Math.ceil(2 * (pad + rowPad) + Theme.pop(10 + 32 + 14 + 14) + longest)));
-    }
     readonly property real shownRows: Math.max(1, Math.min(items.length, Config.switcherMaxRows))
 
     // The island grows into it (components/IslandSheet.qml): the title and the open apps
@@ -268,7 +243,7 @@ Scope {
                 readonly property real listTop: contentTop + root.pad + titleRowH + 1 + root.rowPad
 
                 open: root.open
-                sheetW: root.wantedW
+                sheetW: root.sheetW
                 sheetH: listTop + root.listHeight(root.shownRows) + root.rowPad + root.pad
 
                 // the tile behind it all

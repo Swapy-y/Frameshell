@@ -1043,7 +1043,7 @@ Item {
 
             // ── notifications (right) ─────────────────────────────────────────
             // One tile as tall as the two on the left. On top the bell: white with "On", or grey
-            // and struck out with "Off" ("Do not disturb": no cards). Under it, either way, the
+            // and struck out with "Off" ("Do not disturb": no cards). Under it and a thin line, either way, the
             // latest notification (services/Notifs.qml, also one that came while they were off):
             // the app, how long ago, and its title. A click on the bell's row switches; one on
             // the latest notification does what a click on its card does
@@ -1073,10 +1073,20 @@ Item {
                     return m < 1 ? "now" : m < 60 ? m + "m" : m < 1440 ? Math.floor(m / 60) + "h" : Math.floor(m / 1440) + "d";
                 }
 
+                // the line between the two, as wide as the latest notification's text
+                Rectangle {
+                    id: bellLine
+                    x: latestCol.x
+                    y: root.tileH + Theme.px(2)
+                    width: latestCol.width
+                    height: 1
+                    color: Config.frameColors.tileButton        // as the other panels' lines
+                }
+
                 Column {
                     id: latestCol
                     x: Theme.px(14)
-                    y: Math.round(root.tileH + (root.tilesH - root.tileH - height) / 2) - Theme.px(1)
+                    y: Math.round(root.tileH + 1 + (root.tilesH - root.tileH - 1 - height) / 2) - Theme.px(1)
                     width: bellTile.width - 2 * x
                     opacity: latestArea.pressed && Notifs.latestOpens ? 0.6 : 1
 
@@ -1113,10 +1123,10 @@ Item {
                     }
                 }
 
-                // everything under the bell's row (a click here never switches)
+                // everything under the line (a click here never switches)
                 MouseArea {
                     id: latestArea
-                    y: bellTile.headHeight
+                    y: bellLine.y
                     width: bellTile.width
                     height: Math.max(0, bellTile.height - y)
                     hoverEnabled: true

@@ -29,10 +29,6 @@ Item {
     property real fullH: 200
     property real radius: 31                // rounded corners and ears (the shell's panelRadius)
     property color fillColor: "black"
-    property real tilePad: 10               // the rounded tile behind the content: from the edges
-    property real tileUnder: blockH          // ... and the room under it (the block's)
-    property real tileRadius: 16
-    property color tileColor: "#070707"
     property bool expanded: false           // the whole panel is open
     readonly property bool blockPressed: blockMouse.pressed
     default property alias content: menuBody.data   // the panel's content (fullW x fullH)
@@ -132,38 +128,13 @@ Item {
             id: menuHover
         }
 
-        // the tile grows with the panel, and the black round it from nothing to tilePad as it
-        // fades in: at first the tile fills the panel, with its corners
-        Rectangle {
-            id: tile
-            readonly property real pad: panel.tilePad * opacity
-            readonly property real round: panel.radius + (panel.tileRadius - panel.radius) * opacity
-            x: pad
-            y: pad
-            width: Math.max(0, panel.mw - 2 * pad)
-            height: Math.max(0, panel.mh - pad - panel.tileUnder)
-            radius: Math.min(round, width / 2, height / 2)
-            color: panel.tileColor
-            antialiasing: true
-            opacity: menuBody.opacity
-        }
-        // what is on it keeps its place, and is cut off tilePad from the panel's edge (there a
-        // square corner still lies inside the round one)
         Item {
-            x: panel.tilePad
-            y: panel.tilePad
-            width: Math.max(0, panel.mw - 2 * panel.tilePad)
-            height: Math.max(0, panel.mh - panel.tilePad - panel.tileUnder)
-            clip: true
-
-            Item {
-                id: menuBody
-                width: panel.fullW
-                height: panel.fullH
-                x: (panel.rightCorner ? panel.mw - width : 0) - panel.tilePad
-                y: panel.mh - height - panel.tilePad
-                opacity: Math.max(0, Math.min(1, (panel.pm - 0.3) / 0.7))
-            }
+            id: menuBody
+            width: panel.fullW
+            height: panel.fullH
+            x: panel.rightCorner ? parent.width - width : 0
+            y: parent.height - height
+            opacity: Math.max(0, Math.min(1, (panel.pm - 0.3) / 0.7))
         }
     }
 

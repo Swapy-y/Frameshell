@@ -35,8 +35,8 @@ and the login logic. The layout is new:
              in SDDM's GreeterEnvironment, set by install.sh)
   no blur    the wallpaper stays sharp, a little darker at the top and the
              bottom; no battery or other status icons
-  black      the field, the buttons and the menus are solid black, their content on
-             rounded dark tiles like the shell's panels'
+  black      the field, the buttons and the menus are solid black, the menus' rows and the
+             keyboard's keys on rounded dark tiles like the shell's panels'
   Esc        closes a menu, else empties and hides the field; Enter logs in
 Files:
   Main.qml                  the screen

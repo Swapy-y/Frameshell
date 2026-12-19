@@ -31,6 +31,7 @@
  */
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Shapes
 import "components"
 import "components/shapes.js" as Shapes
@@ -452,8 +453,8 @@ Rectangle {
     Item {
         id: fieldBox
         readonly property int bodyW: 300
-        readonly property int bodyH: 60
-        readonly property int pad: 10                  // round the tiles: the password's and the keys'
+        readonly property int bodyH: 46
+        readonly property int pad: 10                  // round the keys' tile
         readonly property real radius: container.panelRadius   // top corners and ears alike (the shell's), shrunk to fit below
         readonly property bool shown: container.uiReady && (container.fieldShown || passwordField.text.length > 0
                                                            || container.isLoggingIn || container.failed || kbOpen)
@@ -545,53 +546,42 @@ Rectangle {
             width: fieldBox.fw
             height: fieldBox.fh
             clip: true
-
-            // the keys' tile on top, the password's under it. They grow with the notch, and the
-            // black round them from nothing to `pad` as they fade in: at first they fill it, with
-            // its corners.
-            // What is on them keeps its place, and is cut off `pad` from the notch's edge
-            Rectangle {
-                id: keysTile
-                readonly property real pad: fieldBox.pad * opacity
-                readonly property real round: fieldBox.radius + (16 - fieldBox.radius) * opacity
-                x: pad
-                y: pad
-                width: Math.max(0, fieldBox.fw - 2 * pad)
-                height: Math.max(0, fieldBox.fh - fieldBox.bodyH - pad)
-                radius: Math.min(round, width / 2, height / 2)
-                color: container.tileColor
-                antialiasing: true
-                visible: oskKeys.visible
-                opacity: oskKeys.opacity
-            }
-            Rectangle {
-                id: fieldTile
-                readonly property real pad: fieldBox.pad * opacity
-                readonly property real round: fieldBox.radius + (16 - fieldBox.radius) * opacity
-                x: pad
-                y: parent.height - pad - height
-                width: Math.max(0, fieldBox.fw - 2 * pad)
-                height: Math.max(0, Math.min(fieldBox.bodyH, fieldBox.fh) - 2 * pad)
-                radius: Math.min(round, width / 2, height / 2)
-                color: container.tileColor
-                antialiasing: true
-                opacity: fieldBody.opacity
+            // while the keyboard grows or shrinks, cut to the notch's rounded top corners
+            // too (cut square, the top row's keys would show past them)
+            layer.enabled: fieldBox.kbMoving
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: kbMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1.0
             }
 
             Item {
-                x: fieldBox.pad
-                y: fieldBox.pad
-                width: Math.max(0, fieldBox.fw - 2 * fieldBox.pad)
-                height: Math.max(0, fieldBox.fh - fieldBox.bodyH - fieldBox.pad)
-                clip: true
+                width: fieldBox.kbW
+                height: fieldBox.kbH
+                x: (parent.width - width) / 2
+                y: parent.height - height
+
+                // the keys' tile (the panels' rounded one); the password under it is straight on
+                // the black
+                Rectangle {
+                    x: fieldBox.pad
+                    y: fieldBox.pad
+                    width: fieldBox.kbW - 2 * fieldBox.pad
+                    height: oskKeys.height + 2 * (fieldBox.kbPad - fieldBox.pad)
+                    radius: 16
+                    color: container.tileColor
+                    antialiasing: true
+                    visible: oskKeys.visible
+                    opacity: oskKeys.opacity
+                }
 
                 // the keys, fading in as the keyboard opens (like a panel's content)
                 OskKeys {
                     id: oskKeys
                     objectName: "oskKeys"
-                    // (its place in the open notch, whose bottom edge and middle stay where they are)
-                    x: (fieldBox.fw - fieldBox.kbW) / 2 + fieldBox.kbPad - parent.x
-                    y: fieldBox.fh - fieldBox.kbH + fieldBox.kbPad - parent.y
+                    x: fieldBox.kbPad
+                    y: fieldBox.kbPad
                     width: implicitWidth
                     height: implicitHeight
                     visible: fieldBox.kb > 0.001
@@ -609,20 +599,13 @@ Rectangle {
                     onKeyPressed: function (key) { container.oskPress(key); }
                     onKeyReleased: oskRepeat.stop()
                 }
-            }
-            Item {
-                x: fieldBox.pad
-                y: parent.height - fieldBox.pad - height
-                width: Math.max(0, fieldBox.fw - 2 * fieldBox.pad)
-                height: Math.max(0, Math.min(fieldBox.bodyH, fieldBox.fh) - 2 * fieldBox.pad)
-                clip: true
 
                 Item {
                     id: fieldBody
                     width: fieldBox.bodyW
                     height: fieldBox.bodyH
-                    x: (fieldBox.fw - width) / 2 - parent.x
-                    y: fieldBox.fh - height - parent.y
+                    x: (parent.width - width) / 2
+                    y: parent.height - height
                     // fading in as the notch opens, like a shell panel's content
                     opacity: Math.max(0, Math.min(1, (fieldBox.grow - 0.3) / 0.7))
 
@@ -630,8 +613,8 @@ Rectangle {
                         id: passwordField
                         objectName: "passwordField"
                         anchors.fill: parent
-                        leftPadding: 50
-                        rightPadding: 50
+                        leftPadding: 42
+                        rightPadding: 42
                         topPadding: 0
                         bottomPadding: 0
                         echoMode: TextInput.Password
@@ -670,6 +653,29 @@ Rectangle {
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // the notch's shape under kbClip: its mask while the keyboard moves
+        readonly property bool kbMoving: kb > 0.001 && kb < 0.999
+        Item {
+            id: kbMask
+            x: kbClip.x
+            width: kbClip.width
+            height: kbClip.height
+            visible: false
+            layer.enabled: fieldBox.kbMoving
+            Shape {
+                x: -kbMask.x
+                width: fieldBox.width
+                height: fieldBox.height
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: "black"
+                    strokeColor: "transparent"
+                    strokeWidth: 0
+                    PathSvg { path: fieldBox.notchPath }
                 }
             }
         }
@@ -760,9 +766,6 @@ Rectangle {
         active: container.powerActions.length > 0
         radius: container.panelRadius
         fillColor: container.baseColor
-        // the rounded tile behind the rows, as in the shell's power menu
-        tilePad: container.padTile
-        tileColor: container.tileColor
         // the corner block: the shell's power button (notch mode, PowerCorner.qml)
         blockW: 8 + 32 + 10
         blockH: container.barH
@@ -780,6 +783,17 @@ Rectangle {
             offColor: "transparent"
             hoverColor: "transparent"
             down: powerPanel.blockPressed
+        }
+
+        // the rounded tile behind the rows, as in the shell's power menu
+        Rectangle {
+            x: container.padTile
+            y: container.padTile
+            width: powerPanel.fullW - 2 * container.padTile
+            height: powerPanel.fullH - container.padTile - container.barH
+            radius: 16
+            color: container.tileColor
+            antialiasing: true
         }
 
         Column {
@@ -848,9 +862,6 @@ Rectangle {
         active: container.sessionRows.length > 0
         radius: container.panelRadius
         fillColor: container.baseColor
-        // the rounded tile behind the rows, as in the shell's power menu
-        tilePad: container.padTile
-        tileColor: container.tileColor
         // the corner block: the session's name, like the shell's date (notch mode, DateCorner.qml)
         readonly property real pillW: Math.ceil(sessionNameMetrics.advanceWidth) + 24
         blockW: pillW + 16
@@ -876,6 +887,17 @@ Rectangle {
                 font.pixelSize: 17
                 font.weight: Font.DemiBold
             }
+        }
+
+        // the rounded tile behind the rows, as in the shell's power menu
+        Rectangle {
+            x: container.padTile
+            y: container.padTile
+            width: sessionPanel.fullW - 2 * container.padTile
+            height: sessionPanel.fullH - container.padTile - container.barH
+            radius: 16
+            color: container.tileColor
+            antialiasing: true
         }
 
         Column {
@@ -1031,116 +1053,101 @@ Rectangle {
             opacity: Shapes.clamp((askCard.p - 0.3) / 0.5, 0, 1)
             visible: opacity > 0.01
 
-            // the tile behind it all grows with the sheet, and the black round it from nothing to
-            // `pad`: at first it fills the sheet, with its corners. What is on it keeps its place,
-            // and is cut off `pad` from the sheet's edge
-            Rectangle {
-                id: askTile
-                readonly property real pad: 10
-                readonly property real round: container.panelRadius + (16 - container.panelRadius) * q
-                // 0 until it starts to show, 1 = open
-                readonly property real q: Math.max(0, Math.min(1, (askCard.p - 0.3) / 0.7))
-                x: pad * q
-                y: x
-                width: Math.max(0, askClip.width - 2 * x)
-                height: Math.max(0, askClip.height - 2 * y)
-                radius: Math.min(round, width / 2, height / 2)
-                color: container.tileColor
-                antialiasing: true
-            }
             Item {
-                x: askTile.pad
-                y: askTile.pad
-                width: Math.max(0, askClip.width - 2 * askTile.pad)
-                height: Math.max(0, askClip.height - 2 * askTile.pad)
-                clip: true
+                id: askBox
+                readonly property int pad: 24
+                x: Math.round((askCard.width - askCard.openW) / 2) - askClip.x
+                width: 380
+                height: askColumn.height + 2 * pad
 
-                Item {
-                    id: askBox
-                    readonly property int pad: 24
-                    x: Math.round((askCard.width - askCard.openW) / 2) - askClip.x - parent.x
-                    y: -parent.y
-                    width: 380
-                    height: askColumn.height + 2 * pad
+                // swallow clicks so they do not reach the backdrop
+                MouseArea {
+                    anchors.fill: parent
+                }
 
-                    // swallow clicks so they do not reach the backdrop
-                    MouseArea {
-                        anchors.fill: parent
+                // the tile behind it all: the same air on every side, as in the panels
+                Rectangle {
+                    x: 10
+                    y: 10
+                    width: askBox.width - 2 * x
+                    height: askBox.height - 2 * y
+                    radius: 16
+                    color: container.tileColor
+                    antialiasing: true
+                }
+
+                Column {
+                    id: askColumn
+                    x: askBox.pad
+                    y: askBox.pad
+                    width: askBox.width - 2 * askBox.pad
+                    spacing: 10
+
+                    // only the title on top, like the shell's (no icon)
+                    Text {
+                        width: parent.width
+                        height: 30
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignHCenter
+                        text: container.askKind.title
+                        color: container.textColor
+                        font.family: container.shellFont
+                        font.pixelSize: 24
+                        font.weight: Font.Medium
                     }
-
-                    Column {
-                        id: askColumn
-                        x: askBox.pad
-                        y: askBox.pad
-                        width: askBox.width - 2 * askBox.pad
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: container.askKind.text
+                        wrapMode: Text.Wrap
+                        color: "#8c8c8c"                // the shell's secondary text
+                        font.family: container.shellFont
+                        font.pixelSize: 17
+                    }
+                    Item {
+                        width: 1
+                        height: 8
+                    }
+                    Row {
+                        width: parent.width
                         spacing: 10
 
-                        // only the title on top, like the shell's (no icon)
-                        Text {
-                            width: parent.width
-                            height: 30
-                            verticalAlignment: Text.AlignVCenter
-                            horizontalAlignment: Text.AlignHCenter
-                            text: container.askKind.title
-                            color: container.textColor
-                            font.family: container.shellFont
-                            font.pixelSize: 24
-                            font.weight: Font.Medium
-                        }
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            text: container.askKind.text
-                            wrapMode: Text.Wrap
-                            color: "#8c8c8c"                // the shell's secondary text
-                            font.family: container.shellFont
-                            font.pixelSize: 17
-                        }
-                        Item {
-                            width: 1
-                            height: 8
-                        }
-                        Row {
-                            width: parent.width
-                            spacing: 10
+                        Repeater {
+                            model: [false, true]          // Cancel, then Restart / Shut down
 
-                            Repeater {
-                                model: [false, true]          // Cancel, then Restart / Shut down
+                            Rectangle {
+                                id: askButton
+                                required property bool modelData
+                                readonly property bool primary: modelData
+                                objectName: primary ? "askConfirm" : "askCancel"
+                                width: (parent.width - parent.spacing) / 2
+                                height: 38
+                                radius: 14
+                                // the shell's frame colours: a white button, a dark one
+                                color: primary ? container.textColor : (askArea.containsMouse ? container.buttonHoverColor : container.buttonColor)
+                                scale: askArea.pressed ? 0.97 : 1
+                                Behavior on color { ColorAnimation { duration: 110 } }
+                                Behavior on scale { NumberAnimation { duration: 110 } }
 
-                                Rectangle {
-                                    id: askButton
-                                    required property bool modelData
-                                    readonly property bool primary: modelData
-                                    objectName: primary ? "askConfirm" : "askCancel"
-                                    width: (parent.width - parent.spacing) / 2
-                                    height: 38
-                                    radius: 14
-                                    // the shell's frame colours: a white button, a dark one
-                                    color: primary ? container.textColor : (askArea.containsMouse ? container.buttonHoverColor : container.buttonColor)
-                                    scale: askArea.pressed ? 0.97 : 1
-                                    Behavior on color { ColorAnimation { duration: 110 } }
-                                    Behavior on scale { NumberAnimation { duration: 110 } }
-
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: askButton.primary ? container.askKind.button : "Cancel"
-                                        color: askButton.primary ? container.baseColor : container.textColor
-                                        font.family: container.shellFont
-                                        font.pixelSize: 17
-                                        font.weight: Font.Medium
-                                    }
-                                    MouseArea {
-                                        id: askArea
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        enabled: askCard.open
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (askButton.primary)
-                                                container.confirmAsk();
-                                            else
-                                                container.cancelAsk();
-                                        }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: askButton.primary ? container.askKind.button : "Cancel"
+                                    color: askButton.primary ? container.baseColor : container.textColor
+                                    font.family: container.shellFont
+                                    font.pixelSize: 17
+                                    font.weight: Font.Medium
+                                }
+                                MouseArea {
+                                    id: askArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: askCard.open
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (askButton.primary)
+                                            container.confirmAsk();
+                                        else
+                                            container.cancelAsk();
                                     }
                                 }
                             }

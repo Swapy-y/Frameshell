@@ -5,7 +5,7 @@ import "osk.js" as Layout
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  OskKeys.qml - the keys of the on-screen keyboard (components/osk.js), drawn
-//  like the frame's buttons: dark on the black, a
+//  like the buttons on the panels' tiles (the keyboard has a tile behind them), a
 //  modifier that is on white with the label dark on it. The shell's keyboard
 //  (modules/OnScreenKeyboard.qml) and the lock screen's (modules/LockView.qml)
 //  are this; what a key does is up to them:
@@ -36,9 +36,9 @@ Item {
 
     // the frame's colours
     property color textColor: Config.frameColors.text
-    property color keyColor: Config.frameColors.controlBackground
-    property color keyHover: Config.frameColors.controlHover
-    property color keyDown: Config.frameColors.tileTrack
+    property color keyColor: Config.frameColors.tileButton
+    property color keyHover: Config.frameColors.tileButtonHover
+    property color keyDown: Config.frameColors.tileDim
     property color inkOnColor: Config.frameColors.background      // the label on a white key
     property string fontFamily: Theme.font
 

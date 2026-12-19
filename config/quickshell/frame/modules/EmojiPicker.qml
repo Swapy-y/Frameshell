@@ -11,7 +11,8 @@ import "../components/emoji.js" as Emoji
 // ═══════════════════════════════════════════════════════════════════════════
 //  EmojiPicker.qml - the emoji picker (SUPER + .): the launcher's look, a grid
 //  of emoji under a search field, on the screen with the focused window - out of
-//  the island like the launcher (components/IslandSheet.qml).
+//  the island like the launcher, all of it on one rounded dark tile: the search, a
+//  thin line, the emoji, another line, the groups (components/IslandSheet.qml).
 //
 //  Type to search, by name and by keywords ("heart", "thumbsup", "flag
 //  poland"; several words must all match). The arrow keys move through the
@@ -316,34 +317,46 @@ Scope {
                 Item {
                     id: panel
 
-                    readonly property real pad: Theme.pop(16)
-                    readonly property real searchH: Theme.pop(44)
-                    readonly property real gap: Theme.pop(10)
-                    readonly property real headH: Theme.pop(30)      // the group / name line
+                    readonly property real pad: Theme.px(10)         // round the tile
+                    readonly property real tileW: width - 2 * pad
+                    // from the tile's sides: the circle, the lines and the words - and the grid's cards
+                    readonly property real inset: Theme.pop(16)
+                    readonly property real circle: Theme.pop(29)     // the magnifier's (as the launcher's)
+                    readonly property real searchH: Theme.pop(50)
+                    readonly property real gap: Theme.pop(6)         // the grid - the line under it
+                    readonly property real headH: Theme.pop(34)      // the group / name line
                     readonly property int rows: 6
-                    readonly property real cell: Math.floor((width - 2 * pad) / root.cols)
-                    readonly property real tabsH: Theme.pop(40)
+                    readonly property real cell: Math.floor((tileW - Theme.pop(20)) / root.cols)
+                    readonly property real tabsH: Theme.pop(48)
 
                     x: 0
                     y: sheet.contentTop
                     width: Theme.pop(580)
-                    height: pad + searchH + gap + headH + rows * cell + gap + tabsH + pad
-
-
+                    height: pad + searchH + 1 + headH + rows * cell + gap + 1 + tabsH + pad
 
                     // clicks on the panel stay on it
                     MouseArea {
                         anchors.fill: parent
                     }
 
-                    // ── search field ──────────────────────────────────────────
+                    // the tile behind it all
                     Rectangle {
                         x: panel.pad
                         y: panel.pad
-                        width: parent.width - 2 * panel.pad
+                        width: panel.tileW
+                        height: parent.height - 2 * panel.pad
+                        radius: Theme.px(16)
+                        color: Config.frameColors.cardBackground
+                        antialiasing: true
+                    }
+
+                    // ── search field: straight on the tile, as the launcher's ──
+                    Item {
+                        id: searchBar
+                        x: panel.pad
+                        y: panel.pad
+                        width: panel.tileW
                         height: panel.searchH
-                        radius: Theme.pop(14)
-                        color: Config.frameColors.controlBackground
 
                         // the whole field: the text cursor, and a click puts the cursor in it (the text
                         // itself handles its own clicks)
@@ -353,17 +366,36 @@ Scope {
                             onClicked: input.forceActiveFocus()
                         }
 
+                        // the magnifier on a circle
+                        Rectangle {
+                            x: panel.inset
+                            y: Math.round((parent.height - height) / 2)
+                            width: panel.circle
+                            height: width
+                            radius: width / 2
+                            color: Config.frameColors.tileButton
+                            antialiasing: true
+
+                            Icon {
+                                x: (parent.width - width) / 2
+                                y: (parent.height - height) / 2
+                                size: Theme.pop(15)
+                                name: "search"
+                                color: Config.text
+                            }
+                        }
+
                         TextInput {
                             id: input
                             anchors.fill: parent
-                            anchors.leftMargin: Theme.pop(17)
-                            anchors.rightMargin: Theme.pop(17)
+                            anchors.leftMargin: panel.inset + panel.circle + Theme.pop(14)
+                            anchors.rightMargin: panel.inset
                             verticalAlignment: TextInput.AlignVCenter
                             color: Config.text
                             selectionColor: Config.frameColors.selectionBackground
                             selectedTextColor: Config.text
                             font.family: Theme.font
-                            font.pixelSize: Theme.pop(17)
+                            font.pixelSize: Theme.pop(16)
                             font.weight: Font.Medium
                             renderType: Text.QtRendering
                             clip: true
@@ -414,18 +446,22 @@ Scope {
                             visible: input.text.length === 0
                             text: "Search emoji…"
                             color: Config.frameColors.textSecondary
-                            font.pixelSize: Theme.pop(17)
+                            font.pixelSize: Theme.pop(16)
                             font.weight: Font.Medium
                         }
+                    }
+
+                    Line {
+                        y: searchBar.y + searchBar.height
                     }
 
                     // ── the group at the top of the grid (or how many were found), and the name
                     //    of the emoji under the pointer - else of the selected one ──
                     Item {
                         id: head
-                        x: panel.pad + Theme.pop(8)
-                        y: panel.pad + panel.searchH + panel.gap
-                        width: parent.width - 2 * panel.pad - Theme.pop(16)
+                        x: panel.pad + panel.inset
+                        y: searchBar.y + searchBar.height + 1
+                        width: panel.tileW - 2 * panel.inset
                         height: panel.headH
 
                         Txt {
@@ -498,7 +534,8 @@ Scope {
                                 anchors.fill: parent
                                 anchors.margins: Theme.pop(2)
                                 radius: Theme.pop(10)
-                                color: cell.index === root.index ? Config.frameColors.controlBackground : (cellArea.containsMouse ? Config.frameColors.cardBackground : "transparent")
+                                color: cell.index === root.index ? Config.frameColors.tileButton : (cellArea.containsMouse ? Config.frameColors.tileHover : "transparent")
+                                antialiasing: true
                             }
                             Text {
                                 anchors.centerIn: parent
@@ -534,12 +571,8 @@ Scope {
                     }
 
                     // ── the groups: a click jumps there (and ends a search) ──
-                    Rectangle {
-                        x: panel.pad
-                        y: grid.y + grid.height + panel.gap / 2
-                        width: parent.width - 2 * panel.pad
-                        height: 1
-                        color: Config.frameColors.divider
+                    Line {
+                        y: grid.y + grid.height + panel.gap
                     }
 
                     Row {
@@ -549,9 +582,8 @@ Scope {
                         readonly property int current: root.groupAt(grid.topIndex)
 
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: grid.y + grid.height + panel.gap
+                        y: grid.y + grid.height + panel.gap + 1
                         height: panel.tabsH
-                        spacing: Theme.pop(4)
 
                         Repeater {
                             model: root.groupStarts
@@ -562,14 +594,17 @@ Scope {
                                 readonly property bool active: tabs.current === modelData.group
                                 readonly property color ink: active || tabArea.containsMouse ? Config.text : Config.frameColors.textSecondary
 
-                                width: Theme.pop(44)
+                                // spread over the grid's width
+                                width: Math.floor(grid.width / Math.max(1, root.groupStarts.length))
                                 height: tabs.height
 
                                 Rectangle {
-                                    anchors.fill: parent
-                                    anchors.margins: Theme.pop(2)
+                                    anchors.centerIn: parent
+                                    width: Theme.pop(42)
+                                    height: Theme.pop(36)
                                     radius: Theme.pop(10)
-                                    color: tab.active ? Config.frameColors.controlBackground : (tabArea.containsMouse ? Config.frameColors.cardBackground : "transparent")
+                                    color: tab.active ? Config.frameColors.tileButton : (tabArea.containsMouse ? Config.frameColors.tileHover : "transparent")
+                                    antialiasing: true
                                 }
                                 // recently used: a clock
                                 Item {
@@ -628,5 +663,13 @@ Scope {
                 }
             }
         }
+    }
+
+    // a thin line across the tile, from the words on (as the launcher's)
+    component Line: Rectangle {
+        x: Theme.px(10) + Theme.pop(16)
+        width: parent.width - 2 * x
+        height: 1
+        color: Config.frameColors.tileButton
     }
 }

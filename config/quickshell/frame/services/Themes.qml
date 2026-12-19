@@ -99,8 +99,8 @@ Singleton {
     // ── the login screen ──────────────────────────────────────────────────
     // SDDM's Pixie theme (Config.lockTheme) reads theme.conf and, over it,
     // theme.conf.user. install.sh makes that file yours; the shell writes the login
-    // colours into it (loginCard ... in Config.qml - the same in every colour
-    // theme), and the lock screen reads the same two files (modules/Lock.qml).
+    // colours into it (loginCard ... in Config.qml) and the colour theme's tiles and
+    // buttons (Config.frameColors), and the lock screen reads the same two files (modules/Lock.qml).
     property bool loginConfFound: false
     FileView {
         id: loginConf
@@ -127,8 +127,8 @@ Singleton {
         };
         const text = "[General]\n" +
             "# Written by the shell (services/Themes.qml): the login screen's colours,\n" +
-            "# loginCard ... in ~/.config/quickshell/frame/Config.qml (the same in every\n" +
-            "# colour theme). It wins over theme.conf; change the colours in Config.qml, not here.\n" +
+            "# loginCard ... in ~/.config/quickshell/frame/Config.qml and the\n" +
+            "# colour theme's tiles and buttons. It wins over theme.conf; change the colours in Config.qml, not here.\n" +
             "backgroundColor=" + hex(Config.loginCard) + "\n" +
             "textColor=" + hex(Config.loginText) + "\n" +
             "accentColor=" + hex(Config.loginAccent) + "\n" +
@@ -138,6 +138,13 @@ Singleton {
             "minuteColor=" + hex(Config.loginClockMinutes) + "\n" +
             "errorColor=" + hex(Config.loginErrorCard) + "\n" +
             "accentTextColor=" + hex(Config.loginButtonArrow) + "\n" +
+            "# what is on the black: the tiles, the buttons and keys on them (under the pointer,\n" +
+            "# a pressed key) and a menu row under the pointer\n" +
+            "tileColor=" + hex(Config.frameColors.cardBackground) + "\n" +
+            "buttonColor=" + hex(Config.frameColors.tileButton) + "\n" +
+            "buttonHoverColor=" + hex(Config.frameColors.tileButtonHover) + "\n" +
+            "buttonDownColor=" + hex(Config.frameColors.tileDim) + "\n" +
+            "rowHoverColor=" + hex(Config.frameColors.tileHover) + "\n" +
             "# the shell's shapes, in screen pixels: the screen's corners (Corner rounding), the\n" +
             "# panels and notches (cornerRadius); and its power button (the logo or the sign)\n" +
             "cornerRounding=" + Config.cornerRounding + "\n" +

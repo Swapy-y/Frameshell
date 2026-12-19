@@ -346,7 +346,7 @@ Singleton {
     // The lock screen is the login screen (frameshell's Apple-style rework of
     // Pixie), drawn by the shell. It takes the wallpaper and fonts from this SDDM
     // theme folder (install.sh puts it there) and, like the login screen, the
-    // login colours - the same in every colour theme (loginCard ... below: the
+    // login colours and the colour theme's tiles and buttons (loginCard ... below: the
     // shell writes them into the folder's theme.conf.user, which wins over its
     // theme.conf). Without the folder: the desktop wallpaper and those colours.
     property string lockTheme: "/usr/share/sddm/themes/pixie"
@@ -728,10 +728,11 @@ Singleton {
     readonly property color windowBorderInactive: themeColor(theme, "windowBorderInactive")
     readonly property color batteryCharging: themeColor(theme, "batteryCharging")
     readonly property color warning: themeColor(theme, "warning")
-    // the login screen (SDDM, Pixie) and the lock screen: the same in every colour theme
-    // (Noir's); the shell writes them into the Pixie folder's theme.conf.user
+    // the login screen (SDDM, Pixie) and the lock screen: black with a white clock in every
+    // colour theme, the text and what is on the tiles in the theme's colours; the shell writes
+    // them into the Pixie folder's theme.conf.user
     readonly property color loginCard: "#000000"            // the background of the password field, buttons, menus
-    readonly property color loginText: "#ffffff"            // the name, the password dots, the menus' text
+    readonly property color loginText: text                 // the password dots, the menus' text: the colour theme's
     readonly property color loginAccent: "#ffffff"          // what the colours below fall back to
     readonly property color loginClockHours: "#ffffff"      // the clock's hours
     readonly property color loginClockMinutes: "#ffffff"    // the clock's minutes
@@ -753,17 +754,17 @@ Singleton {
     // (components/IslandSheet.qml), are the same. Everything else - the Settings app, the
     // pop-ups - has the theme's colours as they are. The keys are the themes' (see Default's
     // comments), and:
-    //    tileButton      a button or a password field on a tile, the lines of the power menu, the note, the clipboard
-    //    tileButtonHover a wide button (Cancel, Done) under the pointer
+    //    tileButton      a button, a key or a password field on a tile, the lines of the power menu, the note, the clipboard
+    //    tileButtonHover a wide button (Cancel, Done) or a key under the pointer
     //    tileHover       a row under the pointer, the island's tile in use
     //    tileField       a field on a tile (the search, the time), the light behind a media button
     //    tileFieldHover  ... under the pointer
     //    tileLine        the calendar's thin lines
-    //    tileTrack       the empty part of a slider, a pressed key, the unlit parts of an icon on a tile
-    //    tileDim         the unlit parts of an icon on a round button
+    //    tileTrack       the empty part of a slider, the unlit parts of an icon on a tile
+    //    tileDim         the unlit parts of an icon on a round button, a pressed key
     //
-    // frameBase: Noir's, and the lock screen's (it looks like the login screen) and the dock's
-    // in every theme.
+    // frameBase: Noir's, and the dock's in every theme. The lock screen has frameColors too,
+    // and the login screen gets them from the shell (services/Themes.qml: writeLogin).
     readonly property var frameBase: ({
             background: "#000000",
             border: "#000000",                // the same: the overlay is all one colour
@@ -798,9 +799,6 @@ Singleton {
             batteryCharging: "#ffb454",
             warning: "#ff6b6b"
         })
-    // the lock screen (modules/Lock.qml) sets this: frameBase's greys in every theme
-    property bool plainFrame: false
-
     // `a` with `part` (0..1) of `b` in it, both "#rrggbb"; as text, like the themes' colours
     function mixed(a, b, part) {
         let out = "#";
@@ -815,7 +813,7 @@ Singleton {
     readonly property var blockColors: {
         const tile = themeColor(theme, "blockTile");
         const button = themeColor(theme, "blockButton");
-        if (plainFrame || (tile === frameBase.cardBackground && button === frameBase.tileButton))
+        if (tile === frameBase.cardBackground && button === frameBase.tileButton)
             return {};
         const hover = mixed(tile, button, 0.6);
         return {

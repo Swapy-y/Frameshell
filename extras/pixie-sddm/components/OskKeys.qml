@@ -1,6 +1,6 @@
 /**
  * frameshell: the keys of the on-screen keyboard (osk.js), a copy of the shell's
- * components/OskKeys.qml - drawn like the shell's frame buttons: dark on the black,
+ * components/OskKeys.qml - drawn like the buttons on the shell's tiles (a tile is behind them),
  * a modifier that is on white with the label dark on it.
  * Main.qml grows it out of the password notch (the power menu's "Keyboard") and
  * says what a key does:
@@ -33,12 +33,12 @@ Item {
     property var off: []
     property bool active: true
 
-    // the shell's frame colours (its Config.qml frameBase): the keys (controlBackground),
-    // under the pointer (controlHover), pressed (inactive)
+    // the shell's frame colours (its Config.qml frameBase): the keys (tileButton),
+    // under the pointer (tileButtonHover), pressed (tileDim)
     property color textColor: "#e3e3e3"
-    property color keyColor: "#070707"
-    property color keyHover: "#0c0c0c"
-    property color keyDown: "#1a1a1a"
+    property color keyColor: "#242424"
+    property color keyHover: "#2e2e2e"
+    property color keyDown: "#3a3a3a"
     property color inkOnColor: "#000000"        // the label on a white key
     property string fontFamily: ""
 

@@ -17,8 +17,10 @@ Item {
     property bool on: false
     property bool divider: true             // the line under it
     property string fontFamily: ""
-    property color highlight: "#070707"     // the shell's controlBackground
-    property color dividerColor: "#060606"
+    // the shell's colours on a tile: tileHover, tileButton
+    property color highlight: "#121212"
+    property color circleColor: "#242424"
+    property color dividerColor: "#242424"
     property color darkColor: "black"
     property real ringSize: 32
     property real gap: 12                   // between the circle and the label
@@ -51,8 +53,8 @@ Item {
         onColor: row.tint
         on: row.on
         fillOnHover: true
-        offColor: row.highlight
-        hoverColor: row.highlight
+        offColor: row.circleColor
+        hoverColor: row.circleColor
         darkColor: row.darkColor
         hot: area.containsMouse
         down: area.pressed

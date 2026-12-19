@@ -55,6 +55,22 @@ Scope {
         onLoadFailed: root.desktopWallpaper = ""
     }
 
+    // The colour theme you picked on the desktop (scripts/theme.sh writes this file): its tiles
+    // and buttons are the shell's. Config.qml reads it once, when this process starts - this
+    // one waits in the background from login on, so it follows a later pick here. (Empty for a
+    // moment while it is written: then the one it has stays.)
+    FileView {
+        path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/frameshell/theme"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            const name = text().trim();
+            if (name.length > 0)
+                Config.themeName = name;
+        }
+    }
+
     // values of theme.conf(.user); without them, the colour theme's login colours (Config.qml)
     readonly property string background: {
         const b = theme.background || "";
@@ -189,42 +205,6 @@ Scope {
         }
     }
 
-    // Caps Lock state, from Hyprland (the password field shows the Caps Lock
-    // sign, like the login screen): read when the screen locks, when Caps Lock
-    // is pressed and released (it turns ON on the press but OFF only on the
-    // release), and every second while locked (another keyboard, a key event
-    // the field did not get)
-    property bool capsLock: false
-    Timer {
-        interval: 1000
-        repeat: true
-        running: root.loginVisible && !root.unlocked && root.onHyprland
-        onTriggered: root.checkCapsLock()
-    }
-    function checkCapsLock() {
-        if (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE"))
-            capsLockTimer.restart();
-    }
-    Timer {
-        id: capsLockTimer
-        interval: 120          // after the key press has been handled
-        onTriggered: capsLockProc.running = true
-    }
-    Process {
-        id: capsLockProc
-        command: ["hyprctl", "devices", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    const kb = JSON.parse(text).keyboards || [];
-                    root.capsLock = kb.some(k => k.capsLock === true);
-                } catch (e) {
-                    root.capsLock = false;
-                }
-            }
-        }
-    }
-
     // PAM service: hyprlock's (hyprlock is installed as the fallback locker), else login
     property bool hyprlockPam: false
     FileView {
@@ -249,8 +229,6 @@ Scope {
     readonly property string startMode: Quickshell.env("FRAME_LOCK_START") || (Quickshell.env("FRAME_LOCK_INSTANT") === "1" ? "now" : "lock")
 
     Component.onCompleted: {
-        // the same greys in every colour theme, like the login screen (Config.frameBase)
-        Config.plainFrame = true;
         probe.running = true;
         if (startMode !== "idle")
             lockScreen(startMode === "now");
@@ -311,7 +289,6 @@ Scope {
         planWait.stop();
         if (!now)
             planFlight("in");
-        checkCapsLock();
         confirmTimer.restart();
         lockObj.locked = true;
     }
@@ -366,7 +343,7 @@ Scope {
 
     // ── state ─────────────────────────────────────────────────────────────
     // the password field shows the whole time (Pixie's "clock first, card after a key" is
-    // gone); the name is kept for the Caps Lock check above
+    // gone)
     property bool loginVisible: true
     property bool busy: false                    // PAM is checking the password
     property bool failed: false                  // wrong password (the field shakes)
@@ -384,7 +361,6 @@ Scope {
     function showLogin() {
         if (!unlocked)
             loginVisible = true;
-        checkCapsLock();
     }
 
     function submit(password) {

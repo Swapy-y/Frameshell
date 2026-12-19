@@ -1334,12 +1334,12 @@ login_screen_setup() {
         warn "Could not copy the wallpaper to $PIXIE_DIR/assets/wallpaper.png."
     fi
 
-    # the login colours (loginCard ... in Config.qml, the same in every colour theme): the
+    # the login colours (loginCard ... in Config.qml, and the colour theme's tiles and buttons): the
     # shell writes them into theme.conf.user, which wins over theme.conf (services/Themes.qml).
     # Like the wallpaper copy, the file belongs to you, so the shell needs no password for it.
     if [[ -f $PIXIE_DIR/theme.conf.user && -O $PIXIE_DIR/theme.conf.user ]] ||
         run "${SUDO[@]}" install -m644 -o "$ME" -g "$(id -gn)" /dev/null "$PIXIE_DIR/theme.conf.user"; then
-        note "Colours of the login and lock screen: loginCard ... in Config.qml (the same in every colour theme)."
+        note "Colours of the login and lock screen: they follow the shell's colour theme."
     else
         warn "Could not make $PIXIE_DIR/theme.conf.user: the login screen keeps the colours of its theme.conf."
     fi

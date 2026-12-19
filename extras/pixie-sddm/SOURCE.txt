@@ -14,8 +14,7 @@ and the login logic. The layout is new:
              like the shell's (rounded top corners, concave ears as round as
              them), no placeholder, no cursor; hidden until a key is pressed,
              then it grows out of the middle of the edge (and shrinks back
-             into it on Esc): the
-             Caps Lock sign on its left; a wrong password just empties it. No
+             into it on Esc); a wrong password just empties it. No
              picture or name; it logs in the user who logged in last
   corners    the screen's corners rounded like the shell's (its Corner
              rounding); the bottom corners work like the shell's dock in
@@ -36,7 +35,8 @@ and the login logic. The layout is new:
              in SDDM's GreeterEnvironment, set by install.sh)
   no blur    the wallpaper stays sharp, a little darker at the top and the
              bottom; no battery or other status icons
-  black      the field, the buttons and the menus are solid black
+  black      the field, the buttons and the menus are solid black, their content on
+             rounded dark tiles like the shell's panels'
   Esc        closes a menu, else empties and hides the field; Enter logs in
 Files:
   Main.qml                  the screen
@@ -52,7 +52,8 @@ Files:
   components/PowerBar.qml   removed (the top-right icons are gone)
 theme.conf: the desktop wallpaper (assets/wallpaper.png, copied there by
 install.sh), the shell's greys, and a new key: clockFont (the clock's
-font). backgroundColor colours the notch, panels and corners; cornerRounding / cornerRadius / powerLogo come from the shell;
+font). backgroundColor colours the notch, panels and corners; cornerRounding / cornerRadius / powerLogo come from the shell,
+and so do the colours of its colour theme: textColor, tileColor, buttonColor, buttonHoverColor, buttonDownColor, rowHoverColor;
 cornerColor, fieldColor, accentTextColor and errorColor are no longer used.
 The login screen fades in from black and, after a successful login, back to
 black (the `curtain` rectangle).

@@ -63,6 +63,7 @@ Rectangle {
     readonly property color buttonHoverColor: conf("buttonHoverColor") || "#2e2e2e"
     readonly property color buttonDownColor: conf("buttonDownColor") || "#3a3a3a"
     readonly property color rowHoverColor: conf("rowHoverColor") || "#121212"
+    readonly property color lineColor: conf("lineColor") || buttonColor        // the thin lines between a menu's rows
     // the colour made from the accent (Pixie's clock colour)
     function smartColor(base) {
         if (base.hsvSaturation < 0.15)
@@ -818,7 +819,7 @@ Rectangle {
                     darkColor: container.baseColor
                     highlight: container.rowHoverColor
                     circleColor: container.buttonColor
-                    dividerColor: container.buttonColor
+                    dividerColor: container.lineColor
                     fontFamily: container.shellFont
                     divider: index < container.powerActions.length - 1
                     onClicked: {
@@ -922,7 +923,7 @@ Rectangle {
                     darkColor: container.baseColor
                     highlight: container.rowHoverColor
                     circleColor: container.buttonColor
-                    dividerColor: container.buttonColor
+                    dividerColor: container.lineColor
                     fontFamily: container.shellFont
                     divider: index < container.sessionRows.length - 1
                     onClicked: {

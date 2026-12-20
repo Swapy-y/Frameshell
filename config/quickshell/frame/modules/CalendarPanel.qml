@@ -156,7 +156,7 @@ Panel {
     readonly property color buttonColor: Config.frameColors.tileButton       // the round buttons: as the circles in the island's tiles
     readonly property color fieldColor: Config.frameColors.tileField       // the time's fields
     readonly property color fieldHoverColor: Config.frameColors.tileFieldHover
-    readonly property color lineColor: Config.frameColors.tileLine
+    readonly property color lineColor: Config.blockLine
 
     // the day picked's reminders, right under the month (20 px from the last row's
     // numbers to a reminder's bar: they start a little inside the last row's cells,
@@ -893,7 +893,7 @@ Panel {
         x: Theme.px(14)
         width: parent.width - x - Theme.px(7)
         height: 1
-        color: Config.frameColors.tileLine
+        color: Config.blockLine
     }
 
     // a row: its name on the left, its control (the children) on the right

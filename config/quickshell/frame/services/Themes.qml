@@ -145,6 +145,8 @@ Singleton {
             "buttonHoverColor=" + hex(Config.frameColors.tileButtonHover) + "\n" +
             "buttonDownColor=" + hex(Config.frameColors.tileDim) + "\n" +
             "rowHoverColor=" + hex(Config.frameColors.tileHover) + "\n" +
+            "# the thin lines between a menu's rows\n" +
+            "lineColor=" + hex(Config.blockLine) + "\n" +
             "# the shell's shapes, in screen pixels: the screen's corners (Corner rounding), the\n" +
             "# panels and notches (cornerRadius); and its power button (the logo or the sign)\n" +
             "cornerRounding=" + Config.cornerRounding + "\n" +

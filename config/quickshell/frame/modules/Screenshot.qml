@@ -73,7 +73,7 @@ Scope {
         readonly property var entry: Config.themes.find(t => t.name === "Noir") || Config.frameBase
         readonly property color background: Config.themeColor(entry, "background")
         readonly property color border: Config.themeColor(entry, "border")
-        readonly property color divider: Config.themeColor(entry, "divider")
+        readonly property color blockLine: Config.themeColor(entry, "blockLine")
         readonly property color controlBackground: Config.themeColor(entry, "controlBackground")
         readonly property color cardBackground: Config.themeColor(entry, "cardBackground")
         readonly property color text: Config.themeColor(entry, "text")
@@ -1053,7 +1053,7 @@ Scope {
                                 Rectangle {
                                     width: col.width
                                     height: 1
-                                    color: pal.divider
+                                    color: pal.blockLine
                                 }
 
                                 // the colour
@@ -1106,7 +1106,7 @@ Scope {
                                 Rectangle {
                                     width: col.width
                                     height: 1
-                                    color: pal.divider
+                                    color: pal.blockLine
                                 }
 
                                 // undo

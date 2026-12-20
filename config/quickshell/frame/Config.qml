@@ -373,7 +373,7 @@ Singleton {
     // Change a theme's colours, or add a theme: a name and the
     // colours it changes - a colour it leaves out is Default's. The frame, the island,
     // the bar and the panels that slide out of them are black in every theme; from a theme
-    // they take `blockTile`, `blockButton` and what lies on those, `text`,
+    // they take `blockTile`, `blockButton` and what lies on those, `blockLine` (the lines), `text`,
     // `notificationText` and `sliderFill` (frameColors, below the themes).
     // GTK and Qt apps switch along (scripts/theme.sh): Default uses the GTK theme
     // Frame and the Kvantum theme Frame, the others Frame-<name> / Frame<name>
@@ -385,13 +385,13 @@ Singleton {
             // surfaces
             background: "#1a1a1a",            // the Settings app's window, and the pop-ups and panels drawn in the theme's colours; the dark text on white buttons
             blockTile: "#121212",             // the tiles in the frame's panels (the island, the calendar, the power menu ...): the top bar of the theme's Firefox look
-            blockButton: "#1a1a1a",           // the round buttons and the lines on them: the theme's background
+            blockButton: "#1a1a1a",           // the round buttons on them: the theme's background
+            blockLine: "#353535",             // every 1 px line: between rows, under titles (the panels, the pop-ups, the calendar, the Settings app ...)
             cardBackground: "#222222",        // the Settings app's cards and search field; a row or button under the pointer
             controlBackground: "#2a2a2a",     // buttons (Cancel, Done ...), text fields, round icons, a switch when off, a selected row
             controlHover: "#313131",          // a button under the pointer
             controlDisabled: "#3a3a3a",       // a button that cannot be used yet (Wi-Fi's Join before a password is typed)
             border: "#313131",                // the edge of the frame's shapes and the screenshot screen's menu; the big icon on a Settings page
-            divider: "#313131",               // the thin lines between rows (the power menu, the calendar's weekdays, the emoji picker)
             // text
             text: "#ffffff",                  // text and icons
             textSecondary: "#8c8c8c",         // the second line: descriptions, values, "Connected", the date
@@ -420,12 +420,12 @@ Singleton {
             background: "#000000",
             blockTile: "#070707",
             blockButton: "#242424",
+            blockLine: "#242424",
             cardBackground: "#070707",
             controlBackground: "#070707",
             controlHover: "#0c0c0c",
             controlDisabled: "#3a3a3a",
             border: "#000000",
-            divider: "#060606",
             text: "#ffffff",
             textSecondary: "#8c8c8c",
             textTertiary: "#575757",
@@ -450,12 +450,12 @@ Singleton {
             background: "#1e1e2e",
             blockTile: "#151520",
             blockButton: "#1e1e2e",
+            blockLine: "#4b4b58",
             cardBackground: "#262637",
             controlBackground: "#2d2e3f",
             controlHover: "#343546",
             controlDisabled: "#3c3e50",
             border: "#343546",
-            divider: "#343546",
             text: "#cdd6f4",
             textSecondary: "#8b90a9",
             textTertiary: "#585b6f",
@@ -480,12 +480,12 @@ Singleton {
             background: "#141b1e",
             blockTile: "#0e1315",
             blockButton: "#141b1e",
+            blockLine: "#303639",
             cardBackground: "#1c2326",
             controlBackground: "#232a2d",
             controlHover: "#2b3235",
             controlDisabled: "#343b3e",
             border: "#2b3235",
-            divider: "#2b3235",
             text: "#dadada",
             textSecondary: "#8a8d8e",
             textTertiary: "#54595b",
@@ -510,12 +510,12 @@ Singleton {
             background: "#2d353b",
             blockTile: "#202529",
             blockButton: "#2d353b",
+            blockLine: "#464d53",
             cardBackground: "#343e43",
             controlBackground: "#3b464b",
             controlHover: "#424e52",
             controlDisabled: "#4a575c",
             border: "#424e52",
-            divider: "#424e52",
             text: "#d3c6aa",
             textSecondary: "#a39d8a",
             textTertiary: "#6f6f67",
@@ -540,12 +540,12 @@ Singleton {
             background: "#191724",
             blockTile: "#121019",
             blockButton: "#191724",
+            blockLine: "#474550",
             cardBackground: "#211e2d",
             controlBackground: "#282636",
             controlHover: "#2f2c3e",
             controlDisabled: "#373548",
             border: "#2f2c3e",
-            divider: "#2f2c3e",
             text: "#e0def4",
             textSecondary: "#8c8a9c",
             textTertiary: "#585665",
@@ -570,12 +570,12 @@ Singleton {
             background: "#282828",
             blockTile: "#1c1c1c",
             blockButton: "#282828",
+            blockLine: "#424242",
             cardBackground: "#31302f",
             controlBackground: "#3b3836",
             controlHover: "#433e3c",
             controlDisabled: "#4e4743",
             border: "#433e3c",
-            divider: "#433e3c",
             text: "#d4be98",
             textSecondary: "#a6967a",
             textTertiary: "#6b6253",
@@ -600,12 +600,12 @@ Singleton {
             background: "#1f1f28",
             blockTile: "#16161c",
             blockButton: "#1f1f28",
+            blockLine: "#3a3a42",
             cardBackground: "#262631",
             controlBackground: "#2e2e3b",
             controlHover: "#343443",
             controlDisabled: "#3c3c4e",
             border: "#343443",
-            divider: "#343443",
             text: "#dcd7ba",
             textSecondary: "#959283",
             textTertiary: "#5e5c59",
@@ -630,12 +630,12 @@ Singleton {
             background: "#2e3440",
             blockTile: "#20242d",
             blockButton: "#2e3440",
+            blockLine: "#474c57",
             cardBackground: "#353c4a",
             controlBackground: "#3b4353",
             controlHover: "#414a5c",
             controlDisabled: "#495366",
             border: "#414a5c",
-            divider: "#414a5c",
             text: "#d8dee9",
             textSecondary: "#a2a8b3",
             textTertiary: "#696f7a",
@@ -660,12 +660,12 @@ Singleton {
             background: "#1a1b26",
             blockTile: "#12131b",
             blockButton: "#1a1b26",
+            blockLine: "#353640",
             cardBackground: "#202231",
             controlBackground: "#262a3c",
             controlHover: "#2b3045",
             controlDisabled: "#313851",
             border: "#2b3045",
-            divider: "#2b3045",
             text: "#c0caf5",
             textSecondary: "#868dac",
             textTertiary: "#54596f",
@@ -703,7 +703,7 @@ Singleton {
     // (shellAlpha is always 1 now)
     readonly property color surface: Qt.rgba(background.r, background.g, background.b, shellAlpha)
     readonly property color border: themeColor(theme, "border")
-    readonly property color divider: themeColor(theme, "divider")
+    readonly property color blockLine: themeColor(theme, "blockLine")     // every 1 px line
     readonly property color controlBackground: themeColor(theme, "controlBackground")
     readonly property color cardBackground: themeColor(theme, "cardBackground")
     readonly property color controlHover: themeColor(theme, "controlHover")
@@ -754,12 +754,11 @@ Singleton {
     // (components/IslandSheet.qml), are the same. Everything else - the Settings app, the
     // pop-ups - has the theme's colours as they are. The keys are the themes' (see Default's
     // comments), and:
-    //    tileButton      a button, a key or a password field on a tile, the lines of the power menu, the note, the clipboard
+    //    tileButton      a button, a key or a password field on a tile
     //    tileButtonHover a wide button (Cancel, Done) or a key under the pointer
     //    tileHover       a row under the pointer, the island's tile in use
     //    tileField       a field on a tile (the search, the time), the light behind a media button
     //    tileFieldHover  ... under the pointer
-    //    tileLine        the calendar's thin lines
     //    tileTrack       the empty part of a slider, the unlit parts of an icon on a tile
     //    tileDim         the unlit parts of an icon on a round button, a pressed key
     //
@@ -768,7 +767,6 @@ Singleton {
     readonly property var frameBase: ({
             background: "#000000",
             border: "#000000",                // the same: the overlay is all one colour
-            divider: "#060606",
             controlBackground: "#070707",
             cardBackground: "#070707",
             fieldBackground: "#070707",       // the quick note's and the clipboard's tile
@@ -777,7 +775,6 @@ Singleton {
             tileHover: "#121212",
             tileField: "#161616",
             tileFieldHover: "#1c1c1c",
-            tileLine: "#131313",
             tileTrack: "#1a1a1a",
             tileDim: "#3a3a3a",
             controlHover: "#0c0c0c",
@@ -817,7 +814,6 @@ Singleton {
             return {};
         const hover = mixed(tile, button, 0.6);
         return {
-            divider: tile,
             controlBackground: tile,
             cardBackground: tile,
             fieldBackground: tile,
@@ -827,7 +823,6 @@ Singleton {
             tileHover: hover,
             tileField: mixed(tile, button, 0.5),
             tileFieldHover: mixed(tile, button, 0.8),
-            tileLine: mixed(tile, button, 0.6),
             tileTrack: themeColor(theme, "controlBackground"),
             tileDim: themeColor(theme, "inactive"),
             textTertiary: themeColor(theme, "textTertiary"),

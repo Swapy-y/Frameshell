@@ -491,7 +491,7 @@ Scope {
                     x: setting.inset
                     width: parent.width - 2 * setting.inset
                     height: 1
-                    color: Config.controlBackground
+                    color: Config.blockLine
                 }
 
                 Column {
@@ -2621,7 +2621,7 @@ Scope {
                                                 x: kcol.inset
                                                 width: parent.width - 2 * kcol.inset
                                                 height: 1
-                                                color: Config.controlBackground
+                                                color: Config.blockLine
                                             }
 
                                             Txt {
@@ -3269,7 +3269,7 @@ Scope {
                                     x: aboutRow.inset
                                     width: parent.width - 2 * aboutRow.inset
                                     height: 1
-                                    color: Config.controlBackground
+                                    color: Config.blockLine
                                 }
 
                                 Txt {

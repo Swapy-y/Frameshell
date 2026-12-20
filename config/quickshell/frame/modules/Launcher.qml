@@ -345,7 +345,7 @@ Scope {
                     y: searchBar.y + searchBar.height
                     width: parent.width - 2 * x
                     height: 1
-                    color: Config.frameColors.tileButton        // as the clipboard's and the power menu's
+                    color: Config.blockLine        // as the clipboard's and the power menu's
                 }
 
                 // ── results ───────────────────────────────────────────────

@@ -1080,7 +1080,7 @@ Item {
                     y: root.tileH + Theme.px(2)
                     width: latestCol.width
                     height: 1
-                    color: Config.frameColors.tileButton        // as the other panels' lines
+                    color: Config.blockLine        // as the other panels' lines
                 }
 
                 Column {

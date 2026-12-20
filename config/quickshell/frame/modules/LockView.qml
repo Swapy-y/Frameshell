@@ -1293,7 +1293,7 @@ Item {
                         anchors.bottom: parent.bottom
                         width: parent.width
                         height: 1
-                        color: Config.frameColors.tileButton
+                        color: Config.blockLine
                     }
                     MouseArea {
                         id: rowArea

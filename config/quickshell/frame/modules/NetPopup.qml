@@ -58,8 +58,9 @@ Scope {
     }
 
     // ── sizes (the card and its tile like "Shut down?", the rows like the power menu's) ──
-    readonly property real pad: Theme.px(10)            // round the tile
-    readonly property real cardW: Theme.px(380)
+    readonly property real pad: Theme.sheetPad          // round the tile
+    readonly property real padTop: Theme.sheetPadTop    // ... above it
+    readonly property real cardW: Theme.px(380) + Theme.sheetExtraW
     readonly property real tileW: cardW - 2 * pad
     readonly property real inset: Theme.px(14)          // the circles, the lines and "Done", from the tile's sides
     readonly property real circleSize: Theme.px(32)
@@ -129,7 +130,7 @@ Scope {
             Item {
                 id: card
 
-                readonly property real wantH: root.pad + top.height + 1 + pages.height + Theme.px(8) + doneBtn.height + root.inset + root.pad
+                readonly property real wantH: root.padTop + top.height + 1 + pages.height + Theme.px(8) + doneBtn.height + root.inset + root.pad
 
                 width: root.cardW
                 height: wantH
@@ -148,10 +149,10 @@ Scope {
                 // the tile behind it all (it grows and shrinks with the list)
                 Rectangle {
                     x: root.pad
-                    y: root.pad
+                    y: root.padTop
                     width: root.tileW
-                    height: card.height - 2 * root.pad
-                    radius: Theme.px(16)
+                    height: card.height - root.padTop - root.pad
+                    radius: Theme.sheetTileRadius
                     color: root.tileColor
                     antialiasing: true
                 }
@@ -161,7 +162,7 @@ Scope {
                     id: top
                     readonly property bool on: root.page === "wifi" ? wifiPage.hasDevice && wifiPage.w.enabled : btPage.on
                     x: root.pad
-                    y: root.pad
+                    y: root.padTop
                     width: root.tileW
                     height: root.headerH
 

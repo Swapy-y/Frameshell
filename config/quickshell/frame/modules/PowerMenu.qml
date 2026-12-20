@@ -62,6 +62,10 @@ Panel {
     // bar (`under`: the power button sits there - notch mode: the corner block. Disable dock,
     // Store.dockDisabled: no button - the frame and the same air as beside it)
     readonly property real pad: Theme.px(10)
+    // the tile (and the rows on it) sits this much further left - the panel keeps its width
+    // (as the sliders' tile, SliderPanel.qml) - and has a little more air above it
+    readonly property real nudge: Theme.px(2)
+    readonly property real padTop: Theme.px(12)
     readonly property real under: Store.dockDisabled ? Theme.frame + pad : Theme.bar
     // in the tile: the circles are as far from its left as from its top and bottom
     readonly property real insetX: Theme.px(9)
@@ -84,21 +88,21 @@ Panel {
 
     contentW: Theme.edge + 2 * (pad + insetX) + rowW
     // (less the last row's line: it has none)
-    contentH: pad + 2 * insetY + actions.length * rowH - 1 + under
+    contentH: padTop + 2 * insetY + actions.length * rowH - 1 + under
 
     Rectangle {
-        x: Theme.edge + root.pad
-        y: root.pad
+        x: Theme.edge + root.pad - root.nudge
+        y: root.padTop
         width: root.w - Theme.edge - 2 * root.pad
-        height: root.h - root.pad - root.under
-        radius: Theme.px(16)
+        height: root.h - root.padTop - root.under
+        radius: Theme.tileRadius
         color: Config.frameColors.cardBackground
         antialiasing: true
     }
 
     Column {
-        x: Theme.edge + root.pad + root.insetX
-        y: root.pad + root.insetY
+        x: Theme.edge + root.pad - root.nudge + root.insetX
+        y: root.padTop + root.insetY
         width: root.rowW
 
         Repeater {

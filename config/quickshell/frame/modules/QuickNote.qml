@@ -39,10 +39,12 @@ Panel {
     attachRight: true
     resizeDuration: Theme.durFast        // follow typing quickly
 
-    // the tile behind it all, as the clipboard's: the same air on every side (Theme.edge: the
+    // the tile behind it all, as the clipboard's: the same air on every side, a little
+    // less towards the edge of the screen (edgePad; Theme.edge: the
     // frame's strip on the right, off the screen when frameless)
-    readonly property real pad: Theme.px(10)
-    readonly property real tileW: Theme.noteW - Theme.edge - 2 * pad
+    readonly property real pad: Theme.sideTilePad
+    readonly property real edgePad: Theme.sideTileEdgePad
+    readonly property real tileW: Theme.noteW - Theme.edge - pad - edgePad
     // the title row, the tile's first: the button in its middle, then a line
     readonly property real buttonSize: Theme.px(28)
     readonly property real headerPad: Theme.px(9)
@@ -69,7 +71,7 @@ Panel {
         y: root.pad
         width: root.tileW
         height: root.h - 2 * root.pad
-        radius: Theme.px(16)
+        radius: Theme.sideTileRadius
         color: Config.frameColors.fieldBackground
         antialiasing: true
     }

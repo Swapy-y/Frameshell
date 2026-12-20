@@ -36,9 +36,11 @@ Panel {
     // space between the panel's edges (the frame's inner edge on the top and left -
     // Theme.edge, where the frame is; frameless the panel moves a frame's width out into
     // its place, Theme.frameShift, so it starts at the edge of the screen) and the tile:
-    // the same on every side
+    // the same on every side, but for `nudge`: the tile (and the rows on it) sits that much
+    // further up and left - the panel itself keeps its place and size
     readonly property real pad: Theme.px(10)
-    readonly property real tileRadius: Theme.px(16)
+    readonly property real nudge: Theme.px(2)
+    readonly property real tileRadius: Theme.tileRadius
     // inside the tile: round the circles, and right of the values / the sliders' ends
     readonly property real inset: Theme.px(9)
     readonly property real insetRight: Theme.px(15)
@@ -68,8 +70,8 @@ Panel {
     // the tile behind the rows
     Rectangle {
         id: tile
-        x: Theme.edge + root.pad
-        y: Theme.edge + root.pad
+        x: Theme.edge + root.pad - root.nudge
+        y: Theme.edge + root.pad - root.nudge
         width: root.contentW - Theme.edge - 2 * root.pad
         height: rows.height + 2 * root.inset
         radius: root.tileRadius

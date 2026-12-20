@@ -30,7 +30,7 @@ Item {
 
     property color tileColor: Config.frameColors.cardBackground
     property color activeColor: Config.frameColors.tileHover
-    property real radius: Theme.px(16)
+    property real radius: Theme.tileRadius
     property real headHeight: height
     property real circle: Theme.px(32)
     readonly property real inset: Math.round((headHeight - circle) / 2)    // the same air left of, above and under the circle

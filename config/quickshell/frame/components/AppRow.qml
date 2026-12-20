@@ -44,7 +44,7 @@ Item {
     // highlight
     Rectangle {
         anchors.fill: parent
-        radius: Theme.px(12)
+        radius: Theme.sheetTileRadius - Theme.px(6)     // follows the tile's corners, 6 px from them
         color: root.selected ? root.pal.tileButton : root.pal.tileHover
         opacity: root.selected || area.containsMouse ? 1 : 0
         antialiasing: true

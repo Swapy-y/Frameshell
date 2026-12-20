@@ -1284,27 +1284,35 @@ Item {
     // ── speech to text: your voice ────────────────────────────────────────
     // In the middle of the grown notch, fading in once the top row has made way
     // (like the switcher's pictures), and out before it shrinks back.
-    SpeechWave {
-        id: speechWave
-        x: 0
+    // Like `body` it has a fixed width and stays on the same whole pixel of the screen, cut
+    // off at the island's edge: centred in the island itself, whose place and width are
+    // rounded one by one, the message shook by a pixel while the island settled round it.
+    Item {
         // the middle of what shows of the island (frameless, its top is off the screen)
         y: Math.round(Theme.notchShift / 2)
         width: root.width
         height: root.height
         opacity: Shapes.clamp((root.sp - 0.35) / 0.65, 0, 1)
         visible: root.sp > 0.01
-        running: visible
         clip: true
-        phase: root.speaking ? Speech.phase : "idle"
-        message: Speech.message
-        waveW: root.speechWaveW
-        maxH: Theme.px(26)
 
-        Connections {
-            target: Speech
-            function onLevel(value) {
-                if (root.speaking)
-                    speechWave.push(value);
+        SpeechWave {
+            id: speechWave
+            x: Math.round((root.parent.width - width) / 2) - root.x
+            width: root.islandWidth
+            height: parent.height
+            running: parent.visible
+            phase: root.speaking ? Speech.phase : "idle"
+            message: Speech.message
+            waveW: root.speechWaveW
+            maxH: Theme.px(26)
+
+            Connections {
+                target: Speech
+                function onLevel(value) {
+                    if (root.speaking)
+                        speechWave.push(value);
+                }
             }
         }
     }

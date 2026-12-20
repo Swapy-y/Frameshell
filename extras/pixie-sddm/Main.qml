@@ -569,7 +569,7 @@ Rectangle {
                     y: fieldBox.pad
                     width: fieldBox.kbW - 2 * fieldBox.pad
                     height: oskKeys.height + 2 * (fieldBox.kbPad - fieldBox.pad)
-                    radius: 16
+                    radius: 22
                     color: container.tileColor
                     antialiasing: true
                     visible: oskKeys.visible
@@ -751,11 +751,15 @@ Rectangle {
         return Math.ceil(w);
     }
     // the shell's sizes (1080p): rows 47, circles 32, 12 between circle and label, on a
-    // rounded tile 10 from the edges (the circles 9 from its sides), the bar's 42 under it
+    // rounded tile (the circles 9 from its sides), the bar's 42 under it. The tile is 8 from
+    // the side of the screen it is on, 12 from the panel's other side and from its top
     readonly property int rowH: 47
-    readonly property int padTile: 10
-    readonly property int padTop: 12        // the tile's 10, and 2 to the first row
-    readonly property int padSide: 19       // the tile's 10, and 9 to the circles
+    readonly property int padNear: 8
+    readonly property int padFar: 12
+    readonly property int padTile: 12       // above the tile
+    readonly property int padTop: 14        // the tile's 12, and 2 to the first row
+    readonly property int padRow: 9         // from the tile's sides to the circles
+    readonly property int padSides: padNear + padFar + 2 * padRow   // beside the rows, both sides together
     readonly property int barH: 42
 
     CornerPanel {
@@ -770,7 +774,7 @@ Rectangle {
         blockW: 8 + 32 + 10
         blockH: container.barH
         readonly property real rowW: 32 + 12 + container.labelsWidth(container.powerActions.map(function (a) { return a.label; })) + 16
-        fullW: container.padSide + rowW + container.padSide
+        fullW: rowW + container.padSides
         fullH: container.padTop + container.powerActions.length * container.rowH + 1 + container.barH
 
         block: RingIcon {
@@ -787,17 +791,17 @@ Rectangle {
 
         // the rounded tile behind the rows, as in the shell's power menu
         Rectangle {
-            x: container.padTile
+            x: container.padNear
             y: container.padTile
-            width: powerPanel.fullW - 2 * container.padTile
+            width: powerPanel.fullW - container.padNear - container.padFar
             height: powerPanel.fullH - container.padTile - container.barH
-            radius: 16
+            radius: 22
             color: container.tileColor
             antialiasing: true
         }
 
         Column {
-            x: container.padSide
+            x: container.padNear + container.padRow
             y: container.padTop
             width: powerPanel.rowW
             Repeater {
@@ -867,7 +871,7 @@ Rectangle {
         blockW: pillW + 16
         blockH: container.barH
         readonly property real rowW: Math.min(260, 32 + 12 + container.labelsWidth(container.sessionRows.map(function (r) { return r.label; })) + 16)
-        fullW: Math.max(container.padSide + rowW + container.padSide, blockW)
+        fullW: Math.max(rowW + container.padSides, blockW)
         fullH: container.padTop + container.sessionRows.length * container.rowH + 1 + container.barH
 
         block: Item {
@@ -891,17 +895,17 @@ Rectangle {
 
         // the rounded tile behind the rows, as in the shell's power menu
         Rectangle {
-            x: container.padTile
+            x: container.padFar
             y: container.padTile
-            width: sessionPanel.fullW - 2 * container.padTile
+            width: sessionPanel.fullW - container.padNear - container.padFar
             height: sessionPanel.fullH - container.padTile - container.barH
-            radius: 16
+            radius: 22
             color: container.tileColor
             antialiasing: true
         }
 
         Column {
-            x: container.padSide
+            x: container.padFar + container.padRow
             y: container.padTop
             width: sessionPanel.rowW
             Repeater {
@@ -1055,23 +1059,25 @@ Rectangle {
 
             Item {
                 id: askBox
-                readonly property int pad: 24
+                // the tile's 12 (10 above it), and 14 to what is on it
+                readonly property int pad: 26
+                readonly property int padTop: 24
                 x: Math.round((askCard.width - askCard.openW) / 2) - askClip.x
-                width: 380
-                height: askColumn.height + 2 * pad
+                width: 384
+                height: padTop + askColumn.height + pad
 
                 // swallow clicks so they do not reach the backdrop
                 MouseArea {
                     anchors.fill: parent
                 }
 
-                // the tile behind it all: the same air on every side, as in the panels
+                // the tile behind it all: the same air on its left, right and bottom, a little less above it
                 Rectangle {
-                    x: 10
+                    x: 12
                     y: 10
                     width: askBox.width - 2 * x
-                    height: askBox.height - 2 * y
-                    radius: 16
+                    height: askBox.height - y - 12
+                    radius: 22
                     color: container.tileColor
                     antialiasing: true
                 }
@@ -1079,7 +1085,7 @@ Rectangle {
                 Column {
                     id: askColumn
                     x: askBox.pad
-                    y: askBox.pad
+                    y: askBox.padTop
                     width: askBox.width - 2 * askBox.pad
                     spacing: 10
 

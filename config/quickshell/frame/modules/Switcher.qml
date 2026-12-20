@@ -26,7 +26,7 @@ import qs.components
 //  The island grows into it (components/IslandSheet.qml): the title, a thin line and
 //  the apps under it, all on one rounded dark tile, like the launcher. It fits its content: with 2 open apps
 //  it shows 2 rows, with more than Config.switcherMaxRows the list scrolls (Space,
-//  Tab, arrow keys or the mouse wheel). It is always 420 px wide.
+//  Tab, arrow keys or the mouse wheel). It is always 424 px wide.
 //  Each row also has its window's title under the name - unless "Less app switcher
 //  info" is on (Config.lessSwitcherInfo, the Settings app's Appearance page).
 // ═══════════════════════════════════════════════════════════════════════════
@@ -149,9 +149,10 @@ Scope {
     // (the rows a little taller with the window info under the names)
     readonly property real rowH: Theme.pop(windowInfo ? 56 : 50)
     readonly property real rowGap: Theme.pop(2)
-    readonly property real pad: Theme.px(10)           // round the tile
+    readonly property real pad: Theme.sheetPad         // round the tile
+    readonly property real padTop: Theme.sheetPadTop   // ... above it
     readonly property real rowPad: Theme.px(6)         // from the tile's sides to the rows' cards
-    readonly property real sheetW: Theme.pop(420)      // a longer name or window title is cut off with "…"
+    readonly property real sheetW: Theme.pop(420) + Theme.sheetExtraW      // a longer name or window title is cut off with "…"
     function listHeight(rows) {
         return rows * rowH + (rows - 1) * rowGap;
     }
@@ -240,7 +241,7 @@ Scope {
 
                 // the title's row, the tile's first; under it the line
                 readonly property real titleRowH: Theme.pop(46)
-                readonly property real listTop: contentTop + root.pad + titleRowH + 1 + root.rowPad
+                readonly property real listTop: contentTop + root.padTop + titleRowH + 1 + root.rowPad
 
                 open: root.open
                 sheetW: root.sheetW
@@ -250,10 +251,10 @@ Scope {
                 Rectangle {
                     id: tile
                     x: root.pad
-                    y: sheet.contentTop + root.pad
+                    y: sheet.contentTop + root.padTop
                     width: parent.width - 2 * root.pad
                     height: Math.max(0, parent.height - y - root.pad)
-                    radius: Theme.px(16)
+                    radius: Theme.sheetTileRadius
                     color: Config.frameColors.cardBackground
                     antialiasing: true
                 }

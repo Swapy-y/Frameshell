@@ -61,20 +61,66 @@ Panel {
 
     // The list shows `rows`, kept in step with `shown` one entry at a time
     // (insert / move / remove) instead of being replaced: entries already on
-    // screen stay, and the list can animate the ones that come and go.
+    // screen stay, and the ones that come and go are animated.
+    //
+    // Not with ListView's own transitions (add, displaced ...): those move the entries
+    // themselves, and one that was pushed out of the list while another change came in
+    // was sometimes left where it was, on top of the entry that belongs there, until you
+    // scrolled to its real place. Here the list puts every entry where it belongs at once;
+    // what you see of it (`shift`, the delegate's `look`) starts where it was and slides
+    // there, so however it is interrupted it ends in the right place.
     ListModel {
         id: rows
+    }
+    // the ones just removed, where they were: only to fade out there
+    ListModel {
+        id: gone
+    }
+    Timer {
+        id: goneOver
+        interval: Theme.durSmall + 50
+        onTriggered: gone.clear()
     }
 
     function syncRows() {
         const wanted = shown;
+        // folded away (or no animations): nothing to animate, the list just follows
+        const live = visible && Theme.durClose > 0;
+        // where each entry is now, in the list's view - in the middle of a slide: where it has got to
+        const was = {};
+        const fresh = {};
+        const atTop = live && list.contentY <= list.originY + 1;
+        if (live) {
+            for (let i = 0; i < rows.count; i++) {
+                const item = list.itemAtIndex(i);
+                if (item)
+                    was[item.eid] = {
+                        y: item.y + item.shift - list.contentY,
+                        h: item.height
+                    };
+            }
+        }
         const want = {};
         for (let i = 0; i < wanted.length; i++)
             want[String(wanted[i].id)] = true;
         // gone (deleted, filtered out, pushed out by newer ones)
         for (let i = rows.count - 1; i >= 0; i--) {
-            if (!want[rows.get(i).eid])
-                rows.remove(i);
+            const row = rows.get(i);
+            if (want[row.eid])
+                continue;
+            const at = was[row.eid];
+            if (at && at.y + at.h > 0 && at.y < list.height) {
+                gone.append({
+                    kind: row.kind,
+                    body: row.body,
+                    path: row.path,
+                    iw: row.iw,
+                    ih: row.ih,
+                    at: at.y
+                });
+                goneOver.restart();
+            }
+            rows.remove(i);
         }
         // new ones in, moved ones to their place
         for (let i = 0; i < wanted.length; i++) {
@@ -93,6 +139,7 @@ Panel {
                 rows.move(from, i, 1);
             } else {
                 const image = e.kind === "image";
+                fresh[id] = true;
                 rows.insert(i, {
                     eid: id,
                     kind: String(e.kind),
@@ -102,6 +149,28 @@ Panel {
                     ih: Number(e.h) || 0
                 });
             }
+        }
+        if (!live)
+            return;
+
+        // everything to its place now: at the top it stays at the top, and never past the end
+        list.forceLayout();
+        const end = Math.max(list.originY, list.originY + list.contentHeight - list.height);
+        if (atTop) {
+            list.positionViewAtBeginning();
+        } else if (list.contentY > end) {
+            wheel.slide.stop();
+            list.contentY = end;
+        }
+        // ... and the looks from where they were
+        for (let i = 0; i < rows.count; i++) {
+            const item = list.itemAtIndex(i);
+            if (!item)
+                continue;
+            if (was[item.eid])
+                item.slideFrom(was[item.eid].y - (item.y - list.contentY));
+            else if (fresh[item.eid])
+                item.popIn();
         }
     }
 
@@ -145,11 +214,13 @@ Panel {
         id: panelHover
     }
 
-    // the tile behind it all: the same air on every side (Theme.edge: the frame's strip on
+    // the tile behind it all: the same air on every side, a little less
+    // towards the edge of the screen (edgePad; Theme.edge: the frame's strip on
     // the left, off the screen when frameless)
-    readonly property real pad: Theme.px(10)
-    readonly property real tileX: Theme.edge + pad
-    readonly property real tileW: Theme.clipW - Theme.edge - 2 * pad
+    readonly property real pad: Theme.sideTilePad
+    readonly property real edgePad: Theme.sideTileEdgePad
+    readonly property real tileX: Theme.edge + edgePad
+    readonly property real tileW: Theme.clipW - Theme.edge - pad - edgePad
     readonly property real inset: Theme.px(12)          // the text and the lines, from the tile's sides
     readonly property real hoverGap: Theme.px(4)        // an entry's highlight, from the lines and the tile's sides
     readonly property color lineColor: Config.frameColors.tileButton     // as the power menu's
@@ -202,7 +273,7 @@ Panel {
         y: root.pad
         width: root.tileW
         height: root.h - 2 * root.pad
-        radius: Theme.px(16)
+        radius: Theme.sideTileRadius
         color: Config.frameColors.fieldBackground
         antialiasing: true
     }
@@ -367,6 +438,29 @@ Panel {
         height: Math.max(0, root.h - root.listTop - root.pad)
         clip: true
 
+        // a deleted entry fades out where it was (under the others, which close up over it)
+        Repeater {
+            model: gone
+
+            EntryLook {
+                id: leaving
+                required property real at
+                y: at
+                width: list.width
+
+                Anim on opacity {
+                    from: 1
+                    to: 0
+                    duration: Theme.durSmall
+                }
+                Anim on scale {
+                    from: 1
+                    to: 0.9
+                    duration: Theme.durSmall
+                }
+            }
+        }
+
         ListView {
             id: list
             width: parent.width
@@ -376,70 +470,10 @@ Panel {
             interactive: false          // scrolled by WheelScroll (below)
             model: rows
 
-            // something new pops in: the entries under it slide down to make room,
-            // then it fades in and grows from a little smaller; a deleted one fades out
-            add: Transition {
-                SequentialAnimation {
-                    PropertyAction {
-                        property: "opacity"
-                        value: 0
-                    }
-                    PropertyAction {
-                        property: "scale"
-                        value: 0.8
-                    }
-                    PauseAnimation {
-                        duration: Theme.ms(60)
-                    }
-                    ParallelAnimation {
-                        Anim {
-                            property: "opacity"
-                            to: 1
-                            duration: Theme.durSmall
-                            curve: Theme.curveDecel
-                        }
-                        Anim {
-                            property: "scale"
-                            to: 1
-                            duration: Theme.durPop
-                            curve: Theme.curveSpring
-                        }
-                    }
-                }
-            }
-            displaced: Transition {
-                Anim {
-                    property: "y"
-                    duration: Theme.durClose
-                    curve: Theme.curveDecel
-                }
-                // (an entry pushed down while it was still popping in ends fully shown)
-                Anim {
-                    properties: "opacity,scale"
-                    to: 1
-                    duration: Theme.durClose
-                    curve: Theme.curveDecel
-                }
-            }
-            move: Transition {
-                Anim {
-                    property: "y"
-                    duration: Theme.durClose
-                    curve: Theme.curveDecel
-                }
-            }
-            remove: Transition {
-                Anim {
-                    property: "opacity"
-                    to: 0
-                    duration: Theme.durSmall
-                }
-                Anim {
-                    property: "scale"
-                    to: 0.9
-                    duration: Theme.durSmall
-                }
-            }
+            // the entries a screen further up and down are there too (not seen: clipped), so
+            // the ones pushed out of the list, or pulled into it, can be seen sliding
+            displayMarginBeginning: root.maxHeight
+            displayMarginEnd: root.maxHeight
 
             delegate: Item {
                 id: entry
@@ -460,106 +494,118 @@ Panel {
                         h: ih
                     })
 
-                readonly property bool isImage: kind === "image"
-                readonly property real pad: root.inset           // left and right; a picture: all round
-                readonly property real textPad: Theme.px(11)     // text: top and bottom
-
-                // pictures: as wide as the text, at most 160 px tall
-                readonly property real aspect: isImage && iw > 0 ? ih / iw : 0
-                readonly property real picH: isImage ? Math.round(Math.min((width - 2 * pad) * aspect, Theme.px(160))) : 0
-                readonly property real picW: isImage ? (aspect > 0 ? Math.round(picH / aspect) : 0) : 0
-
                 width: list.width
-                height: (isImage ? picH + 2 * pad : textPad + label.height + textPad) + 1      // + the line
+                height: look.height
 
-                // a rounded highlight under the pointer (as the power menu's). Only behind the part
-                // of the entry that shows: scrolled, it is never cut off by the line under the
-                // title or the tile's round corners
-                Rectangle {
-                    readonly property real from: Math.max(0, list.contentY - entry.y) + root.hoverGap
-                    readonly property real to: Math.min(entry.height - 1, list.contentY + list.height - entry.y) - root.hoverGap
-                    x: root.hoverGap
-                    y: from
-                    width: parent.width - 2 * root.hoverGap
-                    height: Math.max(0, to - from)
-                    radius: Theme.px(12)
-                    color: root.hoverColor
-                    antialiasing: true
-                    opacity: area.containsMouse ? 1 : 0
-                    scale: area.pressed ? 0.98 : 1
-
-                    Behavior on opacity {
-                        Anim {
-                            duration: Theme.durFast
-                        }
+                // how far from its place you see it: something new pops in (it fades in and
+                // grows from a little smaller) while the entries under it slide down to make room
+                property real shift: 0
+                function slideFrom(d) {
+                    if (Math.abs(d - shift) < 0.5)
+                        return;                     // it is on its way there already
+                    slide.stop();
+                    shift = d;
+                    slide.start();
+                }
+                function popIn() {
+                    look.opacity = 0;
+                    look.scale = 0.8;
+                    pop.restart();
+                }
+                Anim {
+                    id: slide
+                    target: entry
+                    property: "shift"
+                    to: 0
+                    duration: Theme.durClose
+                    curve: Theme.curveDecel
+                }
+                SequentialAnimation {
+                    id: pop
+                    PauseAnimation {
+                        duration: Theme.ms(60)
                     }
-                    Behavior on scale {
+                    ParallelAnimation {
                         Anim {
-                            duration: Theme.durFast
+                            target: look
+                            property: "opacity"
+                            to: 1
+                            duration: Theme.durSmall
+                            curve: Theme.curveDecel
+                        }
+                        Anim {
+                            target: look
+                            property: "scale"
+                            to: 1
+                            duration: Theme.durPop
                             curve: Theme.curveSpring
                         }
                     }
                 }
 
-                // the line under it (none under the last one)
-                Rectangle {
-                    visible: entry.index < rows.count - 1
-                    x: root.inset
-                    anchors.bottom: parent.bottom
-                    width: parent.width - 2 * root.inset
-                    height: 1
-                    color: root.lineColor
-                }
+                EntryLook {
+                    id: look
+                    y: entry.shift
+                    width: entry.width
+                    kind: entry.kind
+                    body: entry.body
+                    path: entry.path
+                    iw: entry.iw
+                    ih: entry.ih
 
-                // text: up to three lines, ending in … when there is more
-                Txt {
-                    id: label
-                    visible: !entry.isImage
-                    x: entry.pad
-                    y: entry.textPad
-                    width: entry.width - 2 * entry.pad
-                    text: entry.body
-                    textFormat: Text.PlainText
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    maximumLineCount: 3
-                    elide: Text.ElideRight
-                    verticalAlignment: Text.AlignTop
-                    font.pixelSize: Theme.px(16)
-                    font.weight: Font.Medium
-                }
+                    // a rounded highlight under the pointer (as the power menu's). Only behind the part
+                    // of the entry that shows: scrolled, it is never cut off by the line under the
+                    // title or the tile's round corners
+                    Rectangle {
+                        readonly property real seenY: entry.y + entry.shift - list.contentY     // the entry's, in the view
+                        readonly property real from: Math.max(0, -seenY) + root.hoverGap
+                        readonly property real to: Math.min(entry.height - 1, list.height - seenY) - root.hoverGap
+                        z: -1
+                        x: root.hoverGap
+                        y: from
+                        width: parent.width - 2 * root.hoverGap
+                        height: Math.max(0, to - from)
+                        radius: Theme.sideTileRadius - root.hoverGap     // follows the tile's corners
+                        color: root.hoverColor
+                        antialiasing: true
+                        opacity: area.containsMouse ? 1 : 0
+                        scale: area.pressed ? 0.98 : 1
 
-                // picture, with rounded corners
-                ClippingRectangle {
-                    visible: entry.isImage
-                    x: Math.round((entry.width - width) / 2)
-                    y: entry.pad
-                    width: entry.picW
-                    height: entry.picH
-                    radius: Theme.px(8)
-                    color: "transparent"
-
-                    Image {
-                        anchors.fill: parent
-                        source: entry.isImage ? "file://" + entry.path : ""
-                        sourceSize.width: Math.ceil(entry.picW * 1.5)
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        smooth: true
-                        mipmap: true
+                        Behavior on opacity {
+                            Anim {
+                                duration: Theme.durFast
+                            }
+                        }
+                        Behavior on scale {
+                            Anim {
+                                duration: Theme.durFast
+                                curve: Theme.curveSpring
+                            }
+                        }
                     }
-                }
 
-                MouseArea {
-                    id: area
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                    onClicked: mouse => {
-                        if (mouse.button === Qt.MiddleButton)
-                            Clipboard.remove(entry.entryData);
-                        else
-                            Clipboard.copy(entry.entryData);
+                    // the line under it (none under the last one)
+                    Rectangle {
+                        visible: entry.index < rows.count - 1
+                        x: root.inset
+                        anchors.bottom: parent.bottom
+                        width: parent.width - 2 * root.inset
+                        height: 1
+                        color: root.lineColor
+                    }
+
+                    MouseArea {
+                        id: area
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.MiddleButton)
+                                Clipboard.remove(entry.entryData);
+                            else
+                                Clipboard.copy(entry.entryData);
+                        }
                     }
                 }
             }
@@ -570,7 +616,81 @@ Panel {
             anchors.fill: parent
 
             WheelScroll {
+                id: wheel
                 flickable: list
+            }
+        }
+    }
+
+    // the list is clipped to a square box: a ring in the panel's colour round the tile keeps
+    // what is scrolled half out of it (a picture's corner) inside the tile's round corners
+    Rectangle {
+        x: root.tileX - border.width
+        y: root.pad - border.width
+        width: root.tileW + 2 * border.width
+        height: root.h - 2 * root.pad + 2 * border.width
+        radius: Theme.sideTileRadius + border.width
+        color: "transparent"
+        border.width: root.pad
+        border.color: Config.frameColors.background
+        antialiasing: true
+    }
+
+    // what an entry looks like: its text or its picture
+    component EntryLook: Item {
+        id: view
+        required property string kind
+        required property string body
+        required property string path
+        required property real iw
+        required property real ih
+
+        readonly property bool isImage: kind === "image"
+        readonly property real pad: Theme.px(12)         // left and right (the panel's `inset`); a picture: all round
+        readonly property real textPad: Theme.px(11)     // text: top and bottom
+
+        // pictures: as wide as the text, at most 160 px tall
+        readonly property real aspect: isImage && iw > 0 ? ih / iw : 0
+        readonly property real picH: isImage ? Math.round(Math.min((width - 2 * pad) * aspect, Theme.px(160))) : 0
+        readonly property real picW: isImage ? (aspect > 0 ? Math.round(picH / aspect) : 0) : 0
+
+        height: (isImage ? picH + 2 * pad : textPad + label.height + textPad) + 1      // + the line
+
+        // text: up to three lines, ending in … when there is more
+        Txt {
+            id: label
+            visible: !view.isImage
+            x: view.pad
+            y: view.textPad
+            width: view.width - 2 * view.pad
+            text: view.body
+            textFormat: Text.PlainText
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            maximumLineCount: 3
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignTop
+            font.pixelSize: Theme.px(16)
+            font.weight: Font.Medium
+        }
+
+        // picture, with rounded corners
+        ClippingRectangle {
+            visible: view.isImage
+            x: Math.round((view.width - width) / 2)
+            y: view.pad
+            width: view.picW
+            height: view.picH
+            radius: Theme.px(8)
+            color: "transparent"
+
+            Image {
+                anchors.fill: parent
+                source: view.isImage ? "file://" + view.path : ""
+                sourceSize.width: Math.ceil(view.picW * 1.5)
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                smooth: true
+                mipmap: true
             }
         }
     }

@@ -133,10 +133,10 @@ Panel {
     readonly property real circleMid: Theme.px(17)          // the middle of a day's circle, from the top of its cell
     readonly property real dotSize: Theme.px(5)
     readonly property real dotMid: Theme.px(37)             // ... and of its reminder dots
-    readonly property real gridTop: Theme.px(97)
+    readonly property real gridTop: airTop + Theme.px(97)
     readonly property real gridH: weeks * cellH
     readonly property real gridW: 7 * colW
-    readonly property real headerMid: Theme.px(39)          // the middle of the month / year line
+    readonly property real headerMid: airTop + Theme.px(39)          // the middle of the month / year line
     readonly property real navSize: Theme.px(32)
     // the month's name, the round buttons and the line start / end where the circles of the
     // first / last day of a week do
@@ -145,6 +145,10 @@ Panel {
     // the tile behind it all: the same air on its left, top and right (Theme.edge: the frame's
     // strip there, off the screen when frameless), and under it the bar (`under`)
     readonly property real pad: Theme.px(10)
+    // the tile (and everything on it) sits this much further right - the panel keeps its width
+    // (as the power menu's tile, PowerMenu.qml) - and has this much more air above it
+    readonly property real nudge: Theme.px(2)
+    readonly property real airTop: Theme.px(2)
     // (the bar's height: the date sits there - notch mode: the corner block. Disable dock,
     // Store.dockDisabled: no date - the frame and the same air as beside it)
     readonly property real under: Store.dockDisabled ? Theme.frame + pad : Theme.bar
@@ -174,15 +178,15 @@ Panel {
 
     // centred in what you see of it: less the frame on its right (frameless, the part
     // of the panel off the screen: it moves out into the frame's place, Theme.frameShift)
-    readonly property real gridX: Math.round((contentW - gridW) / 2 - Theme.edge / 2)
+    readonly property real gridX: Math.round((contentW - gridW) / 2 - Theme.edge / 2) + nudge
 
     // the tile (w / h: the panel's size while it changes, so the tile glides along with it)
     Rectangle {
-        x: root.pad
-        y: root.pad
+        x: root.pad + root.nudge
+        y: root.pad + root.airTop
         width: root.w - Theme.edge - 2 * root.pad
-        height: root.h - root.pad - root.under
-        radius: Theme.px(16)
+        height: root.h - root.pad - root.airTop - root.under
+        radius: Theme.tileRadius
         color: Config.frameColors.cardBackground
         antialiasing: true
     }
@@ -310,7 +314,7 @@ Panel {
     // Mo Tu We Th Fr Sa Su (small, grey) and a thin line under them
     Row {
         x: root.gridX
-        y: Theme.px(69)
+        y: root.airTop + Theme.px(69)
 
         Repeater {
             model: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
@@ -329,7 +333,7 @@ Panel {
     }
     Rectangle {
         x: root.gridX + root.sideIn
-        y: Theme.px(91)
+        y: root.airTop + Theme.px(91)
         width: root.gridW - 2 * root.sideIn
         height: 1
         color: root.lineColor

@@ -797,7 +797,7 @@ Item {
                     y: fieldBox.pad
                     width: fieldBox.kbW - 2 * fieldBox.pad
                     height: oskKeys.height + 2 * (fieldBox.kbPad - fieldBox.pad)
-                    radius: view.px(16)
+                    radius: view.px(22)
                     color: Config.frameColors.cardBackground
                     antialiasing: true
                     visible: oskKeys.visible
@@ -1188,19 +1188,21 @@ Item {
         active: view.powerActions.length > 0 && !view.lock.unlocked && view.asking === ""
         fillColor: view.glass
         // the shell's sizes (modules/PowerMenu.qml): rows 47, circles 32, 12 between circle and
-        // label, all on a rounded tile 10 from the edges, the bar's height under it (where the
-        // power button is)
+        // label, all on a rounded tile - 8 from the screen's side (`pad` less `nudge`), 12 on its
+        // right and above it -, the bar's height under it (where the power button is)
         readonly property real rowH: Theme.px(47)
         readonly property real ringSize: Theme.px(32)
         readonly property real gap: Theme.px(12)
         readonly property real pad: Theme.px(10)
+        readonly property real nudge: Theme.px(2)
+        readonly property real padTop: Theme.px(12)
         readonly property real insetX: Theme.px(9)
         readonly property real insetY: insetX - Math.round((rowH - 1 - ringSize) / 2)
         readonly property real rowW: ringSize + gap + view.powerLabelW + Theme.px(16)
         blockW: Theme.px(8) + Theme.px(32) + Theme.px(10)
         blockH: Theme.bar
         fullW: 2 * (pad + insetX) + rowW
-        fullH: pad + 2 * insetY + view.powerActions.length * rowH - 1 + Theme.bar
+        fullH: padTop + 2 * insetY + view.powerActions.length * rowH - 1 + Theme.bar
 
         // the block: the shell's power button (the logo, or the power sign: the Settings
         // app's "Use Frameshell logo as power button")
@@ -1219,18 +1221,18 @@ Item {
         }
 
         Rectangle {
-            x: powerPanel.pad
-            y: powerPanel.pad
+            x: powerPanel.pad - powerPanel.nudge
+            y: powerPanel.padTop
             width: powerPanel.fullW - 2 * powerPanel.pad
-            height: powerPanel.fullH - powerPanel.pad - Theme.bar
-            radius: Theme.px(16)
+            height: powerPanel.fullH - powerPanel.padTop - Theme.bar
+            radius: Theme.tileRadius
             color: Config.frameColors.cardBackground
             antialiasing: true
         }
 
         Column {
-            x: powerPanel.pad + powerPanel.insetX
-            y: powerPanel.pad + powerPanel.insetY
+            x: powerPanel.pad - powerPanel.nudge + powerPanel.insetX
+            y: powerPanel.padTop + powerPanel.insetY
             width: powerPanel.rowW
 
             Repeater {
@@ -1462,23 +1464,26 @@ Item {
 
             Item {
                 id: askBox
-                readonly property real pad: Theme.px(24)
+                // (as the shell's, modules/PowerConfirm.qml) from the tile's sides to what is on it
+                readonly property real inset: Theme.px(14)
+                readonly property real pad: Theme.sheetPad + inset
+                readonly property real padTop: Theme.sheetPadTop + inset
                 x: Math.round((askCard.width - askCard.openW) / 2) - askClip.x
-                width: Theme.px(380)
-                height: askColumn.height + 2 * pad
+                width: Theme.px(380) + Theme.sheetExtraW
+                height: padTop + askColumn.height + pad
 
                 // swallow clicks so they do not reach the backdrop
                 MouseArea {
                     anchors.fill: parent
                 }
 
-                // the tile behind it all: the same air on every side, as in the panels
+                // the tile behind it all: the same air on its left, right and bottom, a little less above it
                 Rectangle {
-                    x: Theme.px(10)
-                    y: Theme.px(10)
+                    x: Theme.sheetPad
+                    y: Theme.sheetPadTop
                     width: askBox.width - 2 * x
-                    height: askBox.height - 2 * y
-                    radius: Theme.px(16)
+                    height: askBox.height - y - Theme.sheetPad
+                    radius: Theme.tileRadius
                     color: Config.frameColors.cardBackground
                     antialiasing: true
                 }
@@ -1486,7 +1491,7 @@ Item {
                 Column {
                     id: askColumn
                     x: askBox.pad
-                    y: askBox.pad
+                    y: askBox.padTop
                     width: askBox.width - 2 * askBox.pad
                     spacing: Theme.px(10)
 

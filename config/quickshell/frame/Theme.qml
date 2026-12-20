@@ -132,14 +132,23 @@ Singleton {
     readonly property int wallThumbRadius: px(12)
     readonly property int wallSwitchPad: px(12)   // the pictures end this far from the island's sides (like the clipboard's entries)
 
+    // The rounded tiles on the black - in the open island, the panels and the pop-ups: one
+    // radius for all of them.
+    readonly property int tileRadius: px(22)
+
     // ── panels (widths; heights follow their content) ──────────────────────
     readonly property int slidersW: px(300)
     readonly property int notifMinW: px(80)       // small: a short notification is as wide as its text (+ the air round it)
     readonly property int notifMaxW: px(300)
     readonly property int notifMaxH: px(220)
-    readonly property int noteW: px(300)
-    readonly property int noteMinH: px(150)
-    readonly property int clipW: px(300)        // clipboard panel (left edge), like the note
+    readonly property int noteW: px(304)
+    readonly property int noteMinH: px(158)
+    readonly property int clipW: px(304)        // clipboard panel (left edge), like the note
+    // the rounded tile in those two: the black gap round it - a little bigger than the other
+    // panels' (10) - and its corners
+    readonly property int sideTilePad: px(14)
+    readonly property int sideTileEdgePad: px(10)   // ... the gap on the screen edge's side (the note's right, the clipboard's left): a little less
+    readonly property int sideTileRadius: tileRadius
     // Click to expand (Config.clickToExpand): how far every block that peeks (sound /
     // brightness, quick note, clipboard, colour picker) stands out past the frame, each way
     // - one size for all of them (components/Panel.qml), a chevron in the middle of it.
@@ -147,6 +156,17 @@ Singleton {
     // long along it: taller, the chevron in the middle with black space above and below it.
     readonly property int peekSize: px(28)
     readonly property int peekLength: px(64)
+
+    // ── pop-ups out of the island (components/IslandSheet.qml) ──────────────
+    // The launcher, the app switcher, the Wi-Fi / Bluetooth card, "Shut down?" ..., the password
+    // dialog and the emoji picker: their rounded tile - the black round it on its left, right
+    // and bottom, the black above it (a little less), and its corners.
+    readonly property int sheetPad: px(12)
+    readonly property int sheetPadTop: px(10)
+    readonly property int sheetTileRadius: tileRadius
+    // the pop-ups' widths below are with sheetPadTop on both sides: this much is added to them,
+    // so the tile keeps its width
+    readonly property int sheetExtraW: 2 * (sheetPad - sheetPadTop)
 
     // ── typography ─────────────────────────────────────────────────────────
     // Apple's SF Pro when it is installed, else Inter - the free font closest to

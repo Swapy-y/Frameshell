@@ -46,8 +46,8 @@ Scope {
     property int hovered: -1                // the one under the pointer (its name shows)
     property string screenName: ""          // the screen it is on
 
-    readonly property int cols: 11          // emoji in a row
-    readonly property int recentMax: 22     // two rows
+    readonly property int cols: 10          // emoji in a row
+    readonly property int recentMax: 20     // two rows
 
     // tell hyprland.lua (any other shortcut closes the picker first, SUPER + drag is off);
     // a hyprland.lua without frameshell_emoji: nothing
@@ -165,7 +165,7 @@ Scope {
         const names = Quickshell.screens.map(s => s.name);
         const fm = Hyprland.focusedMonitor;
         screenName = fm && names.indexOf(fm.name) >= 0 ? fm.name : (names.length ? names[0] : "");
-        recent = (Store.emojiRecent || []).map(c => root.where[c]).filter(i => i !== undefined);
+        recent = (Store.emojiRecent || []).map(c => root.where[c]).filter(i => i !== undefined).slice(0, recentMax);
         query = "";
         index = 0;
         hovered = -1;
@@ -317,7 +317,8 @@ Scope {
                 Item {
                     id: panel
 
-                    readonly property real pad: Theme.px(10)         // round the tile
+                    readonly property real pad: Theme.sheetPad       // round the tile
+                    readonly property real padTop: Theme.sheetPadTop // ... above it
                     readonly property real tileW: width - 2 * pad
                     // from the tile's sides: the circle, the lines and the words - and the grid's cards
                     readonly property real inset: Theme.pop(16)
@@ -325,14 +326,14 @@ Scope {
                     readonly property real searchH: Theme.pop(50)
                     readonly property real gap: Theme.pop(6)         // the grid - the line under it
                     readonly property real headH: Theme.pop(34)      // the group / name line
-                    readonly property int rows: 6
+                    readonly property int rows: 5
                     readonly property real cell: Math.floor((tileW - Theme.pop(20)) / root.cols)
                     readonly property real tabsH: Theme.pop(48)
 
                     x: 0
                     y: sheet.contentTop
-                    width: Theme.pop(580)
-                    height: pad + searchH + 1 + headH + rows * cell + gap + 1 + tabsH + pad
+                    width: Theme.pop(532) + Theme.sheetExtraW
+                    height: padTop + searchH + 1 + headH + rows * cell + gap + 1 + tabsH + pad
 
                     // clicks on the panel stay on it
                     MouseArea {
@@ -342,10 +343,10 @@ Scope {
                     // the tile behind it all
                     Rectangle {
                         x: panel.pad
-                        y: panel.pad
+                        y: panel.padTop
                         width: panel.tileW
-                        height: parent.height - 2 * panel.pad
-                        radius: Theme.px(16)
+                        height: parent.height - panel.padTop - panel.pad
+                        radius: Theme.sheetTileRadius
                         color: Config.frameColors.cardBackground
                         antialiasing: true
                     }
@@ -354,7 +355,7 @@ Scope {
                     Item {
                         id: searchBar
                         x: panel.pad
-                        y: panel.pad
+                        y: panel.padTop
                         width: panel.tileW
                         height: panel.searchH
 
@@ -667,7 +668,7 @@ Scope {
 
     // a thin line across the tile, from the words on (as the launcher's)
     component Line: Rectangle {
-        x: Theme.px(10) + Theme.pop(16)
+        x: Theme.sheetPad + Theme.pop(16)
         width: parent.width - 2 * x
         height: 1
         color: Config.frameColors.tileButton

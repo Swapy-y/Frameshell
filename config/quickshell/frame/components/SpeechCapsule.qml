@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import "shapes.js" as Shapes
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  SpeechCapsule.qml - speech to text (SUPER + Backspace, services/Speech.qml)
@@ -19,9 +20,10 @@ Item {
     readonly property bool shown: active || appear > 0.001
 
     readonly property real capH: Theme.px(50)
-    readonly property real waveCapW: Theme.px(300)
+    // (both as odd / even as the room they are centred in: on whole pixels at rest)
+    readonly property real waveCapW: Shapes.sameParity(Theme.px(300), implicitWidth)
     readonly property real padX: Theme.px(26)
-    readonly property real msgCapW: Math.min(Theme.px(440), wave.messageW + 2 * padX)
+    readonly property real msgCapW: Math.min(implicitWidth, Shapes.sameParity(wave.messageW + 2 * padX, implicitWidth))
 
     implicitWidth: Theme.px(440)                            // room for the widest message
     implicitHeight: capH
@@ -45,7 +47,8 @@ Item {
 
         width: root.waveCapW + (root.msgCapW - root.waveCapW) * wave.msgP
         height: root.capH
-        x: Math.round((root.width - width) / 2)
+        // exact, not rounded: both of its sides glide while its width changes
+        x: (root.width - width) / 2
         y: -(1 - root.appear) * Theme.px(10)
         radius: height / 2
         color: Config.frameColors.background
@@ -66,7 +69,10 @@ Item {
 
         SpeechWave {
             id: wave
-            anchors.fill: parent
+            // a fixed width, in the same place whatever the capsule's width: what it shows stays still
+            x: -capsule.x
+            width: root.width
+            height: parent.height
             phase: root.phase
             message: root.message
             running: root.shown

@@ -58,6 +58,9 @@ Panel {
     // wide as the text really is once it wraps (at most Theme.notifMaxW), as tall as its
     // lines.
     readonly property real pad: Theme.px(10)
+    // the tile (and the content on it) sits this much further up and right - the card itself
+    // keeps its place and size (as the sliders' tile, SliderPanel.qml)
+    readonly property real nudge: Theme.px(2)
     readonly property real inset: Theme.px(12)
     // what the card has beside / above and below its content
     readonly property real aroundW: Theme.edge + 2 * (pad + inset)
@@ -129,17 +132,17 @@ Panel {
 
     // the content's place: the inset in, or in the middle of the tile when the card is
     // bigger than it needs (a very short notification)
-    readonly property real contentX: pad + Math.round((contentW - Theme.edge - 2 * pad - inkW) / 2)
-    readonly property real contentY: Theme.edge + pad + Math.round((contentH - Theme.edge - 2 * pad - naturalH) / 2) + headTop
+    readonly property real contentX: pad + nudge + Math.round((contentW - Theme.edge - 2 * pad - inkW) / 2)
+    readonly property real contentY: Theme.edge + pad - nudge + Math.round((contentH - Theme.edge - 2 * pad - naturalH) / 2) + headTop
 
     // the tile behind the content (w / h: the card's size while it changes, so the tile
     // glides along with it)
     Rectangle {
-        x: root.pad
-        y: Theme.edge + root.pad
+        x: root.pad + root.nudge
+        y: Theme.edge + root.pad - root.nudge
         width: root.w - Theme.edge - 2 * root.pad
         height: root.h - Theme.edge - 2 * root.pad
-        radius: Theme.px(16)
+        radius: Theme.tileRadius
         color: Config.frameColors.cardBackground
         antialiasing: true
     }

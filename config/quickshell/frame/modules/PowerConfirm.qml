@@ -131,10 +131,13 @@ Scope {
             Item {
                 id: card
 
-                readonly property real pad: Theme.px(24)
+                // from the tile's sides to what is on it
+                readonly property real inset: Theme.px(14)
+                readonly property real pad: Theme.sheetPad + inset
+                readonly property real padTop: Theme.sheetPadTop + inset
 
-                width: Theme.px(380)
-                height: column.height + 2 * pad
+                width: Theme.px(380) + Theme.sheetExtraW
+                height: padTop + column.height + pad
                 x: 0
                 y: sheet.contentTop
 
@@ -145,13 +148,13 @@ Scope {
                     anchors.fill: parent
                 }
 
-                // the tile behind it all: the same air on every side, as in the panels
+                // the tile behind it all: the same air on its left, right and bottom, a little less above it
                 Rectangle {
-                    x: Theme.px(10)
-                    y: Theme.px(10)
+                    x: Theme.sheetPad
+                    y: Theme.sheetPadTop
                     width: card.width - 2 * x
-                    height: card.height - 2 * y
-                    radius: Theme.px(16)
+                    height: card.height - y - Theme.sheetPad
+                    radius: Theme.sheetTileRadius
                     color: Config.frameColors.cardBackground
                     antialiasing: true
                 }
@@ -159,7 +162,7 @@ Scope {
                 Column {
                     id: column
                     x: card.pad
-                    y: card.pad
+                    y: card.padTop
                     width: card.width - 2 * card.pad
                     spacing: Theme.px(10)
 

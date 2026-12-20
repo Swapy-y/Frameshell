@@ -57,7 +57,7 @@ Panel {
         y: root.pad
         width: root.keysW + 2 * root.inset
         height: root.keysH + 2 * root.inset
-        radius: Theme.px(16)
+        radius: Theme.tileRadius
         color: Config.frameColors.cardBackground
         antialiasing: true
     }

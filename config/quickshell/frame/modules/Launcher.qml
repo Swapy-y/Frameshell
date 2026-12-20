@@ -205,7 +205,8 @@ Scope {
                 // (a little more compact than the switcher)
                 readonly property real rowH: Theme.pop(47)
                 readonly property real rowGap: Theme.pop(2)        // between two rows
-                readonly property real pad: Theme.px(10)           // round the tile
+                readonly property real pad: Theme.sheetPad         // round the tile
+                readonly property real padTop: Theme.sheetPadTop   // ... above it
                 readonly property real rowPad: Theme.px(6)         // from the tile's sides and the line to the rows' cards
                 readonly property real iconSize: Theme.pop(29)
                 readonly property real inset: rowPad + Theme.pop(10)               // ... to the icons and the line (AppRow's sidePad)
@@ -216,10 +217,10 @@ Scope {
                     return rows > 0 ? rows * rowH + (rows - 1) * rowGap : emptyH;
                 }
                 readonly property int shownRows: Math.min(root.results.length, Config.launcherMaxRows)
-                readonly property real listTop: sheet.contentTop + pad + searchH + 1 + rowPad
+                readonly property real listTop: sheet.contentTop + padTop + searchH + 1 + rowPad
 
                 open: root.open
-                sheetW: Theme.pop(500)
+                sheetW: Theme.pop(500) + Theme.sheetExtraW
                 sheetH: listTop + listHeight(shownRows) + rowPad + pad
 
                 // it grows / shrinks with the number of results - while it is open
@@ -236,10 +237,10 @@ Scope {
                 // the tile behind it all (it grows and shrinks with the results)
                 Rectangle {
                     x: sheet.pad
-                    y: sheet.contentTop + sheet.pad
+                    y: sheet.contentTop + sheet.padTop
                     width: parent.width - 2 * sheet.pad
                     height: Math.max(0, parent.height - y - sheet.pad)
-                    radius: Theme.px(16)
+                    radius: Theme.sheetTileRadius
                     color: Config.frameColors.cardBackground
                     antialiasing: true
                 }
@@ -248,7 +249,7 @@ Scope {
                 Item {
                     id: searchBar
                     x: sheet.pad
-                    y: sheet.contentTop + sheet.pad
+                    y: sheet.contentTop + sheet.padTop
                     width: parent.width - 2 * sheet.pad
                     height: sheet.searchH
 

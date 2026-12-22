@@ -368,7 +368,7 @@ Panel {
                     height: width
                     radius: width / 2
                     visible: !cell.modelData.today
-                    color: cell.picked ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.06)
+                    color: cell.picked ? Config.calendarPicked : Config.calendarHover
                     opacity: cell.picked || dayArea.containsMouse ? 1 : 0
 
                     Behavior on opacity {
@@ -502,7 +502,7 @@ Panel {
                     anchors.topMargin: Theme.px(2)
                     anchors.bottomMargin: Theme.px(2)
                     radius: Theme.px(10)
-                    color: Qt.rgba(1, 1, 1, 0.05)
+                    color: Config.calendarRowHover
                     opacity: rowHover.hovered ? 1 : 0
 
                     Behavior on opacity {

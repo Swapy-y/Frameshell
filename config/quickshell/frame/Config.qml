@@ -387,6 +387,15 @@ Singleton {
             blockTile: "#121212",             // the tiles in the frame's panels (the island, the calendar, the power menu ...): the top bar of the theme's Firefox look
             blockButton: "#1a1a1a",           // the round buttons on them: the theme's background
             blockLine: "#353535",             // every 1 px line: between rows, under titles (the panels, the pop-ups, the calendar, the Settings app ...)
+            blockHover: "#171717",            // a row under the pointer, the island's tile in use
+            blockField: "#161616",            // a field on a tile (the search, the time), the light behind a media button
+            blockFieldHover: "#181818",       // ... under the pointer
+            blockButtonHover: "#2a2a2a",      // a wide button (Cancel, Done) or a key under the pointer
+            blockTrack: "#2a2a2a",            // the empty part of a slider, the unlit parts of an icon on a tile
+            blockDim: "#494949",              // the unlit parts of an icon on a round button, a pressed key
+            calendarPicked: "#33ffffff",      // the circle round the picked day in the calendar (see-through: #aarrggbb)
+            calendarHover: "#0fffffff",       // ... round a day under the pointer
+            calendarRowHover: "#0dffffff",    // a reminder under the pointer, in the calendar
             cardBackground: "#222222",        // the Settings app's cards and search field; a row or button under the pointer
             controlBackground: "#2a2a2a",     // buttons (Cancel, Done ...), text fields, round icons, a switch when off, a selected row
             controlHover: "#313131",          // a button under the pointer
@@ -421,6 +430,15 @@ Singleton {
             blockTile: "#070707",
             blockButton: "#242424",
             blockLine: "#242424",
+            blockHover: "#121212",
+            blockField: "#161616",
+            blockFieldHover: "#1c1c1c",
+            blockButtonHover: "#2e2e2e",
+            blockTrack: "#1a1a1a",
+            blockDim: "#3a3a3a",
+            calendarPicked: "#33ffffff",
+            calendarHover: "#0fffffff",
+            calendarRowHover: "#0dffffff",
             cardBackground: "#070707",
             controlBackground: "#070707",
             controlHover: "#0c0c0c",
@@ -451,6 +469,15 @@ Singleton {
             blockTile: "#151520",
             blockButton: "#1e1e2e",
             blockLine: "#4b4b58",
+            blockHover: "#1a1a28",
+            blockField: "#1a1a27",
+            blockFieldHover: "#1c1c2b",
+            blockButtonHover: "#2d2e3f",
+            blockTrack: "#2d2e3f",
+            blockDim: "#4a4d60",
+            calendarPicked: "#33ffffff",
+            calendarHover: "#0fffffff",
+            calendarRowHover: "#0dffffff",
             cardBackground: "#262637",
             controlBackground: "#2d2e3f",
             controlHover: "#343546",
@@ -481,6 +508,15 @@ Singleton {
             blockTile: "#0e1315",
             blockButton: "#141b1e",
             blockLine: "#303639",
+            blockHover: "#12181a",
+            blockField: "#11171a",
+            blockFieldHover: "#13191c",
+            blockButtonHover: "#232a2d",
+            blockTrack: "#232a2d",
+            blockDim: "#434a4d",
+            calendarPicked: "#33ffffff",
+            calendarHover: "#0fffffff",
+            calendarRowHover: "#0dffffff",
             cardBackground: "#1c2326",
             controlBackground: "#232a2d",
             controlHover: "#2b3235",
@@ -511,6 +547,15 @@ Singleton {
             blockTile: "#202529",
             blockButton: "#2d353b",
             blockLine: "#464d53",
+            blockHover: "#282f34",
+            blockField: "#272d32",
+            blockFieldHover: "#2a3237",
+            blockButtonHover: "#3b464b",
+            blockTrack: "#3b464b",
+            blockDim: "#58686b",
+            calendarPicked: "#33ffffff",
+            calendarHover: "#0fffffff",
+            calendarRowHover: "#0dffffff",
             cardBackground: "#343e43",
             controlBackground: "#3b464b",
             controlHover: "#424e52",
@@ -541,6 +586,15 @@ Singleton {
             blockTile: "#121019",
             blockButton: "#191724",
             blockLine: "#474550",
+            blockHover: "#161420",
+            blockField: "#16141f",
+            blockFieldHover: "#181622",
+            blockButtonHover: "#282636",
+            blockTrack: "#282636",
+            blockDim: "#464359",
+            calendarPicked: "#33ffffff",
+            calendarHover: "#0fffffff",
+            calendarRowHover: "#0dffffff",
             cardBackground: "#211e2d",
             controlBackground: "#282636",
             controlHover: "#2f2c3e",
@@ -571,6 +625,15 @@ Singleton {
             blockTile: "#1c1c1c",
             blockButton: "#282828",
             blockLine: "#424242",
+            blockHover: "#232323",
+            blockField: "#222222",
+            blockFieldHover: "#262626",
+            blockButtonHover: "#3b3836",
+            blockTrack: "#3b3836",
+            blockDim: "#5f5650",
+            calendarPicked: "#33ffffff",
+            calendarHover: "#0fffffff",
+            calendarRowHover: "#0dffffff",
             cardBackground: "#31302f",
             controlBackground: "#3b3836",
             controlHover: "#433e3c",
@@ -601,6 +664,15 @@ Singleton {
             blockTile: "#16161c",
             blockButton: "#1f1f28",
             blockLine: "#3a3a42",
+            blockHover: "#1b1b23",
+            blockField: "#1b1b22",
+            blockFieldHover: "#1d1d26",
+            blockButtonHover: "#2e2e3b",
+            blockTrack: "#2e2e3b",
+            blockDim: "#4a4a60",
+            calendarPicked: "#33ffffff",
+            calendarHover: "#0fffffff",
+            calendarRowHover: "#0dffffff",
             cardBackground: "#262631",
             controlBackground: "#2e2e3b",
             controlHover: "#343443",
@@ -631,6 +703,15 @@ Singleton {
             blockTile: "#20242d",
             blockButton: "#2e3440",
             blockLine: "#474c57",
+            blockHover: "#282e38",
+            blockField: "#272c37",
+            blockFieldHover: "#2b313c",
+            blockButtonHover: "#3b4353",
+            blockTrack: "#3b4353",
+            blockDim: "#556178",
+            calendarPicked: "#33ffffff",
+            calendarHover: "#0fffffff",
+            calendarRowHover: "#0dffffff",
             cardBackground: "#353c4a",
             controlBackground: "#3b4353",
             controlHover: "#414a5c",
@@ -661,6 +742,15 @@ Singleton {
             blockTile: "#12131b",
             blockButton: "#1a1b26",
             blockLine: "#353640",
+            blockHover: "#171822",
+            blockField: "#161721",
+            blockFieldHover: "#181924",
+            blockButtonHover: "#262a3c",
+            blockTrack: "#262a3c",
+            blockDim: "#3c4666",
+            calendarPicked: "#33ffffff",
+            calendarHover: "#0fffffff",
+            calendarRowHover: "#0dffffff",
             cardBackground: "#202231",
             controlBackground: "#262a3c",
             controlHover: "#2b3045",
@@ -704,6 +794,9 @@ Singleton {
     readonly property color surface: Qt.rgba(background.r, background.g, background.b, shellAlpha)
     readonly property color border: themeColor(theme, "border")
     readonly property color blockLine: themeColor(theme, "blockLine")     // every 1 px line
+    readonly property color calendarPicked: themeColor(theme, "calendarPicked")
+    readonly property color calendarHover: themeColor(theme, "calendarHover")
+    readonly property color calendarRowHover: themeColor(theme, "calendarRowHover")
     readonly property color controlBackground: themeColor(theme, "controlBackground")
     readonly property color cardBackground: themeColor(theme, "cardBackground")
     readonly property color controlHover: themeColor(theme, "controlHover")
@@ -747,20 +840,20 @@ Singleton {
     // calendar ...) are one colour in every theme: #000000, their edge too (no border of
     // another colour). What has a background of its own in them follows the theme: the
     // tiles, rows and fields are its `blockTile` (the top bar of its Firefox look), the round
-    // buttons on them its `blockButton` (its background), the greys between the two are mixed
-    // from them. So do their text and icons (`text`), a notification's text
+    // buttons on them its `blockButton` (its background), the greys of hover, fields, tracks
+    // and unlit icons its `blockHover` ... `blockDim`. So do their text and icons (`text`), a notification's text
     // (`notificationText`), the sliders (`sliderFill`) and the faintest and the selected text.
     // The launcher and the app switcher, which grow out of the island
     // (components/IslandSheet.qml), are the same. Everything else - the Settings app, the
     // pop-ups - has the theme's colours as they are. The keys are the themes' (see Default's
     // comments), and:
-    //    tileButton      a button, a key or a password field on a tile
-    //    tileButtonHover a wide button (Cancel, Done) or a key under the pointer
-    //    tileHover       a row under the pointer, the island's tile in use
-    //    tileField       a field on a tile (the search, the time), the light behind a media button
-    //    tileFieldHover  ... under the pointer
-    //    tileTrack       the empty part of a slider, the unlit parts of an icon on a tile
-    //    tileDim         the unlit parts of an icon on a round button, a pressed key
+    //    tileButton      a button, a key or a password field on a tile (the theme's blockButton)
+    //    tileButtonHover a wide button (Cancel, Done) or a key under the pointer (blockButtonHover)
+    //    tileHover       a row under the pointer, the island's tile in use (blockHover)
+    //    tileField       a field on a tile (the search, the time), the light behind a media button (blockField)
+    //    tileFieldHover  ... under the pointer (blockFieldHover)
+    //    tileTrack       the empty part of a slider, the unlit parts of an icon on a tile (blockTrack)
+    //    tileDim         the unlit parts of an icon on a round button, a pressed key (blockDim)
     //
     // frameBase: Noir's, and the dock's in every theme. The lock screen has frameColors too,
     // and the login screen gets them from the shell (services/Themes.qml: writeLogin).
@@ -806,25 +899,26 @@ Singleton {
         }
         return out;
     }
-    // what follows the theme's blockTile / blockButton (a theme with Noir's keeps frameBase's)
+    // what follows the theme's blockTile, blockButton, blockHover ...
     readonly property var blockColors: {
         const tile = themeColor(theme, "blockTile");
         const button = themeColor(theme, "blockButton");
-        if (tile === frameBase.cardBackground && button === frameBase.tileButton)
-            return {};
-        const hover = mixed(tile, button, 0.6);
+        // the theme's own (blockHover ...); a theme of your own that leaves one out gets it
+        // made from its other colours
+        const own = (key, made) => theme && theme[key] !== undefined ? theme[key] : made;
+        const hover = own("blockHover", mixed(tile, button, 0.6));
         return {
             controlBackground: tile,
             cardBackground: tile,
             fieldBackground: tile,
             controlHover: hover,
             tileButton: button,
-            tileButtonHover: themeColor(theme, "controlBackground"),
+            tileButtonHover: own("blockButtonHover", themeColor(theme, "controlBackground")),
             tileHover: hover,
-            tileField: mixed(tile, button, 0.5),
-            tileFieldHover: mixed(tile, button, 0.8),
-            tileTrack: themeColor(theme, "controlBackground"),
-            tileDim: themeColor(theme, "inactive"),
+            tileField: own("blockField", mixed(tile, button, 0.5)),
+            tileFieldHover: own("blockFieldHover", mixed(tile, button, 0.8)),
+            tileTrack: own("blockTrack", themeColor(theme, "controlBackground")),
+            tileDim: own("blockDim", themeColor(theme, "inactive")),
             textTertiary: themeColor(theme, "textTertiary"),
             selectionBackground: themeColor(theme, "selectionBackground")
         };

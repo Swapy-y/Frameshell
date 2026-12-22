@@ -15,7 +15,8 @@ import "../components/shapes.js" as Shapes
 //
 //  Newest first: text (up to three lines, … when there is more)
 //  and pictures. Click an entry to copy it again (it moves to the top),
-//  middle-click to delete it. Scroll for older ones. The history itself is
+//  middle-click to delete it. Enter copies the one at the top - while you
+//  search: the first one found. Scroll for older ones. The history itself is
 //  kept by cliphist (services/Clipboard.qml).
 //
 //  The round magnifier button next to the title opens the search field: it
@@ -185,6 +186,17 @@ Panel {
             // folded: the next time it opens without a search (the button again)
             endSearch();
         }
+    }
+
+    // Enter: the entry at the top of what is shown (all of them, or what the search found)
+    // is copied, as a click on it does; its text or picture shrinks a little and springs back,
+    // as the highlight does when you click (copied again it is the newest: still at the top)
+    signal pressTop
+    function copyTop() {
+        if (root.shown.length === 0)
+            return;
+        Clipboard.copy(root.shown[0]);
+        pressTop();
     }
 
     function endSearch() {
@@ -397,6 +409,7 @@ Panel {
                 if (!activeFocus && text.length === 0)
                     root.searchOpen = false;
             }
+            onAccepted: root.copyTop()        // Enter (either one)
             Keys.onEscapePressed: {
                 root.endSearch();
                 focus = false;
@@ -507,6 +520,32 @@ Panel {
                     shift = d;
                     slide.start();
                 }
+                // Enter on the top one: the press of a click (Theme.durFast down to 0.98, back with a spring)
+                Connections {
+                    target: root
+                    function onPressTop() {
+                        if (entry.index === 0)
+                            press.restart();
+                    }
+                }
+                SequentialAnimation {
+                    id: press
+                    Anim {
+                        target: look
+                        property: "contentScale"
+                        to: 0.98
+                        duration: Theme.durFast
+                        curve: Theme.curveSpring
+                    }
+                    Anim {
+                        target: look
+                        property: "contentScale"
+                        to: 1
+                        duration: Theme.durFast
+                        curve: Theme.curveSpring
+                    }
+                }
+
                 function popIn() {
                     look.opacity = 0;
                     look.scale = 0.8;
@@ -646,6 +685,7 @@ Panel {
         required property real ih
 
         readonly property bool isImage: kind === "image"
+        property real contentScale: 1                   // the text / picture only (Enter's press)
         readonly property real pad: Theme.px(12)         // left and right (the panel's `inset`); a picture: all round
         readonly property real textPad: Theme.px(11)     // text: top and bottom
 
@@ -660,6 +700,7 @@ Panel {
         Txt {
             id: label
             visible: !view.isImage
+            scale: view.contentScale
             x: view.pad
             y: view.textPad
             width: view.width - 2 * view.pad
@@ -676,6 +717,7 @@ Panel {
         // picture, with rounded corners
         ClippingRectangle {
             visible: view.isImage
+            scale: view.contentScale
             x: Math.round((view.width - width) / 2)
             y: view.pad
             width: view.picW

@@ -671,6 +671,6 @@ Scope {
         x: Theme.sheetPad + Theme.pop(16)
         width: parent.width - 2 * x
         height: 1
-        color: Config.blockLine
+        color: Config.divider
     }
 }

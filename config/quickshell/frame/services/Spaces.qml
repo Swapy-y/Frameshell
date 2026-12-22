@@ -60,7 +60,7 @@ Singleton {
 
     // the workspaces with tiling off (SUPER + Page Down): hyprland.lua writes their numbers into
     // ~/.local/state/frameshell/untiled whenever that changes (and none when Hyprland starts);
-    // their small pill in the island is a bit lighter (Config.workspaceUntiled)
+    // their small pill in the island is a bit lighter (the frame's workspaceUntiled, Config.qml)
     property var untiled: []
     FileView {
         id: untiledFile

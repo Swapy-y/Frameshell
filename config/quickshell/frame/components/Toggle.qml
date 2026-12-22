@@ -5,12 +5,12 @@ import qs
 // ═══════════════════════════════════════════════════════════════════════════
 //  Toggle.qml - an on/off switch in the theme's colours: on, a track in the
 //  text colour with a knob in the frame colour; off, like the shell's buttons -
-//  a track in the selected colour (Config.controlBackground) with a knob in the text
+//  a track in the selected colour (Config.controlButton) with a knob in the text
 //  colour, the same under the pointer.
 //
 //    checked   on / off (from outside)       toggled(bool)  emitted on click
 //    enabled   false = greyed out, no clicks
-//    offColor  the track when off (on something in Config.controlBackground: another colour)
+//    offColor  the track when off (on something in Config.controlButton: another colour)
 // ═══════════════════════════════════════════════════════════════════════════
 Item {
     id: root

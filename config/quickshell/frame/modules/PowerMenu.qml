@@ -73,7 +73,7 @@ Panel {
     // on the tile, a little lighter than in the rest of the frame (there they are its colour)
     readonly property color circleColor: Config.frameColors.tileButton       // as the circles in the island's tiles
     readonly property color hoverColor: Config.frameColors.tileHover       // as the island's tile in use
-    readonly property color lineColor: Config.blockLine       // as the clipboard's and the quick note's
+    readonly property color lineColor: Config.divider       // as the clipboard's and the quick note's
 
     FontMetrics {
         id: fm

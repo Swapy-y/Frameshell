@@ -75,7 +75,7 @@ Panel {
             y: (parent.height - size) / 2
             size: Theme.px(22)
             name: "picker"
-            color: area.containsMouse ? Config.text : Config.frameColors.colorPickerIcon
+            color: Config.frameColors.text
         }
     }
 

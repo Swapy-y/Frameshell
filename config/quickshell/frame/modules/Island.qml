@@ -1080,7 +1080,7 @@ Item {
                     y: root.tileH + Theme.px(2)
                     width: latestCol.width
                     height: 1
-                    color: Config.blockLine        // as the other panels' lines
+                    color: Config.divider        // as the other panels' lines
                 }
 
                 Column {
@@ -1252,7 +1252,7 @@ Item {
         // The outline, at the shown size, exactly over the picture. Placed by
         // hand, not with anchors.centerIn: that rounds to whole pixels, so the
         // outline would step against the smoothly scaled picture as it grows.
-        // White (Config.previewSelectedBorder) on the one in the middle, the others like
+        // White (the frame's previewSelectedBorder) on the one in the middle, the others like
         // an unfocused window's border; it blends over while one slides in.
         Rectangle {
             id: cardOutline

@@ -174,7 +174,7 @@ Item {
         visible: root.clickToExpand && opacity > 0.01
         name: "chev-right"
         size: Theme.px(12)
-        color: Config.frameColors.colorPickerIcon
+        color: Config.frameColors.text
         rotation: Math.atan2(dy, dx) * 180 / Math.PI
         x: Math.round(cx - size / 2)
         y: Math.round(cy - size / 2)

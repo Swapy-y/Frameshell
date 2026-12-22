@@ -72,9 +72,9 @@ Scope {
         // the theme they come from (no theme "Noir" any more: the frame's colours, Noir's)
         readonly property var entry: Config.themes.find(t => t.name === "Noir") || Config.frameBase
         readonly property color background: Config.themeColor(entry, "background")
-        readonly property color border: Config.themeColor(entry, "border")
-        readonly property color blockLine: Config.themeColor(entry, "blockLine")
-        readonly property color controlBackground: Config.themeColor(entry, "controlBackground")
+        readonly property color border: Config.themeColor(entry, "controlButtonHover")
+        readonly property color divider: Config.themeColor(entry, "divider")
+        readonly property color controlButton: Config.themeColor(entry, "controlButton")
         readonly property color cardBackground: Config.themeColor(entry, "cardBackground")
         readonly property color text: Config.themeColor(entry, "text")
         readonly property color textSecondary: Config.themeColor(entry, "textSecondary")
@@ -1018,7 +1018,7 @@ Scope {
                                         Rectangle {
                                             anchors.fill: parent
                                             radius: Theme.px(9)
-                                            color: toolRow.active ? pal.controlBackground : (toolArea.containsMouse ? pal.cardBackground : "transparent")
+                                            color: toolRow.active ? pal.controlButton : (toolArea.containsMouse ? pal.cardBackground : "transparent")
                                         }
                                         ToolIcon {
                                             x: Theme.px(10)
@@ -1053,7 +1053,7 @@ Scope {
                                 Rectangle {
                                     width: col.width
                                     height: 1
-                                    color: pal.blockLine
+                                    color: pal.divider
                                 }
 
                                 // the colour
@@ -1106,7 +1106,7 @@ Scope {
                                 Rectangle {
                                     width: col.width
                                     height: 1
-                                    color: pal.blockLine
+                                    color: pal.divider
                                 }
 
                                 // undo

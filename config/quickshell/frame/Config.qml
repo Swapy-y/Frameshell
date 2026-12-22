@@ -373,7 +373,7 @@ Singleton {
     // Change a theme's colours, or add a theme: a name and the
     // colours it changes - a colour it leaves out is Default's. The frame, the island,
     // the bar and the panels that slide out of them are black in every theme; from a theme
-    // they take `blockTile`, `blockButton` and what lies on those, `blockLine` (the lines), `text`,
+    // they take `blockTile`, `blockButton` and what lies on those, `divider` (the lines), `text`,
     // `notificationText` and `sliderFill` (frameColors, below the themes).
     // GTK and Qt apps switch along (scripts/theme.sh): Default uses the GTK theme
     // Frame and the Kvantum theme Frame, the others Frame-<name> / Frame<name>
@@ -382,396 +382,321 @@ Singleton {
     readonly property var themes: [
         {
             name: "Default",
-            // surfaces
-            background: "#1a1a1a",            // the Settings app's window, and the pop-ups and panels drawn in the theme's colours; the dark text on white buttons
-            blockTile: "#121212",             // the tiles in the frame's panels (the island, the calendar, the power menu ...): the top bar of the theme's Firefox look
-            blockButton: "#1a1a1a",           // the round buttons on them: the theme's background
-            blockLine: "#353535",             // every 1 px line: between rows, under titles (the panels, the pop-ups, the calendar, the Settings app ...)
-            blockHover: "#171717",            // a row under the pointer, the island's tile in use
-            blockField: "#161616",            // a field on a tile (the search, the time), the light behind a media button
-            blockFieldHover: "#181818",       // ... under the pointer
-            blockButtonHover: "#2a2a2a",      // a wide button (Cancel, Done) or a key under the pointer
-            blockTrack: "#2a2a2a",            // the empty part of a slider, the unlit parts of an icon on a tile
-            blockDim: "#494949",              // the unlit parts of an icon on a round button, a pressed key
-            calendarPicked: "#33ffffff",      // the circle round the picked day in the calendar (see-through: #aarrggbb)
-            calendarHover: "#0fffffff",       // ... round a day under the pointer
-            calendarRowHover: "#0dffffff",    // a reminder under the pointer, in the calendar
-            cardBackground: "#222222",        // the Settings app's cards and search field; a row or button under the pointer
-            controlBackground: "#2a2a2a",     // buttons (Cancel, Done ...), text fields, round icons, a switch when off, a selected row
-            controlHover: "#313131",          // a button under the pointer
-            controlDisabled: "#3a3a3a",       // a button that cannot be used yet (Wi-Fi's Join before a password is typed)
-            border: "#313131",                // the edge of the frame's shapes and the screenshot screen's menu; the big icon on a Settings page
-            // text
-            text: "#ffffff",                  // text and icons
-            textSecondary: "#8c8c8c",         // the second line: descriptions, values, "Connected", the date
-            textTertiary: "#575757",          // the faintest text: placeholders ("Search"), days outside the month, buttons you cannot use
-            selectionBackground: "#3e3e3e",   // selected text in the shell's text fields (kitty, GTK and Qt apps use the same)
-            notificationText: "#e8e8e8",      // the text of a notification
-            fieldFocusBorder: "#4a4a4a",      // the outline of a password or name field while you type in it
-            // icons and controls
-            inactive: "#494949",              // the unlit parts: empty battery, unlit Wi-Fi / signal bars, slider tracks, switches when off
-            sliderFill: "#ffffff",            // the filled part of the sliders (volume, brightness, the island's progress bar)
-            scrollbar: "#3a3a3a",             // the thin scroll bars (the Settings app, the Wi-Fi / Bluetooth lists)
-            appIconFallback: "#ffffff",       // the tile drawn for an app that has no icon
-            colorPickerIcon: "#d6d6d6",       // the colour picker's icon (`text` under the pointer)
-            workspaceUntiled: "#696969",      // the island's pill of a workspace with tiling off (SUPER + PageDown)
-            dockSeparator: "#494949",         // the line in the dock between the pinned apps and the other open apps
-            previewSelectedBorder: "#ffffff", // the ring round the picture in the middle of the wallpaper / theme switchers, and round the preset in use
-            // windows (Hyprland's borders)
-            windowBorderActive: "#c4c4c4",    // the focused window (also a dot on the theme's card)
-            windowBorderInactive: "#313131",  // the other windows (also the outline of the side pictures in the switchers)
+            // the frame's tiles: the island, the side panels, the pop-ups, the lock and login screens
+            blockTile: "#121212",               // the tiles themselves
+            blockButton: "#1a1a1a",             // round buttons, keys and fields on a tile (the search, the password)
+            blockButtonHover: "#2a2a2a",        // a wide button (Cancel, Done) or a key under the pointer
+            blockHover: "#171717",              // a row under the pointer, the island's tile in use
+            blockDim: "#494949",                // unlit parts of an icon on a round button, a pressed key (and the unlit parts in the Settings app)
+            sliderBackground: "#2a2a2a",        // the empty part of a slider, unlit parts of an icon on a tile
+            sliderFill: "#ffffff",              // the filled part of a slider (volume, brightness, the media progress bar)
+            divider: "#353535",                 // every 1 px line between rows and under titles (the Settings app's too)
+            // the Settings app (make-themes.py makes the GTK, Qt, kitty and Firefox colours from these)
+            background: "#1a1a1a",              // the window; the dark text on white buttons
+            cardBackground: "#222222",          // cards and the search field; a row under the pointer
+            controlButton: "#2a2a2a",           // buttons (Cancel, Done ...), text fields, round icons, a selected row
+            controlButtonHover: "#313131",      // a button under the pointer; the big icon on a page and other edges
+            scrollbar: "#3a3a3a",               // thin scroll bars; a button you can't use yet (Wi-Fi's Join before a password)
+            fieldFocusBorder: "#4a4a4a",        // the outline of a field while you type in it
+            // text and icons
+            text: "#ffffff",                    // text and icons
+            textSecondary: "#8c8c8c",           // second lines: descriptions, values, "Connected", the date
+            textTertiary: "#575757",            // the faintest text: placeholders ("Search"), days outside the month
+            notificationText: "#e8e8e8",        // a notification's text
+            selectionBackground: "#3e3e3e",     // selected text in text fields (kitty, GTK and Qt apps too)
+            appIconFallback: "#ffffff",         // the tile drawn for an app that has no icon
+            // window borders (Hyprland)
+            windowBorderActive: "#c4c4c4",      // the focused window (also the accent dot on the theme's card)
+            windowBorderInactive: "#313131",    // the other windows
             // status
-            batteryCharging: "#ffb454",       // the battery while charging
-            warning: "#ff6b6b"                // the battery below 15 %, a wrong password, errors, Shut down in the power menu
+            batteryCharging: "#ffb454",         // the battery while charging
+            warning: "#ff6b6b"                  // low battery, a wrong password, errors
         },
         {
             name: "Noir",
-            background: "#000000",
+            // the frame's tiles: the island, the side panels, the pop-ups, the lock and login screens
             blockTile: "#070707",
             blockButton: "#242424",
-            blockLine: "#242424",
-            blockHover: "#121212",
-            blockField: "#161616",
-            blockFieldHover: "#1c1c1c",
             blockButtonHover: "#2e2e2e",
-            blockTrack: "#1a1a1a",
+            blockHover: "#121212",
             blockDim: "#3a3a3a",
-            calendarPicked: "#33ffffff",
-            calendarHover: "#0fffffff",
-            calendarRowHover: "#0dffffff",
+            sliderBackground: "#1a1a1a",
+            sliderFill: "#ffffff",
+            divider: "#242424",
+            // the Settings app
+            background: "#000000",
             cardBackground: "#070707",
-            controlBackground: "#070707",
-            controlHover: "#0c0c0c",
-            controlDisabled: "#3a3a3a",
-            border: "#000000",
+            controlButton: "#070707",
+            controlButtonHover: "#0c0c0c",
+            scrollbar: "#3a3a3a",
+            fieldFocusBorder: "#4a4a4a",
+            // text and icons
             text: "#ffffff",
             textSecondary: "#8c8c8c",
             textTertiary: "#575757",
-            selectionBackground: "#222222",
             notificationText: "#e8e8e8",
-            fieldFocusBorder: "#4a4a4a",
-            inactive: "#1a1a1a",
-            sliderFill: "#ffffff",
-            scrollbar: "#3a3a3a",
+            selectionBackground: "#222222",
             appIconFallback: "#ffffff",
-            colorPickerIcon: "#d6d6d6",
-            workspaceUntiled: "#3a3a3a",
-            dockSeparator: "#3a3a3a",
-            previewSelectedBorder: "#ffffff",
+            // window borders
             windowBorderActive: "#7d7d7d",
             windowBorderInactive: "#060606",
+            // status
             batteryCharging: "#ffb454",
             warning: "#ff6b6b"
         },
         {
             name: "Catppuccin Mocha",
-            background: "#1e1e2e",
+            // the frame's tiles: the island, the side panels, the pop-ups, the lock and login screens
             blockTile: "#151520",
             blockButton: "#1e1e2e",
-            blockLine: "#4b4b58",
-            blockHover: "#1a1a28",
-            blockField: "#1a1a27",
-            blockFieldHover: "#1c1c2b",
             blockButtonHover: "#2d2e3f",
-            blockTrack: "#2d2e3f",
+            blockHover: "#1a1a28",
             blockDim: "#4a4d60",
-            calendarPicked: "#33ffffff",
-            calendarHover: "#0fffffff",
-            calendarRowHover: "#0dffffff",
+            sliderBackground: "#2d2e3f",
+            sliderFill: "#cba6f7",
+            divider: "#4b4b58",
+            // the Settings app
+            background: "#1e1e2e",
             cardBackground: "#262637",
-            controlBackground: "#2d2e3f",
-            controlHover: "#343546",
-            controlDisabled: "#3c3e50",
-            border: "#343546",
+            controlButton: "#2d2e3f",
+            controlButtonHover: "#343546",
+            scrollbar: "#3c3e50",
+            fieldFocusBorder: "#4b4e61",
+            // text and icons
             text: "#cdd6f4",
             textSecondary: "#8b90a9",
             textTertiary: "#585b6f",
-            selectionBackground: "#45475a",
             notificationText: "#bcc4e0",
-            fieldFocusBorder: "#4b4e61",
-            inactive: "#4a4d60",
-            sliderFill: "#cba6f7",
-            scrollbar: "#3c3e50",
+            selectionBackground: "#45475a",
             appIconFallback: "#cdd6f4",
-            colorPickerIcon: "#aeb5d0",
-            workspaceUntiled: "#686c82",
-            dockSeparator: "#4a4d60",
-            previewSelectedBorder: "#89b4fa",
+            // window borders
             windowBorderActive: "#cba6f7",
             windowBorderInactive: "#343546",
+            // status
             batteryCharging: "#f9e2af",
             warning: "#f38ba8"
         },
         {
             name: "Everblush",
-            background: "#141b1e",
+            // the frame's tiles: the island, the side panels, the pop-ups, the lock and login screens
             blockTile: "#0e1315",
             blockButton: "#141b1e",
-            blockLine: "#303639",
-            blockHover: "#12181a",
-            blockField: "#11171a",
-            blockFieldHover: "#13191c",
             blockButtonHover: "#232a2d",
-            blockTrack: "#232a2d",
+            blockHover: "#12181a",
             blockDim: "#434a4d",
-            calendarPicked: "#33ffffff",
-            calendarHover: "#0fffffff",
-            calendarRowHover: "#0dffffff",
+            sliderBackground: "#232a2d",
+            sliderFill: "#6cbfbf",
+            divider: "#303639",
+            // the Settings app
+            background: "#141b1e",
             cardBackground: "#1c2326",
-            controlBackground: "#232a2d",
-            controlHover: "#2b3235",
-            controlDisabled: "#343b3e",
-            border: "#2b3235",
+            controlButton: "#232a2d",
+            controlButtonHover: "#2b3235",
+            scrollbar: "#343b3e",
+            fieldFocusBorder: "#444b4e",
+            // text and icons
             text: "#dadada",
             textSecondary: "#8a8d8e",
             textTertiary: "#54595b",
-            selectionBackground: "#383f42",
             notificationText: "#c6c7c7",
-            fieldFocusBorder: "#444b4e",
-            inactive: "#434a4d",
-            sliderFill: "#6cbfbf",
-            scrollbar: "#343b3e",
+            selectionBackground: "#383f42",
             appIconFallback: "#dadada",
-            colorPickerIcon: "#b6b8b8",
-            workspaceUntiled: "#65696b",
-            dockSeparator: "#434a4d",
-            previewSelectedBorder: "#67b0e8",
+            // window borders
             windowBorderActive: "#6cbfbf",
             windowBorderInactive: "#2b3235",
+            // status
             batteryCharging: "#e5c76b",
             warning: "#e57474"
         },
         {
             name: "Everforest",
-            background: "#2d353b",
+            // the frame's tiles: the island, the side panels, the pop-ups, the lock and login screens
             blockTile: "#202529",
             blockButton: "#2d353b",
-            blockLine: "#464d53",
-            blockHover: "#282f34",
-            blockField: "#272d32",
-            blockFieldHover: "#2a3237",
             blockButtonHover: "#3b464b",
-            blockTrack: "#3b464b",
+            blockHover: "#282f34",
             blockDim: "#58686b",
-            calendarPicked: "#33ffffff",
-            calendarHover: "#0fffffff",
-            calendarRowHover: "#0dffffff",
+            sliderBackground: "#3b464b",
+            sliderFill: "#7fbbb3",
+            divider: "#464d53",
+            // the Settings app
+            background: "#2d353b",
             cardBackground: "#343e43",
-            controlBackground: "#3b464b",
-            controlHover: "#424e52",
-            controlDisabled: "#4a575c",
-            border: "#424e52",
+            controlButton: "#3b464b",
+            controlButtonHover: "#424e52",
+            scrollbar: "#4a575c",
+            fieldFocusBorder: "#58696c",
+            // text and icons
             text: "#d3c6aa",
             textSecondary: "#a39d8a",
             textTertiary: "#6f6f67",
-            selectionBackground: "#4e5c60",
             notificationText: "#c2b89f",
-            fieldFocusBorder: "#58696c",
-            inactive: "#58686b",
-            sliderFill: "#7fbbb3",
-            scrollbar: "#4a575c",
+            selectionBackground: "#4e5c60",
             appIconFallback: "#d3c6aa",
-            colorPickerIcon: "#b5ac96",
-            workspaceUntiled: "#8a8679",
-            dockSeparator: "#58686b",
-            previewSelectedBorder: "#7fbbb3",
+            // window borders
             windowBorderActive: "#7fbbb3",
             windowBorderInactive: "#424e52",
+            // status
             batteryCharging: "#dbbc7f",
             warning: "#e67e80"
         },
         {
             name: "Rose Pine",
-            background: "#191724",
+            // the frame's tiles: the island, the side panels, the pop-ups, the lock and login screens
             blockTile: "#121019",
             blockButton: "#191724",
-            blockLine: "#474550",
-            blockHover: "#161420",
-            blockField: "#16141f",
-            blockFieldHover: "#181622",
             blockButtonHover: "#282636",
-            blockTrack: "#282636",
+            blockHover: "#161420",
             blockDim: "#464359",
-            calendarPicked: "#33ffffff",
-            calendarHover: "#0fffffff",
-            calendarRowHover: "#0dffffff",
+            sliderBackground: "#282636",
+            sliderFill: "#ebbcba",
+            divider: "#474550",
+            // the Settings app
+            background: "#191724",
             cardBackground: "#211e2d",
-            controlBackground: "#282636",
-            controlHover: "#2f2c3e",
-            controlDisabled: "#373548",
-            border: "#2f2c3e",
+            controlButton: "#282636",
+            controlButtonHover: "#2f2c3e",
+            scrollbar: "#373548",
+            fieldFocusBorder: "#47435a",
+            // text and icons
             text: "#e0def4",
             textSecondary: "#8c8a9c",
             textTertiary: "#585665",
-            selectionBackground: "#403d52",
             notificationText: "#cccadf",
-            fieldFocusBorder: "#47435a",
-            inactive: "#464359",
-            sliderFill: "#ebbcba",
-            scrollbar: "#373548",
+            selectionBackground: "#403d52",
             appIconFallback: "#e0def4",
-            colorPickerIcon: "#bcbacf",
-            workspaceUntiled: "#676575",
-            dockSeparator: "#464359",
-            previewSelectedBorder: "#ebbcba",
+            // window borders
             windowBorderActive: "#ebbcba",
             windowBorderInactive: "#2f2c3e",
+            // status
             batteryCharging: "#f6c177",
             warning: "#eb6f92"
         },
         {
             name: "Gruvbox",
-            background: "#282828",
+            // the frame's tiles: the island, the side panels, the pop-ups, the lock and login screens
             blockTile: "#1c1c1c",
             blockButton: "#282828",
-            blockLine: "#424242",
-            blockHover: "#232323",
-            blockField: "#222222",
-            blockFieldHover: "#262626",
             blockButtonHover: "#3b3836",
-            blockTrack: "#3b3836",
+            blockHover: "#232323",
             blockDim: "#5f5650",
-            calendarPicked: "#33ffffff",
-            calendarHover: "#0fffffff",
-            calendarRowHover: "#0dffffff",
+            sliderBackground: "#3b3836",
+            sliderFill: "#7daea3",
+            divider: "#424242",
+            // the Settings app
+            background: "#282828",
             cardBackground: "#31302f",
-            controlBackground: "#3b3836",
-            controlHover: "#433e3c",
-            controlDisabled: "#4e4743",
-            border: "#433e3c",
+            controlButton: "#3b3836",
+            controlButtonHover: "#433e3c",
+            scrollbar: "#4e4743",
+            fieldFocusBorder: "#605751",
+            // text and icons
             text: "#d4be98",
             textSecondary: "#a6967a",
             textTertiary: "#6b6253",
-            selectionBackground: "#504945",
             notificationText: "#c3af8d",
-            fieldFocusBorder: "#605751",
-            inactive: "#5f5650",
-            sliderFill: "#7daea3",
-            scrollbar: "#4e4743",
+            selectionBackground: "#504945",
             appIconFallback: "#d4be98",
-            colorPickerIcon: "#b5a384",
-            workspaceUntiled: "#867a65",
-            dockSeparator: "#5f5650",
-            previewSelectedBorder: "#7daea3",
+            // window borders
             windowBorderActive: "#7daea3",
             windowBorderInactive: "#433e3c",
+            // status
             batteryCharging: "#d8a657",
             warning: "#ea6962"
         },
         {
             name: "Kanagawa",
-            background: "#1f1f28",
+            // the frame's tiles: the island, the side panels, the pop-ups, the lock and login screens
             blockTile: "#16161c",
             blockButton: "#1f1f28",
-            blockLine: "#3a3a42",
-            blockHover: "#1b1b23",
-            blockField: "#1b1b22",
-            blockFieldHover: "#1d1d26",
             blockButtonHover: "#2e2e3b",
-            blockTrack: "#2e2e3b",
+            blockHover: "#1b1b23",
             blockDim: "#4a4a60",
-            calendarPicked: "#33ffffff",
-            calendarHover: "#0fffffff",
-            calendarRowHover: "#0dffffff",
+            sliderBackground: "#2e2e3b",
+            sliderFill: "#dcd7ba",
+            divider: "#3a3a42",
+            // the Settings app
+            background: "#1f1f28",
             cardBackground: "#262631",
-            controlBackground: "#2e2e3b",
-            controlHover: "#343443",
-            controlDisabled: "#3c3c4e",
-            border: "#343443",
+            controlButton: "#2e2e3b",
+            controlButtonHover: "#343443",
+            scrollbar: "#3c3c4e",
+            fieldFocusBorder: "#4b4b61",
+            // text and icons
             text: "#dcd7ba",
             textSecondary: "#959283",
             textTertiary: "#5e5c59",
-            selectionBackground: "#404053",
             notificationText: "#c9c5ab",
-            fieldFocusBorder: "#4b4b61",
-            inactive: "#4a4a60",
-            sliderFill: "#dcd7ba",
-            scrollbar: "#3c3c4e",
+            selectionBackground: "#404053",
             appIconFallback: "#dcd7ba",
-            colorPickerIcon: "#bab6a0",
-            workspaceUntiled: "#75736b",
-            dockSeparator: "#4a4a60",
-            previewSelectedBorder: "#dcd7ba",
+            // window borders
             windowBorderActive: "#dcd7ba",
             windowBorderInactive: "#343443",
+            // status
             batteryCharging: "#e6c384",
             warning: "#e82424"
         },
         {
             name: "Nord",
-            background: "#2e3440",
+            // the frame's tiles: the island, the side panels, the pop-ups, the lock and login screens
             blockTile: "#20242d",
             blockButton: "#2e3440",
-            blockLine: "#474c57",
-            blockHover: "#282e38",
-            blockField: "#272c37",
-            blockFieldHover: "#2b313c",
             blockButtonHover: "#3b4353",
-            blockTrack: "#3b4353",
+            blockHover: "#282e38",
             blockDim: "#556178",
-            calendarPicked: "#33ffffff",
-            calendarHover: "#0fffffff",
-            calendarRowHover: "#0dffffff",
+            sliderBackground: "#3b4353",
+            sliderFill: "#81a1c1",
+            divider: "#474c57",
+            // the Settings app
+            background: "#2e3440",
             cardBackground: "#353c4a",
-            controlBackground: "#3b4353",
-            controlHover: "#414a5c",
-            controlDisabled: "#495366",
-            border: "#414a5c",
+            controlButton: "#3b4353",
+            controlButtonHover: "#414a5c",
+            scrollbar: "#495366",
+            fieldFocusBorder: "#56627a",
+            // text and icons
             text: "#d8dee9",
             textSecondary: "#a2a8b3",
             textTertiary: "#696f7a",
-            selectionBackground: "#4c576b",
             notificationText: "#c7cdd8",
-            fieldFocusBorder: "#56627a",
-            inactive: "#556178",
-            sliderFill: "#81a1c1",
-            scrollbar: "#495366",
+            selectionBackground: "#4c576b",
             appIconFallback: "#d8dee9",
-            colorPickerIcon: "#b9bfcb",
-            workspaceUntiled: "#7d838f",
-            dockSeparator: "#556178",
-            previewSelectedBorder: "#81a1c1",
+            // window borders
             windowBorderActive: "#81a1c1",
             windowBorderInactive: "#414a5c",
+            // status
             batteryCharging: "#ebcb8b",
             warning: "#bf616a"
         },
         {
             name: "Tokyo Night",
-            background: "#1a1b26",
+            // the frame's tiles: the island, the side panels, the pop-ups, the lock and login screens
             blockTile: "#12131b",
             blockButton: "#1a1b26",
-            blockLine: "#353640",
-            blockHover: "#171822",
-            blockField: "#161721",
-            blockFieldHover: "#181924",
             blockButtonHover: "#262a3c",
-            blockTrack: "#262a3c",
+            blockHover: "#171822",
             blockDim: "#3c4666",
-            calendarPicked: "#33ffffff",
-            calendarHover: "#0fffffff",
-            calendarRowHover: "#0dffffff",
+            sliderBackground: "#262a3c",
+            sliderFill: "#7aa2f7",
+            divider: "#353640",
+            // the Settings app
+            background: "#1a1b26",
             cardBackground: "#202231",
-            controlBackground: "#262a3c",
-            controlHover: "#2b3045",
-            controlDisabled: "#313851",
-            border: "#2b3045",
+            controlButton: "#262a3c",
+            controlButtonHover: "#2b3045",
+            scrollbar: "#313851",
+            fieldFocusBorder: "#3d4767",
+            // text and icons
             text: "#c0caf5",
             textSecondary: "#868dac",
             textTertiary: "#54596f",
-            selectionBackground: "#343c57",
             notificationText: "#a9b1d6",
-            fieldFocusBorder: "#3d4767",
-            inactive: "#3c4666",
-            sliderFill: "#7aa2f7",
-            scrollbar: "#313851",
+            selectionBackground: "#343c57",
             appIconFallback: "#c0caf5",
-            colorPickerIcon: "#a2aad0",
-            workspaceUntiled: "#626780",
-            dockSeparator: "#3c4666",
-            previewSelectedBorder: "#7aa2f7",
+            // window borders
             windowBorderActive: "#7aa2f7",
             windowBorderInactive: "#2b3045",
+            // status
             batteryCharging: "#ff9e64",
             warning: "#f7768e"
         }
@@ -792,29 +717,24 @@ Singleton {
     // the fill of a pop-up card (switcher, launcher ...): the same as background
     // (shellAlpha is always 1 now)
     readonly property color surface: Qt.rgba(background.r, background.g, background.b, shellAlpha)
-    readonly property color border: themeColor(theme, "border")
-    readonly property color blockLine: themeColor(theme, "blockLine")     // every 1 px line
-    readonly property color calendarPicked: themeColor(theme, "calendarPicked")
-    readonly property color calendarHover: themeColor(theme, "calendarHover")
-    readonly property color calendarRowHover: themeColor(theme, "calendarRowHover")
-    readonly property color controlBackground: themeColor(theme, "controlBackground")
+    readonly property color divider: themeColor(theme, "divider")     // every 1 px line
+    readonly property color controlButton: themeColor(theme, "controlButton")
     readonly property color cardBackground: themeColor(theme, "cardBackground")
-    readonly property color controlHover: themeColor(theme, "controlHover")
-    readonly property color controlDisabled: themeColor(theme, "controlDisabled")
+    readonly property color controlButtonHover: themeColor(theme, "controlButtonHover")
+    // (these three are no entries of their own: the edges, a button you cannot use yet and
+    // the unlit parts in the Settings app take these colours of the theme)
+    readonly property color border: controlButtonHover
+    readonly property color controlDisabled: scrollbar
+    readonly property color inactive: themeColor(theme, "blockDim")
     readonly property color text: themeColor(theme, "text")
     readonly property color textSecondary: themeColor(theme, "textSecondary")
     readonly property color textTertiary: themeColor(theme, "textTertiary")
     readonly property color selectionBackground: themeColor(theme, "selectionBackground")
     readonly property color notificationText: themeColor(theme, "notificationText")
     readonly property color fieldFocusBorder: themeColor(theme, "fieldFocusBorder")
-    readonly property color inactive: themeColor(theme, "inactive")
-    readonly property color workspaceUntiled: themeColor(theme, "workspaceUntiled")
-    readonly property color dockSeparator: themeColor(theme, "dockSeparator")
     readonly property color appIconFallback: themeColor(theme, "appIconFallback")
-    readonly property color colorPickerIcon: themeColor(theme, "colorPickerIcon")
     readonly property color sliderFill: themeColor(theme, "sliderFill")
     readonly property color scrollbar: themeColor(theme, "scrollbar")
-    readonly property color previewSelectedBorder: themeColor(theme, "previewSelectedBorder")
     // the window borders: hyprland.lua reads them from here when Hyprland starts, the shell hands
     // them to Hyprland when the theme changes (modules/HyprSync.qml)
     readonly property color windowBorderActive: themeColor(theme, "windowBorderActive")
@@ -840,8 +760,8 @@ Singleton {
     // calendar ...) are one colour in every theme: #000000, their edge too (no border of
     // another colour). What has a background of its own in them follows the theme: the
     // tiles, rows and fields are its `blockTile` (the top bar of its Firefox look), the round
-    // buttons on them its `blockButton` (its background), the greys of hover, fields, tracks
-    // and unlit icons its `blockHover` ... `blockDim`. So do their text and icons (`text`), a notification's text
+    // buttons and fields on them its `blockButton`, the greys of hover, slider tracks and unlit
+    // icons its `blockButtonHover`, `blockHover`, `sliderBackground` and `blockDim`. So do their text and icons (`text`), a notification's text
     // (`notificationText`), the sliders (`sliderFill`) and the faintest and the selected text.
     // The launcher and the app switcher, which grow out of the island
     // (components/IslandSheet.qml), are the same. Everything else - the Settings app, the
@@ -850,9 +770,9 @@ Singleton {
     //    tileButton      a button, a key or a password field on a tile (the theme's blockButton)
     //    tileButtonHover a wide button (Cancel, Done) or a key under the pointer (blockButtonHover)
     //    tileHover       a row under the pointer, the island's tile in use (blockHover)
-    //    tileField       a field on a tile (the search, the time), the light behind a media button (blockField)
-    //    tileFieldHover  ... under the pointer (blockFieldHover)
-    //    tileTrack       the empty part of a slider, the unlit parts of an icon on a tile (blockTrack)
+    //    tileField       a field on a tile (the search, the time), the light behind a media button (blockButton)
+    //    tileFieldHover  ... under the pointer (the same)
+    //    tileTrack       the empty part of a slider, the unlit parts of an icon on a tile (sliderBackground)
     //    tileDim         the unlit parts of an icon on a round button, a pressed key (blockDim)
     //
     // frameBase: Noir's, and the dock's in every theme. The lock screen has frameColors too,
@@ -881,7 +801,6 @@ Singleton {
             workspaceUntiled: "#3a3a3a",
             dockSeparator: "#3a3a3a",
             appIconFallback: "#ffffff",
-            colorPickerIcon: "#d6d6d6",
             sliderFill: "#ffffff",
             scrollbar: "#3a3a3a",
             previewSelectedBorder: "#ffffff",
@@ -913,12 +832,12 @@ Singleton {
             fieldBackground: tile,
             controlHover: hover,
             tileButton: button,
-            tileButtonHover: own("blockButtonHover", themeColor(theme, "controlBackground")),
+            tileButtonHover: own("blockButtonHover", themeColor(theme, "controlButton")),
             tileHover: hover,
-            tileField: own("blockField", mixed(tile, button, 0.5)),
-            tileFieldHover: own("blockFieldHover", mixed(tile, button, 0.8)),
-            tileTrack: own("blockTrack", themeColor(theme, "controlBackground")),
-            tileDim: own("blockDim", themeColor(theme, "inactive")),
+            tileField: button,          // fields: the same as the buttons, under the pointer too
+            tileFieldHover: button,
+            tileTrack: own("sliderBackground", themeColor(theme, "controlButton")),
+            tileDim: themeColor(theme, "blockDim"),
             textTertiary: themeColor(theme, "textTertiary"),
             selectionBackground: themeColor(theme, "selectionBackground")
         };
@@ -931,9 +850,17 @@ Singleton {
     })
     // the same colours of the theme in use (for the pieces that are in both: components/)
     readonly property var themeColors: {
+        // the theme's entry for each, where it has another name
+        const named = {
+            controlBackground: "controlButton",
+            controlHover: "controlButtonHover",
+            controlDisabled: "scrollbar",
+            border: "controlButtonHover",
+            inactive: "blockDim"
+        };
         const o = {};
         for (const k in frameBase)
-            o[k] = themeColor(theme, k);
+            o[k] = themeColor(theme, named[k] || k);
         o.text = themeColor(theme, "text");
         return o;
     }

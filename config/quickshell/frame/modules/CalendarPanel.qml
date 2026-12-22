@@ -156,7 +156,7 @@ Panel {
     readonly property color buttonColor: Config.frameColors.tileButton       // the round buttons: as the circles in the island's tiles
     readonly property color fieldColor: Config.frameColors.tileField       // the time's fields
     readonly property color fieldHoverColor: Config.frameColors.tileFieldHover
-    readonly property color lineColor: Config.blockLine
+    readonly property color lineColor: Config.divider
 
     // the day picked's reminders, right under the month (20 px from the last row's
     // numbers to a reminder's bar: they start a little inside the last row's cells,
@@ -368,7 +368,7 @@ Panel {
                     height: width
                     radius: width / 2
                     visible: !cell.modelData.today
-                    color: cell.picked ? Config.calendarPicked : Config.calendarHover
+                    color: cell.picked ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(1, 1, 1, 0.06)
                     opacity: cell.picked || dayArea.containsMouse ? 1 : 0
 
                     Behavior on opacity {
@@ -502,7 +502,7 @@ Panel {
                     anchors.topMargin: Theme.px(2)
                     anchors.bottomMargin: Theme.px(2)
                     radius: Theme.px(10)
-                    color: Config.calendarRowHover
+                    color: Qt.rgba(1, 1, 1, 0.05)
                     opacity: rowHover.hovered ? 1 : 0
 
                     Behavior on opacity {
@@ -893,7 +893,7 @@ Panel {
         x: Theme.px(14)
         width: parent.width - x - Theme.px(7)
         height: 1
-        color: Config.blockLine
+        color: Config.divider
     }
 
     // a row: its name on the left, its control (the children) on the right

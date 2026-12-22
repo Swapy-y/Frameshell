@@ -103,8 +103,8 @@ def base(name):
     accent = e.pop('ACCENT', t['sliderFill'])
     bg, card = t['background'], t['cardBackground']
     return dict(
-        BG=bg, CARD=card, CTRL=t['controlBackground'], HOVER=t['controlHover'],
-        STEP=t['controlDisabled'], BORDER=t['border'], TEXT=t['text'], TEXT2=t['textSecondary'],
+        BG=bg, CARD=card, CTRL=t['controlButton'], HOVER=t['controlButtonHover'],
+        STEP=t['scrollbar'], BORDER=t['controlButtonHover'], TEXT=t['text'], TEXT2=t['textSecondary'],
         TEXT3=t['textTertiary'], SEL=t['selectionBackground'], ACCENT=accent,
         RED=t['warning'], YELLOW=t['batteryCharging'], ACTIVE=t['windowBorderActive'],
         SIDEBAR=mix(bg, card, 0.625), SIDEBAR2=mix(bg, card, 0.25),

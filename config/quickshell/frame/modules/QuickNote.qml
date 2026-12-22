@@ -83,7 +83,7 @@ Panel {
         y: root.textTop - 1
         width: root.tileW - 2 * root.textPadX
         height: 1
-        color: Config.blockLine    // as the clipboard's and the power menu's
+        color: Config.divider    // as the clipboard's and the power menu's
     }
 
     // "Quick note" and its Save button (the island's round buttons), the two in

@@ -275,7 +275,7 @@ Scope {
                     y: tile.y + sheet.titleRowH
                     width: parent.width - 2 * x
                     height: 1
-                    color: Config.blockLine
+                    color: Config.divider
                 }
 
                 ListView {

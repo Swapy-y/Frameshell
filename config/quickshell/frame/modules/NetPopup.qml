@@ -68,7 +68,7 @@ Scope {
     readonly property real rowH: Theme.px(46)           // without the line under it
     readonly property real maxListH: Math.max(1, Config.netMaxRows) * (rowH + 1) - 1
     readonly property color tileColor: Config.frameColors.cardBackground
-    readonly property color lineColor: Config.blockLine        // as the power menu's
+    readonly property color lineColor: Config.divider        // as the power menu's
 
     // the keyboard arrives a moment after the window maps
     Timer {

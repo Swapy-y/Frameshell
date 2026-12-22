@@ -491,7 +491,7 @@ Scope {
                     x: setting.inset
                     width: parent.width - 2 * setting.inset
                     height: 1
-                    color: Config.blockLine
+                    color: Config.divider
                 }
 
                 Column {
@@ -576,7 +576,7 @@ Scope {
         width: Math.max(height, capText.implicitWidth + Theme.sp(14))
         height: Theme.sp(26)
         radius: Theme.sp(7)
-        color: Config.controlBackground
+        color: Config.controlButton
         antialiasing: true
 
         Txt {
@@ -631,7 +631,7 @@ Scope {
                 width: Theme.sp(32)
                 height: width
                 radius: width / 2
-                color: Config.controlBackground
+                color: Config.controlButton
                 antialiasing: true
 
                 Icon {
@@ -758,7 +758,7 @@ Scope {
                 width: list.width
                 height: Theme.sp(48)
                 radius: Theme.sp(12)
-                color: nodeArea.containsMouse && !chosen ? Config.controlBackground : Config.background
+                color: nodeArea.containsMouse && !chosen ? Config.controlButton : Config.background
 
                 Behavior on color {
                     CAnim {}
@@ -929,7 +929,7 @@ Scope {
                         width: parent.width
                         height: Theme.sp(36)
                         radius: Theme.sp(10)
-                        color: field.activeFocus ? Config.controlBackground : Config.cardBackground
+                        color: field.activeFocus ? Config.controlButton : Config.cardBackground
 
                         Behavior on color {
                             CAnim {}
@@ -1014,7 +1014,7 @@ Scope {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: Theme.sp(10)
-                                    color: row.selected ? Config.controlBackground : Config.cardBackground
+                                    color: row.selected ? Config.controlButton : Config.cardBackground
                                     opacity: row.selected || row.hot ? 1 : 0
 
                                     Behavior on color {
@@ -1034,7 +1034,7 @@ Scope {
                                     width: Theme.spFit(30, row.height)
                                     height: width
                                     radius: width / 2
-                                    color: row.selected ? Config.text : Config.controlBackground
+                                    color: row.selected ? Config.text : Config.controlButton
                                     antialiasing: true
 
                                     Behavior on color {
@@ -1518,7 +1518,7 @@ Scope {
                                     ClippingRectangle {
                                         anchors.fill: parent
                                         radius: wcard.tileRadius
-                                        color: Config.controlBackground          // until the picture has loaded
+                                        color: Config.controlButton          // until the picture has loaded
 
                                         Image {
                                             id: tileImage
@@ -1642,7 +1642,7 @@ Scope {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: wcard.tileRadius
-                                    color: dropArea.containsDrag ? Config.controlBackground : "transparent"
+                                    color: dropArea.containsDrag ? Config.controlButton : "transparent"
                                     border.width: Theme.sp(1.5)
                                     border.color: dropArea.containsDrag ? Config.text : Config.inactive
                                     antialiasing: true
@@ -2237,7 +2237,7 @@ Scope {
                                             }
                                         }
 
-                                        // the settings match it: a 2 px white ring round it, a little
+                                        // the settings match it: a 2 px ring round it (the text colour), a little
                                         // away from the tile
                                         Rectangle {
                                             anchors.fill: parent
@@ -2245,7 +2245,7 @@ Scope {
                                             radius: presetsBody.tileRadius + Theme.sp(4)
                                             color: "transparent"
                                             border.width: Theme.sp(2)
-                                            border.color: Config.previewSelectedBorder
+                                            border.color: Config.text
                                             antialiasing: true
                                             opacity: presetTile.isCurrent ? 1 : 0
 
@@ -2621,7 +2621,7 @@ Scope {
                                                 x: kcol.inset
                                                 width: parent.width - 2 * kcol.inset
                                                 height: 1
-                                                color: Config.blockLine
+                                                color: Config.divider
                                             }
 
                                             Txt {
@@ -2787,7 +2787,7 @@ Scope {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: width / 2
-                                color: Config.controlBackground
+                                color: Config.controlButton
                                 visible: opacity > 0
                                 opacity: face.showsPicture ? 0 : 1
                                 antialiasing: true
@@ -3006,7 +3006,7 @@ Scope {
                                     height: Theme.sp(32)
                                     radius: Theme.sp(10)
                                     opacity: Profile.busy ? 0.45 : 1
-                                    color: strong ? Config.text : (pbtnArea.containsMouse ? Config.controlHover : Config.controlBackground)
+                                    color: strong ? Config.text : (pbtnArea.containsMouse ? Config.controlButtonHover : Config.controlButton)
                                     scale: pbtnArea.pressed ? 0.95 : 1
 
                                     Behavior on color {
@@ -3269,7 +3269,7 @@ Scope {
                                     x: aboutRow.inset
                                     width: parent.width - 2 * aboutRow.inset
                                     height: 1
-                                    color: Config.blockLine
+                                    color: Config.divider
                                 }
 
                                 Txt {
@@ -3427,7 +3427,7 @@ Scope {
                                         width: parent.width
                                         height: Theme.sp(52)
                                         radius: Theme.sp(12)
-                                        color: netArea.containsMouse ? Config.controlBackground : Config.background
+                                        color: netArea.containsMouse ? Config.controlButton : Config.background
 
                                         Behavior on color {
                                             CAnim {}
@@ -3492,7 +3492,7 @@ Scope {
                                             width: netForgetLabel.implicitWidth + Theme.sp(24)
                                             height: Theme.sp(30)
                                             radius: Theme.sp(11)
-                                            color: netForgetArea.containsMouse ? Config.controlHover : Config.controlBackground
+                                            color: netForgetArea.containsMouse ? Config.controlButtonHover : Config.controlButton
 
                                             Behavior on color {
                                                 CAnim {}
@@ -3691,7 +3691,7 @@ Scope {
                                     width: btList.width
                                     height: rowH + (failed ? btError.height + Theme.sp(10) : 0)
                                     radius: Theme.sp(12)
-                                    color: btArea.containsMouse ? Config.controlBackground : Config.background
+                                    color: btArea.containsMouse ? Config.controlButton : Config.background
 
                                     Behavior on color {
                                         CAnim {}
@@ -3747,7 +3747,7 @@ Scope {
                                         width: forgetLabel.implicitWidth + Theme.sp(24)
                                         height: Theme.sp(30)
                                         radius: Theme.sp(11)
-                                        color: forgetArea.containsMouse ? Config.controlHover : Config.controlBackground
+                                        color: forgetArea.containsMouse ? Config.controlButtonHover : Config.controlButton
 
                                         Behavior on color {
                                             CAnim {}
@@ -4150,7 +4150,7 @@ Scope {
                                     width: addLabel.implicitWidth + Theme.sp(28)
                                     height: Theme.sp(32)
                                     radius: Theme.sp(11)
-                                    color: addArea.containsMouse ? Config.controlHover : Config.controlBackground
+                                    color: addArea.containsMouse ? Config.controlButtonHover : Config.controlButton
                                     scale: addArea.pressed ? 0.97 : 1
 
                                     Behavior on color {
@@ -4238,7 +4238,7 @@ Scope {
                                                     width: Theme.sp(32)
                                                     height: width
                                                     radius: width / 2
-                                                    color: moveArea.containsMouse && usable ? Config.controlHover : Config.controlBackground
+                                                    color: moveArea.containsMouse && usable ? Config.controlButtonHover : Config.controlButton
                                                     opacity: usable ? 1 : 0.35
                                                     scale: moveArea.pressed && usable ? 0.94 : 1
                                                     antialiasing: true
@@ -4277,7 +4277,7 @@ Scope {
                                                 width: unpinLabel.implicitWidth + Theme.sp(24)
                                                 height: Theme.sp(32)
                                                 radius: Theme.sp(11)
-                                                color: unpinArea.containsMouse ? Config.controlHover : Config.controlBackground
+                                                color: unpinArea.containsMouse ? Config.controlButtonHover : Config.controlButton
                                                 scale: unpinArea.pressed ? 0.97 : 1
 
                                                 Behavior on color {
@@ -4351,7 +4351,7 @@ Scope {
                                     width: parent.width
                                     height: Theme.sp(36)
                                     radius: Theme.sp(10)
-                                    color: pickField.activeFocus ? Config.controlBackground : Config.background
+                                    color: pickField.activeFocus ? Config.controlButton : Config.background
 
                                     Behavior on color {
                                         CAnim {}
@@ -4421,7 +4421,7 @@ Scope {
                                         width: picker.width
                                         height: Theme.sp(44)
                                         radius: Theme.sp(12)
-                                        color: appArea.containsMouse ? Config.controlBackground : Config.background
+                                        color: appArea.containsMouse ? Config.controlButton : Config.background
 
                                         Behavior on color {
                                             CAnim {}
@@ -4511,7 +4511,7 @@ Scope {
                                         width: moreLabel.implicitWidth + Theme.sp(28)
                                         height: Theme.sp(32)
                                         radius: Theme.sp(11)
-                                        color: moreArea.containsMouse ? Config.controlHover : Config.controlBackground
+                                        color: moreArea.containsMouse ? Config.controlButtonHover : Config.controlButton
                                         scale: moreArea.pressed ? 0.97 : 1
 
                                         Behavior on color {
@@ -4609,7 +4609,7 @@ Scope {
                                     width: clearLabel.implicitWidth + Theme.sp(28)
                                     height: Theme.sp(32)
                                     radius: Theme.sp(11)
-                                    color: clearArea.containsMouse && usable ? Config.controlHover : Config.controlBackground
+                                    color: clearArea.containsMouse && usable ? Config.controlButtonHover : Config.controlButton
                                     opacity: usable ? 1 : 0.4
                                     scale: clearArea.pressed && usable ? 0.97 : 1
 
@@ -4775,7 +4775,7 @@ Scope {
                                     width: moreLabel.implicitWidth + Theme.sp(28)
                                     height: Theme.sp(32)
                                     radius: Theme.sp(11)
-                                    color: moreArea.containsMouse ? Config.controlHover : Config.controlBackground
+                                    color: moreArea.containsMouse ? Config.controlButtonHover : Config.controlButton
                                     scale: moreArea.pressed ? 0.97 : 1
 
                                     Behavior on color {

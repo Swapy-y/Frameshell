@@ -78,7 +78,7 @@ Singleton {
     function dots(theme) {
         if (!theme)
             return [];
-        const colours = ["inactive", "textTertiary", "textSecondary", "text", "windowBorderActive"].map(k => Config.themeColor(theme, k));
+        const colours = ["blockDim", "textTertiary", "textSecondary", "text", "windowBorderActive"].map(k => Config.themeColor(theme, k));
         const light = c => {
             const q = Qt.lighter(c, 1);     // any colour text as a colour
             return 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b;
@@ -146,7 +146,7 @@ Singleton {
             "buttonDownColor=" + hex(Config.frameColors.tileDim) + "\n" +
             "rowHoverColor=" + hex(Config.frameColors.tileHover) + "\n" +
             "# the thin lines between a menu's rows\n" +
-            "lineColor=" + hex(Config.blockLine) + "\n" +
+            "lineColor=" + hex(Config.divider) + "\n" +
             "# the shell's shapes, in screen pixels: the screen's corners (Corner rounding), the\n" +
             "# panels and notches (cornerRadius); and its power button (the logo or the sign)\n" +
             "cornerRounding=" + Config.cornerRounding + "\n" +

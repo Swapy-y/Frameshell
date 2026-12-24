@@ -2,7 +2,7 @@
  * frameshell: a corner of the screen that works like the shell's dock in notch
  * mode (its modules/PowerCorner.qml / DateCorner.qml + PowerMenu.qml): while the
  * pointer is on the bottom corner a small block comes out of it (`block`: the
- * power button, the session's name); a click on the block opens the whole
+ * power button, the settings gear); a click on the block opens the whole
  * panel (`content`), which grows out of the same corner over it. A click on the
  * block again, a click anywhere else or Esc (Main.qml: `expanded = false`)
  * closes it; the block goes back into the corner once the pointer has left.

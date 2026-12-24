@@ -8,13 +8,15 @@
  *   bottom     the password field, a notch in the bottom edge like the shell's,
  *              which grows out of the middle of the edge when a key is
  *              pressed - type and press Enter. It logs in the user who logged
- *              in last (SDDM remembers who that was)
+ *              in last (SDDM remembers who that was), or the one picked in the
+ *              bottom right corner
  *   corners    rounded like the shell's (its Corner rounding). Like the shell's
  *              dock in notch mode, the pointer on a bottom corner brings out a
  *              small block, and a click on it opens a panel: bottom left the
  *              power button -> the power menu (Shut down, Restart, Keyboard),
- *              bottom right the session's name -> the sessions (and the
- *              keyboard layouts when there are several)
+ *              bottom right a gear -> the users and, on a tile of their own
+ *              under them, the sessions (and the keyboard layouts when there
+ *              are several)
  *   asking     Shut down and Restart ask first, like the shell's power menu and
  *              lock screen: a "Shut down?" / "Restart?" sheet grows down out of
  *              the middle of the top edge. Enter or the white button goes ahead;
@@ -116,7 +118,7 @@ Rectangle {
     // SessionModel file +2, name +4
     readonly property int userCount: typeof userModel !== "undefined" ? userModel.count : 0
     readonly property int sessionCount: typeof sessionModel !== "undefined" ? sessionModel.count : 0
-    property int userIndex: 0               // who logs in: the user who logged in last
+    property int userIndex: 0               // who logs in: the user who logged in last, or the one picked
     property int sessionIndex: 0
     property bool isLoggingIn: false
     property bool failed: false
@@ -147,6 +149,19 @@ Rectangle {
         return (v === undefined || v === null) ? "" : String(v);
     }
     function userLogin(i) { return modelValue(userModel, userCount, i, Qt.UserRole + 1); }
+    // the full name, else the user name, as the shell shows it (its services/Profile.qml)
+    function userTitle(i) {
+        var real = modelValue(userModel, userCount, i, Qt.UserRole + 2).trim();
+        return cleanName(real.length > 0 ? real : userLogin(i));
+    }
+    // another user logs in: what was typed for the one before goes
+    function pickUser(i) {
+        if (isLoggingIn || i === userIndex)
+            return;
+        userIndex = i;
+        failed = false;
+        passwordField.text = "";
+    }
     function cleanName(name) {
         var s = name ? String(name) : "";
         if (s.endsWith("/"))
@@ -705,10 +720,8 @@ Rectangle {
     readonly property color warningColor: conf("warningColor") || "#ff6b6b"   // Shut down, like in the shell
     // the shell's text font: Apple's SF Pro Text when it is installed, else Inter (bundled here)
     FontLoader { id: interMedium; source: "assets/fonts/Inter-Medium.otf" }
-    FontLoader { id: interSemiBold; source: "assets/fonts/Inter-SemiBold.otf" }
     readonly property bool sfText: Qt.fontFamilies().indexOf("SF Pro Text") >= 0
     readonly property string shellFont: sfText ? "SF Pro Text" : interMedium.name
-    readonly property string shellFontBold: sfText ? "SF Pro Text" : interSemiBold.name
 
     // the screen's rounded corners, like the shell's (its Corner rounding)
     Shape {
@@ -834,11 +847,17 @@ Rectangle {
         }
     }
 
-    // ── bottom right: the session (and the keyboard layout) ──────────────
-    // The same from the other corner: the pointer brings out the session's name (like
-    // the shell's date, DateCorner.qml); a click on it opens your sessions (the one in
-    // use filled white; a click picks another) and the keyboard layouts when there are
-    // several.
+    // ── bottom right: the user and the session (and the keyboard layout) ─
+    // The same from the other corner: the pointer brings out a gear (the Settings app's
+    // System page); a click on it opens two tiles: the users on top, under them your
+    // sessions (the ones in use filled white; a click picks another) and the keyboard
+    // layouts when there are several.
+    readonly property var userRows: {
+        var out = [];
+        for (var i = 0; i < userCount; i++)
+            out.push({ label: userTitle(i), user: i });
+        return out;
+    }
     readonly property bool severalLayouts: typeof keyboard !== "undefined" && !!keyboard.layouts && keyboard.layouts.length > 1
     readonly property string layoutName: severalLayouts && keyboard.layouts[keyboard.currentLayout]
                                          ? String(keyboard.layouts[keyboard.currentLayout].shortName).toUpperCase() : ""
@@ -850,56 +869,109 @@ Rectangle {
             out.push({ label: "Keyboard: " + layoutName, icon: "bt-keyboard", session: -1 });
         return out;
     }
-    TextMetrics {
-        id: sessionNameMetrics
-        font.family: container.shellFontBold
-        font.pixelSize: 17
-        font.weight: Font.DemiBold
-        text: container.sessionTitle(container.sessionIndex)
-    }
-
     CornerPanel {
         id: sessionPanel
         objectName: "sessionPanel"
         anchors.fill: parent
         z: 40
         rightCorner: true
-        active: container.sessionRows.length > 0
+        active: container.userRows.length > 0 || container.sessionRows.length > 0
         radius: container.panelRadius
         fillColor: container.baseColor
-        // the corner block: the session's name, like the shell's date (notch mode, DateCorner.qml)
-        readonly property real pillW: Math.ceil(sessionNameMetrics.advanceWidth) + 24
-        blockW: pillW + 16
+        // the corner block: a gear, the power button's mirror image
+        blockW: 10 + 32 + 8
         blockH: container.barH
-        readonly property real rowW: Math.min(260, 32 + 12 + container.labelsWidth(container.sessionRows.map(function (r) { return r.label; })) + 16)
-        fullW: Math.max(rowW + container.padSides, blockW)
-        fullH: container.padTop + container.sessionRows.length * container.rowH + 1 + container.barH
+        readonly property real rowW: Math.min(260, 32 + 12 + container.labelsWidth(container.userRows.concat(container.sessionRows).map(function (r) { return r.label; })) + 16)
+        fullW: rowW + container.padSides
+        fullH: container.padTile + usersH + sessionsH + container.barH
+        // the two tiles: 2 above the rows and 1 under them; more than 6 users scroll
+        readonly property int usersShown: Math.min(6, container.userRows.length)
+        readonly property int sessionsH: container.sessionRows.length > 0 ? container.sessionRows.length * container.rowH + 3 : 0
+        // with the space between the tiles (the island's: 8)
+        readonly property int usersH: usersShown > 0 ? usersShown * container.rowH + 3 + (sessionsH > 0 ? 8 : 0) : 0
 
-        block: Item {
-            x: 8
+        block: RingIcon {
+            x: 10
             y: Math.round((container.barH - height) / 2)
-            width: sessionPanel.pillW
-            height: 32
-            scale: sessionPanel.blockPressed ? 0.94 : 1
-            Behavior on scale {
-                NumberAnimation { duration: 110; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.38, 1.21, 0.22, 1, 1, 1] }
-            }
-            Text {
-                anchors.centerIn: parent
-                text: sessionNameMetrics.text
-                color: container.textColor
-                font.family: container.shellFontBold
-                font.pixelSize: 17
-                font.weight: Font.DemiBold
-            }
+            width: 32
+            icon: "set-system"
+            iconSize: 20
+            iconColor: container.textColor
+            offColor: "transparent"
+            hoverColor: "transparent"
+            down: sessionPanel.blockPressed
         }
 
-        // the rounded tile behind the rows, as in the shell's power menu
+        // the users, on a rounded tile of their own
         Rectangle {
+            objectName: "userTile"
+            visible: sessionPanel.usersShown > 0
             x: container.padFar
             y: container.padTile
             width: sessionPanel.fullW - container.padNear - container.padFar
-            height: sessionPanel.fullH - container.padTile - container.barH
+            height: sessionPanel.usersShown * container.rowH + 3
+            radius: 22
+            color: container.tileColor
+            antialiasing: true
+        }
+
+        Flickable {
+            id: userList
+            objectName: "userList"
+            x: container.padFar + container.padRow
+            y: container.padTop
+            width: sessionPanel.rowW
+            height: sessionPanel.usersShown * container.rowH
+            contentHeight: container.userRows.length * container.rowH
+            interactive: contentHeight > height
+            clip: interactive
+            boundsBehavior: Flickable.StopAtBounds
+            // a long list opens with the user in use in view
+            Connections {
+                target: sessionPanel
+                function onExpandedChanged() {
+                    if (sessionPanel.expanded)
+                        userList.contentY = Math.max(0, Math.min(container.userIndex * container.rowH,
+                                                                 userList.contentHeight - userList.height));
+                }
+            }
+
+            Column {
+                Repeater {
+                    model: container.userRows
+                    MenuRow {
+                        required property var modelData
+                        required property int index
+                        objectName: "userRow" + index
+                        width: sessionPanel.rowW
+                        icon: "user"
+                        label: modelData.label
+                        tint: container.textColor
+                        on: modelData.user === container.userIndex
+                        darkColor: container.baseColor
+                        highlight: container.rowHoverColor
+                        circleColor: container.buttonColor
+                        dividerColor: container.lineColor
+                        fontFamily: container.shellFont
+                        divider: index < container.userRows.length - 1
+                        onClicked: {
+                            container.pickUser(modelData.user);
+                            sessionPanel.expanded = false;
+                            passwordField.forceActiveFocus();
+                        }
+                    }
+                }
+            }
+        }
+
+        // the sessions' tile under it
+        Rectangle {
+            objectName: "sessionTile"
+            visible: container.sessionRows.length > 0
+            x: container.padFar
+            y: container.padTile + sessionPanel.usersH
+            width: sessionPanel.fullW - container.padNear - container.padFar
+            height: sessionPanel.sessionsH
             radius: 22
             color: container.tileColor
             antialiasing: true
@@ -907,7 +979,7 @@ Rectangle {
 
         Column {
             x: container.padFar + container.padRow
-            y: container.padTop
+            y: container.padTop + sessionPanel.usersH
             width: sessionPanel.rowW
             Repeater {
                 model: container.sessionRows

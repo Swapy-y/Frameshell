@@ -15,15 +15,16 @@ and the login logic. The layout is new:
              them), no placeholder, no cursor; hidden until a key is pressed,
              then it grows out of the middle of the edge (and shrinks back
              into it on Esc); a wrong password just empties it. No
-             picture or name; it logs in the user who logged in last
+             picture or name; it logs in the user who logged in last, or the
+             one picked in the bottom right corner
   corners    the screen's corners rounded like the shell's (its Corner
              rounding); the bottom corners work like the shell's dock in
              notch mode: the pointer brings out a small block, a click on it
              opens a panel over it (both drawn like the shell's: black,
              rounded, concave ears, the shell's timing) - bottom left the
              power button and the shell's power menu (Shut down, Restart,
-             Keyboard), bottom right the session's name and the sessions (and
-             the keyboard layout when there are several)
+             Keyboard), bottom right a gear and, on two tiles, the users and
+             the sessions (and the keyboard layout when there are several)
   asking     Shut down and Restart ask first, like the shell's: a
              "Shut down?" / "Restart?" sheet grows down out of the middle of
              the top edge (Enter / the white button goes ahead, Esc / Cancel /

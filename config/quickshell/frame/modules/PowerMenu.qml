@@ -6,6 +6,7 @@ import qs.components
 // ═══════════════════════════════════════════════════════════════════════════
 //  PowerMenu.qml - panel that opens from the bottom-left corner when the power
 //  button is pressed: Shut down (asks first) · Restart (asks first) · Lock · Log out (asks first).
+//  It stays while the pointer is on it (components/PanelKeep.qml), like the quick note.
 //  All of it sits on a rounded dark tile, like the calendar's (modules/CalendarPanel.qml).
 //  Each row: the icon on a grey circle, the label (the shell font, Medium),
 //  a thin line under it; Shut down in red. Under the pointer a rounded

@@ -5,7 +5,8 @@ import qs.components
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  CalendarPanel.qml - calendar that opens from the bottom-right corner when
-//  the date in the bar is clicked.
+//  the date in the bar is clicked. It stays while the pointer is on it
+//  (components/PanelKeep.qml), like the quick note.
 //
 //  All of it sits on a rounded dark tile, like the open island's
 //  (components/IslandTile.qml), down to the bar.
@@ -602,6 +603,34 @@ Panel {
     property bool fMonthly: false
     readonly property bool canSave: titleInput.text.trim().length > 0
 
+    // Only typing in the form takes the keyboard (Ui.calendarTyping: the grab in Overlay.qml), and
+    // keeps the calendar open meanwhile, as writing does with the quick note. When it ends some
+    // other way (another workspace) and the pointer is on the calendar, the form stays as it is: a
+    // click into it goes on typing.
+    readonly property bool typing: titleInput.activeFocus || hourSeg.typing || minuteSeg.typing
+    onTypingChanged: {
+        if (typing)
+            Ui.calendarTyping = true;
+        else
+            Qt.callLater(typingOver);       // not from one field to the next: that is off for a moment
+    }
+    function typingOver() {
+        if (!typing)
+            Ui.calendarTyping = false;
+    }
+
+    Connections {
+        target: Ui
+
+        function onCalendarTypingChanged() {
+            if (Ui.calendarTyping || !root.formOpen)
+                return;
+            titleInput.focus = false;
+            hourSeg.focusOut();
+            minuteSeg.focusOut();
+        }
+    }
+
     function openNew() {
         editId = "";
         titleInput.text = "";
@@ -609,6 +638,7 @@ Panel {
         fColor = Reminders.defaultColor;
         fMonthly = false;
         formOpen = true;
+        Ui.calendarTyping = true;       // first: the text cursor waits for the window to get the keyboard
         titleInput.forceActiveFocus();
     }
 
@@ -619,6 +649,7 @@ Panel {
         fColor = r.color;
         fMonthly = r.monthly;
         formOpen = true;
+        Ui.calendarTyping = true;
         titleInput.forceActiveFocus();
         titleInput.selectAll();
     }
@@ -627,7 +658,8 @@ Panel {
         if (!formOpen)
             return;
         formOpen = false;
-        root.forceActiveFocus();        // the keyboard back to the panel: Esc closes the calendar again
+        root.forceActiveFocus();        // out of the form's fields ...
+        Ui.calendarTyping = false;      // ... and the keyboard back to your window
     }
 
     function saveForm() {
@@ -953,9 +985,13 @@ Panel {
             if (input.activeFocus)
                 input.selectAll();
         }
+        readonly property bool typing: input.activeFocus
         function focusIn() {
             input.forceActiveFocus();
             input.selectAll();
+        }
+        function focusOut() {
+            input.focus = false;
         }
 
         onValueChanged: {

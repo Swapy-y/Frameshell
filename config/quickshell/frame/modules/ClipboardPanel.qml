@@ -209,7 +209,7 @@ Panel {
     // The pointer is on the open panel: it has the keyboard (Overlay.qml asks Hyprland for
     // it, and the window you were in gets it back when the pointer leaves), so what you type
     // goes to the search field - the first letter opens it. Not while something else of the
-    // shell has the keyboard (the note's text, the power menu ...).
+    // shell has the keyboard (the note's text, a reminder being typed ...).
     readonly property bool takesKeys: open && panelHover.hovered && !Ui.otherPopup
     property bool typed: false          // the search was opened by typing, not with the button
     onTakesKeysChanged: {

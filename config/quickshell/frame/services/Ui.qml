@@ -12,6 +12,7 @@ Singleton {
 
     property bool powerOpen: false
     property bool calendarOpen: false
+    property bool calendarTyping: false     // typing a reminder in the calendar (modules/CalendarPanel.qml)
     property bool noteEditing: false
     property bool clipboardSearching: false // typing in the clipboard's search field (modules/ClipboardPanel.qml)
     property string confirm: ""             // "shutdown" / "reboot" / "logout": the "Shut down?" / "Restart?" / "Log out?" card (modules/PowerConfirm.qml)
@@ -44,11 +45,13 @@ Singleton {
     signal wallpaperShown                   // ... a key was pressed: the picture it is on counts from now
     signal themeShown                       // ... the same for the theme switcher
 
-    // the panels of the overlay (the Wi-Fi / Bluetooth card is its own window, with its own backdrop),
-    // and the wallpaper / theme switcher: they take the keyboard (Esc closes them) and a click
-    // outside closes them
+    // what takes the keyboard in the overlay (the Wi-Fi / Bluetooth card is its own window, with its
+    // own backdrop): typing in a panel, and the wallpaper / theme switcher. Esc or a click outside
+    // ends it. Not the power menu and the calendar themselves: like the quick note and the clipboard
+    // they are open while the pointer is on them (components/PanelKeep.qml) and leave the keyboard
+    // and the focus to your windows
     readonly property bool anyPopup: otherPopup || clipboardSearching
-    readonly property bool otherPopup: powerOpen || calendarOpen || noteEditing || wallpaperOpen || themeOpen      // ... without the clipboard's search
+    readonly property bool otherPopup: calendarTyping || noteEditing || wallpaperOpen || themeOpen      // ... without the clipboard's search
 
     function togglePower() {
         calendarOpen = false;
@@ -167,6 +170,12 @@ Singleton {
     function closePopups() {
         powerOpen = false;
         calendarOpen = false;
+        releaseKeyboard();
+    }
+
+    // only what holds the keyboard: a panel the pointer is on stays open
+    function releaseKeyboard() {
+        calendarTyping = false;
         noteEditing = false;
         clipboardSearching = false;
         confirm = "";
@@ -176,14 +185,15 @@ Singleton {
     }
 
     // Safety net next to the overlay's focus grab: when another window becomes the
-    // active one (you clicked it, Super+Space, a new window opened) the open panels fold.
+    // active one (you clicked it, Super+Space, a new window opened) what holds the keyboard
+    // lets go of it (and its panel folds, unless the pointer is on it).
     // `null` is ignored — that is just the shell taking the keyboard for a text cursor.
     Connections {
         target: ToplevelManager
 
         function onActiveToplevelChanged() {
             if (ToplevelManager.activeToplevel && root.anyPopup)
-                root.closePopups();
+                root.releaseKeyboard();
         }
     }
 }

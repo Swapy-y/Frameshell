@@ -47,12 +47,13 @@ Scope {
             WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.namespace: "frame-overlay"
             // a text cursor / Esc handling is only needed while something is open
-            // (the note and the clipboard: so a click into them can give them the keyboard).
-            // Exclusive: Hyprland hands it over at once, without a click - while the pointer is
-            // on the clipboard (what you type searches it), and gives it back when it leaves.
-            // Not any more once it searches: the grab below has it then, and a window that
-            // turns Exclusive ends that grab (onCleared)
-            WlrLayershell.keyboardFocus: clipboard.takesKeys && !Ui.clipboardSearching ? WlrKeyboardFocus.Exclusive : (note.open || clipboard.open || Ui.anyPopup) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            // (the note, the clipboard and the calendar's reminder form: so a click into them can
+            // give them the keyboard).
+            // OnDemand: Hyprland hands it over while the pointer is on the shell (so what you type
+            // on the clipboard searches it) and gives it back when the panel folds. Not Exclusive:
+            // Hyprland refuses to focus any window then, so SUPER + Left / Right found no window
+            // beside the one you are in and went on to the next workspace
+            WlrLayershell.keyboardFocus: (note.open || clipboard.open || calendar.formOpen || Ui.anyPopup) ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             exclusionMode: ExclusionMode.Ignore
             anchors {
                 top: true
@@ -101,7 +102,13 @@ Scope {
                     item: power
                 }
                 Region {
+                    item: powerKeep             // ... the whole of it while it is still growing
+                }
+                Region {
                     item: calendar
+                }
+                Region {
+                    item: calendarKeep
                 }
                 Region {
                     item: keyboard
@@ -129,17 +136,23 @@ Scope {
                 }
             }
 
-            // click outside an open popup (menu / calendar / note editor) closes it
+            // typing in a panel, the wallpaper / theme switcher: they get the keyboard, a click
+            // outside takes it from them
             HyprlandFocusGrab {
                 windows: [win]
                 active: Ui.anyPopup
-                onCleared: Ui.closePopups()
+                onCleared: Ui.releaseKeyboard()
             }
 
             Item {
                 id: scene
                 anchors.fill: parent
                 focus: true
+
+                // where the pointer is on the shell (PanelKeep below)
+                HoverHandler {
+                    id: scenePointer
+                }
 
                 Keys.onEscapePressed: Ui.closePopups()
                 // the wallpaper / theme switcher: Enter uses the one in the middle (with
@@ -622,6 +635,22 @@ Scope {
                         x: Math.round((scene.width - width) / 2)
                         height: dockLatch.open ? Theme.bar : Theme.edge
                         y: scene.height - height
+                    }
+
+                    // the power menu and the calendar stay while the pointer is on them (or on
+                    // the button that opened them, in their corner), like the panels you hover
+                    PanelKeep {
+                        id: powerKeep
+                        panel: power
+                        pointer: scenePointer
+                        onPointerLeft: Ui.powerOpen = false
+                    }
+                    PanelKeep {
+                        id: calendarKeep
+                        panel: calendar
+                        pointer: scenePointer
+                        busy: Ui.calendarTyping
+                        onPointerLeft: Ui.calendarOpen = false
                     }
                 }
             }

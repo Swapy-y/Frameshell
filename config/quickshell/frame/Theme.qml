@@ -207,7 +207,7 @@ Singleton {
     readonly property int durDockIn: ms(240)     // an app's icon in the dock growing into its place (with a little spring, Theme.curveSpring)
     readonly property int durDockOut: ms(170)    // ... and shrinking away (Theme.curveStandard)
     readonly property int durPopFade: ms(90)     // ... and fading in
-    readonly property int hoverClose: ms(40)     // a hover panel starts closing this long after the pointer left (HoverLatch)
+    readonly property int hoverClose: Math.max(30, ms(40))     // a hover panel starts closing this long after the pointer left (HoverLatch)
     readonly property int durCurtain: ms(10)     // logging out: the screen fading to black (Curtain)
     readonly property int durReveal: ms(600)     // after logging in: the desktop fading in from black (Wallpaper, Overlay)
     readonly property int durWallpaperFade: ms(600)  // a new wallpaper fading in over the old one (Wallpaper): long and even, smooth even between very different colours

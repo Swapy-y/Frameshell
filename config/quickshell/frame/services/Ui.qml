@@ -47,11 +47,28 @@ Singleton {
 
     // what takes the keyboard in the overlay (the Wi-Fi / Bluetooth card is its own window, with its
     // own backdrop): typing in a panel, and the wallpaper / theme switcher. Esc or a click outside
-    // ends it. Not the power menu and the calendar themselves: like the quick note and the clipboard
-    // they are open while the pointer is on them (components/PanelKeep.qml) and leave the keyboard
-    // and the focus to your windows
+    // ends it. Not the power menu and the calendar themselves: they leave the keyboard and the focus
+    // to your windows (so they stay open while you go to another workspace)
     readonly property bool anyPopup: otherPopup || clipboardSearching
     readonly property bool otherPopup: calendarTyping || noteEditing || wallpaperOpen || themeOpen      // ... without the clipboard's search
+
+    // The power menu / the calendar is open: until a click anywhere off it, or the pointer jumps to
+    // a window that gets the focus (Config.cursorFollowsFocus: the focus keys). hyprland.lua tells
+    // of both meanwhile (modules/UiIpc.qml); Overlay.qml, one per screen, answers menuClick when
+    // the click was on the panel.
+    readonly property bool menuOpen: powerOpen || calendarOpen
+    signal menuClick
+    property bool clickOnMenu: false
+    function menuClicked() {
+        clickOnMenu = false;
+        menuClick();
+        if (!clickOnMenu)
+            closeMenus();
+    }
+    function closeMenus() {
+        powerOpen = false;
+        calendarOpen = false;
+    }
 
     function togglePower() {
         calendarOpen = false;
@@ -173,7 +190,7 @@ Singleton {
         releaseKeyboard();
     }
 
-    // only what holds the keyboard: a panel the pointer is on stays open
+    // only what holds the keyboard: the power menu and the calendar stay open
     function releaseKeyboard() {
         calendarTyping = false;
         noteEditing = false;
@@ -186,7 +203,7 @@ Singleton {
 
     // Safety net next to the overlay's focus grab: when another window becomes the
     // active one (you clicked it, Super+Space, a new window opened) what holds the keyboard
-    // lets go of it (and its panel folds, unless the pointer is on it).
+    // lets go of it.
     // `null` is ignored — that is just the shell taking the keyboard for a text cursor.
     Connections {
         target: ToplevelManager

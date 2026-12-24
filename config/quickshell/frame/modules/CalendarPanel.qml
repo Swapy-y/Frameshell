@@ -5,8 +5,8 @@ import qs.components
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  CalendarPanel.qml - calendar that opens from the bottom-right corner when
-//  the date in the bar is clicked. It stays while the pointer is on it
-//  (components/PanelKeep.qml), like the quick note.
+//  the date in the bar is clicked. It stays until a click off it
+//  (components/PanelKeep.qml).
 //
 //  All of it sits on a rounded dark tile, like the open island's
 //  (components/IslandTile.qml), down to the bar.
@@ -603,9 +603,8 @@ Panel {
     property bool fMonthly: false
     readonly property bool canSave: titleInput.text.trim().length > 0
 
-    // Only typing in the form takes the keyboard (Ui.calendarTyping: the grab in Overlay.qml), and
-    // keeps the calendar open meanwhile, as writing does with the quick note. When it ends some
-    // other way (another workspace) and the pointer is on the calendar, the form stays as it is: a
+    // Only typing in the form takes the keyboard (Ui.calendarTyping: the grab in Overlay.qml).
+    // When it ends because you went to another window or workspace, the form stays as it is: a
     // click into it goes on typing.
     readonly property bool typing: titleInput.activeFocus || hourSeg.typing || minuteSeg.typing
     onTypingChanged: {

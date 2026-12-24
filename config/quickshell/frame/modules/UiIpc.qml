@@ -20,6 +20,8 @@ import qs.services
 //    qs -c frame ipc call theme next / prev       the next / previous colour theme (SUPER + CTRL + Up / Down)
 // ═══════════════════════════════════════════════════════════════════════════
 Scope {
+    id: root
+
     IpcHandler {
         target: "ui"
 
@@ -80,6 +82,32 @@ Scope {
     Component.onCompleted: {
         if (Hyprland.usingLua)
             Hyprland.dispatch("(frameshell_cover_sync or function() return function() end end)()");
+        tellMenu();
+    }
+
+    // A click off the power menu or the calendar closes it. They don't take the keyboard or the
+    // pointer from your windows, so hyprland.lua listens for clicks while one of them is open and
+    // tells of each with an event: "custom>>frameshell-menu click" (the window gets it as always).
+    // "frameshell-menu jump": the pointer went to a window with the focus ("Cursor follows focus").
+    readonly property bool menuOpen: Ui.menuOpen
+    onMenuOpenChanged: tellMenu()
+    function tellMenu() {
+        if (Hyprland.usingLua)
+            Hyprland.dispatch('(frameshell_menu or function() return function() end end)("' + (menuOpen ? "on" : "off") + '")');
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (!root.menuOpen)
+                return;
+            if (event.name === "custom" && event.data === "frameshell-menu click")
+                Ui.menuClicked();
+            else if (event.name === "custom" && event.data === "frameshell-menu jump")
+                Ui.closeMenus();
+            else if (event.name === "configreloaded")
+                root.tellMenu();            // hyprland.lua starts over with "off"
+        }
     }
 
     // the wallpaper switcher (modules/Island.qml): it opens and moves one picture;

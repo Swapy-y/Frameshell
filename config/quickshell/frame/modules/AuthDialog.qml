@@ -106,7 +106,7 @@ Scope {
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "frame-auth"
-        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: popupKeys.mode
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         anchors {
@@ -119,6 +119,11 @@ Scope {
         onVisibleChanged: {
             if (visible)
                 focusTimer.restart();
+        }
+
+        PopupKeys {
+            id: popupKeys
+            open: root.open
         }
 
         // it catches every click while the dialog is open

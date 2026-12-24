@@ -86,7 +86,7 @@ Scope {
 
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "frame-network"
-        WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: popupKeys.mode
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
         anchors {
@@ -99,6 +99,11 @@ Scope {
         onVisibleChanged: {
             if (visible)
                 focusTimer.restart();
+        }
+
+        PopupKeys {
+            id: popupKeys
+            open: root.open
         }
 
         // Esc closes the card (in the password field it closes the field first)

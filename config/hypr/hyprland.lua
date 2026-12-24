@@ -4556,6 +4556,76 @@ do
     N.set(false)
 end
 
+-- A click off the power menu or the calendar closes it. They leave the keyboard and the pointer to
+-- the windows, so the clicks are told from here - only while one of them is open: the shell
+-- (modules/UiIpc.qml) says so with frameshell_menu("on") / ("off") - on Hyprland's event socket:
+-- "custom>>frameshell-menu click". The shell knows whether it was on the panel. The click goes on to
+-- the window as always (non_consuming). No shortcut: no description, so the Settings app's
+-- Keybinds page leaves it out.
+-- So does the pointer jumping to a window that gets the focus ("Cursor follows focus" on: the
+-- focus keys, with two windows or more): "custom>>frameshell-menu jump". Going to another
+-- workspace the pointer stays where it is, and so do they.
+do
+    local M = { on = false, clicks = {} }
+
+    function M.set(on)
+        M.on = on
+        for _, b in ipairs(M.clicks) do
+            pcall(function() b:set_enabled(on) end)
+        end
+    end
+
+    function frameshell_menu(what)
+        return function()
+            M.set(what == "on")
+        end
+    end
+
+    for _, button in ipairs({ "mouse:272", "mouse:273", "mouse:274" }) do      -- left, right, middle
+        M.clicks[#M.clicks + 1] = hl.bind(button, function()
+            if M.on then
+                hl.dispatch(hl.dsp.event("frameshell-menu click"))
+            end
+        end, { non_consuming = true, ignore_mods = true })
+    end
+    M.set(false)
+
+    -- (the window is focused first, then the pointer goes to its middle)
+    hl.on("window.active", function(w)
+        if not M.on or not w then
+            return
+        end
+        local okc, from = pcall(hl.get_cursor_pos)
+        if not okc or not from then
+            return
+        end
+        local x, y = from.x, from.y
+        pcall(hl.timer, function()
+            pcall(function()
+                local to, b = hl.get_cursor_pos(), box_of(w)
+                if M.on and to and b and math.abs(to.x - x) + math.abs(to.y - y) > 3
+                    and math.abs(to.x - (b.x + b.w / 2)) <= 4 and math.abs(to.y - (b.y + b.h / 2)) <= 4 then
+                    hl.dispatch(hl.dsp.event("frameshell-menu jump"))
+                end
+            end)
+        end, { timeout = 1, type = "oneshot" })
+    end)
+
+    -- The pointer left the shell, last seen at x, y (modules/Overlay.qml). Is it still there? Then
+    -- Hyprland gave it to a window that got the focus, without moving it: look again what is
+    -- under it, so a block that is open while the pointer is on it stays open.
+    function frameshell_pointer_left(x, y)
+        return function()
+            pcall(function()
+                local c = hl.get_cursor_pos()
+                if c and math.abs(c.x - x) < 2 and math.abs(c.y - y) < 2 then
+                    hl.dispatch(hl.dsp.cursor.move({ x = c.x, y = c.y }))
+                end
+            end)
+        end
+    end
+end
+
 -- the wallpaper switcher in the island: previous / next wallpaper
 bind(mod .. " + CTRL + left",  hl.dsp.exec_cmd(qs .. " ipc call wallpaper prev"), { description = "Previous wallpaper" })
 bind(mod .. " + CTRL + right", hl.dsp.exec_cmd(qs .. " ipc call wallpaper next"), { description = "Next wallpaper" })

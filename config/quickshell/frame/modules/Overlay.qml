@@ -152,6 +152,19 @@ Scope {
                 // where the pointer is on the shell (PanelKeep below)
                 HoverHandler {
                     id: scenePointer
+                    property point last                 // (its point is gone once it has left)
+                    onPointChanged: {
+                        if (hovered)
+                            last = point.scenePosition;
+                    }
+                    // It left - or only Hyprland says so: a window that gets the focus from the
+                    // keys can get the pointer with it, though it did not move ("Cursor follows
+                    // focus" off). hyprland.lua looks where it is: still here, the shell gets it
+                    // back, before the block it is on closes (Theme.hoverClose)
+                    onHoveredChanged: {
+                        if (!hovered && Hyprland.usingLua)
+                            Hyprland.dispatch("(frameshell_pointer_left or function() return function() end end)(" + (win.modelData.x + last.x) + ", " + (win.modelData.y + last.y) + ")");
+                    }
                 }
 
                 Keys.onEscapePressed: Ui.closePopups()
@@ -637,20 +650,24 @@ Scope {
                         y: scene.height - height
                     }
 
-                    // the power menu and the calendar stay while the pointer is on them (or on
-                    // the button that opened them, in their corner), like the panels you hover
+                    // the power menu and the calendar stay until a click off them (and off the
+                    // button that opened them, in their corner)
                     PanelKeep {
                         id: powerKeep
                         panel: power
                         pointer: scenePointer
-                        onPointerLeft: Ui.powerOpen = false
                     }
                     PanelKeep {
                         id: calendarKeep
                         panel: calendar
                         pointer: scenePointer
-                        busy: Ui.calendarTyping
-                        onPointerLeft: Ui.calendarOpen = false
+                    }
+                    Connections {
+                        target: Ui
+                        function onMenuClick() {
+                            if (powerKeep.hasPointer() || calendarKeep.hasPointer())
+                                Ui.clickOnMenu = true;
+                        }
                     }
                 }
             }

@@ -12,7 +12,7 @@ a dock at the bottom and panels that grow out of the edges.
 ## Showcase
 
 
-https://github.com/user-attachments/assets/306c5baa-88cd-458b-972d-dcf5b628b0b7
+https://github.com/user-attachments/assets/de65be1d-8232-40c6-9a1c-8572e26328a8
 
 
 ## Features

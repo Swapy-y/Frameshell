@@ -127,13 +127,14 @@ Singleton {
         },
         {
             // Noir with the Default theme's blue waves (so "Show all wallpapers" on),
-            // Papirus icons, a clean dock, no window border, a 10 px gap, the corners at 20
+            // Papirus icons, a clean dock, no window border, a 10 px gap, the corners at 20,
+            // the blur's contrast at 1 (its size, passes and brightness as the defaults)
             name: "Swapy2",
             builtIn: true,
             values: {
-                blurBrightness: 0.75,
+                blurBrightness: 1,
                 blurContrast: 1,
-                blurPasses: 1,
+                blurPasses: 2,
                 blurSize: 7,
                 bubbleMode: false,
                 cleanDock: true,

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
@@ -20,6 +21,11 @@ import "../components/shapes.js" as Shapes
 //  same while the pointer is on the note or you write in it. With "Remove
 //  headers" on (Config.removeHeaders, the Settings app's Experimental page) there
 //  is no title and no button, only the note.
+//
+//  It is shown formatted, like a .md file (render() below):
+//    "[ ]" / "[x]"  a checkbox, a click ticks it (without writing in the note)
+//    "- " at the start of a line  a bullet point      "->" or "-->"  an arrow
+//  Click into it to write and it is the plain text you typed. That is what is saved, too.
 // ═══════════════════════════════════════════════════════════════════════════
 Panel {
     id: root
@@ -58,8 +64,10 @@ Panel {
     readonly property real textPadX: Theme.px(12)
     readonly property real textPadY: Theme.px(11)
 
+    readonly property real textH: editing ? edit.contentHeight : view.contentHeight
+
     contentW: Theme.noteW
-    contentH: Shapes.clamp(textTop + 2 * textPadY + edit.contentHeight + pad, minHeight, maxHeight)
+    contentH: Shapes.clamp(textTop + 2 * textPadY + textH + pad, minHeight, maxHeight)
 
     HoverHandler {
         id: panelHover
@@ -118,6 +126,89 @@ Panel {
             iconColor: Config.text
             onClicked: root.save()
         }
+    }
+
+    // ── Formatting ────────────────────────────────────────────────────────
+    readonly property bool editing: edit.activeFocus
+    readonly property string boxOpen: "☐"
+    readonly property string boxDone: "☒"      // (not ☑: that one is an emoji too, in colour)
+
+    // the note as it is shown while you don't write in it:
+    //   text   what `view` shows
+    //   raw    for each of its characters where that is in the note (and the note's end)
+    //   boxes  the checkboxes: at (in `text`), raw + length (in the note), done
+    // (kept up while you write, too: the height is right the moment you stop)
+    readonly property var shown: render(edit.text)
+
+    function render(note) {
+        let text = "";
+        const raw = [];
+        const boxes = [];
+        const put = (what, from) => {           // as it is
+            for (let i = 0; i < what.length; i++)
+                raw.push(from + i);
+            text += what;
+        };
+        const sign = (what, from) => {          // one character for several
+            raw.push(from);
+            text += what;
+        };
+        let start = 0;
+        for (const line of note.split("\n")) {
+            if (start > 0)
+                put("\n", start - 1);
+            let i = 0;
+            const item = line.match(/^(\s*)- (?=(\[[ xX]\])?)/);
+            if (item) {
+                put(item[1], start);
+                i = item[1].length;
+                if (item[2])
+                    i += 2;                     // "- [ ]": the box instead of the bullet
+                else
+                    sign("•", start + i++);
+            }
+            const signs = /\[[ xX]\]|[☐☒]|-+>/g;
+            signs.lastIndex = i;
+            for (let m = signs.exec(line); m; m = signs.exec(line)) {
+                const at = m.index;
+                const end = at + m[0].length;
+                const arrow = m[0].endsWith(">");
+                // "--->" is no arrow, "a[x]" and "[x](link)" are no boxes
+                if (arrow ? m[0].length > 3 : m[0].length === 3 && ((at > 0 && !/\s/.test(line[at - 1])) || line[end] === "("))
+                    continue;
+                put(line.substring(i, at), start + i);
+                const done = /[xX☒]/.test(m[0]);
+                if (!arrow)
+                    boxes.push({ at: text.length, raw: start + at, length: m[0].length, done: done });
+                sign(arrow ? "→" : (done ? boxDone : boxOpen), start + at);
+                i = end;
+            }
+            put(line.substring(i), start + i);
+            start += line.length + 1;
+        }
+        raw.push(note.length);
+        return { text: text, raw: raw, boxes: boxes };
+    }
+
+    // tick a checkbox, or clear it
+    function tick(box) {
+        edit.remove(box.raw, box.raw + box.length);
+        edit.insert(box.raw, box.done ? "[ ]" : "[x]");
+    }
+
+    // where the checkboxes are
+    readonly property var boxes: {
+        const laidOut = [view.text, view.width, view.contentWidth, view.contentHeight, view.font];     // (again when these change)
+        return view.text === shown.text ? shown.boxes.map(b => {
+            const r = view.positionToRectangle(b.at);
+            return { box: b, done: b.done, x: r.x, y: r.y, height: r.height };
+        }) : [];
+    }
+
+    TextMetrics {
+        id: boxMetrics
+        font: edit.font
+        text: root.boxOpen
     }
 
     // ── Save ──────────────────────────────────────────────────────────────
@@ -187,29 +278,45 @@ Panel {
             anchors.fill: parent
             cursorShape: Qt.IBeamCursor
 
-            // the text position for a point of the tile (null: under the last row)
+            // the place in the note for a point of the tile (null: under the last row)
             function textPos(mx, my) {
-                const p = mapToItem(edit, mx, my);
-                if (p.y >= edit.contentHeight)
+                const on = root.editing ? edit : view;
+                const p = mapToItem(on, mx, my);
+                if (p.y >= on.contentHeight)
                     return null;
                 // keep to the rows on screen (the note may be scrolled)
                 const top = Math.max(0, flick.contentY + 1);
-                const bottom = Math.max(top, Math.min(edit.contentHeight, flick.contentY + flick.height) - 1);
-                const x = Shapes.clamp(p.x, 0, edit.width);
+                const bottom = Math.max(top, Math.min(on.contentHeight, flick.contentY + flick.height) - 1);
+                const x = Shapes.clamp(p.x, 0, on.width);
                 const y = Shapes.clamp(p.y, top, bottom);
-                return edit.positionAt(x, y);
+                const pos = on.positionAt(x, y);
+                return root.editing ? pos : root.shown.raw[pos];
             }
 
-            onPressed: mouse => {
-                edit.forceActiveFocus();
-                const pos = textPos(mouse.x, mouse.y);
+            // write from there on
+            property point pressedAt
+            property bool dragging: false
+            function press(mx, my) {
+                pressedAt = Qt.point(mx, my);
+                dragging = false;
+                const pos = textPos(mx, my);        // (first: the text changes as you write in it)
                 edit.cursorPosition = pos === null ? edit.length : pos;
+                edit.forceActiveFocus();            // (then: it scrolls to the text cursor)
             }
-            onPositionChanged: mouse => {
-                if (!pressed)
+            function drag(mx, my) {
+                // not for a click that trembles: the plain text is not quite where the
+                // formatted was, so that would select a letter or two
+                if (!dragging && Math.abs(mx - pressedAt.x) + Math.abs(my - pressedAt.y) < Theme.px(8))
                     return;
-                const pos = textPos(mouse.x, mouse.y);
+                dragging = true;
+                const pos = textPos(mx, my);
                 edit.moveCursorSelection(pos === null ? edit.length : pos, TextEdit.SelectCharacters);
+            }
+
+            onPressed: mouse => press(mouse.x, mouse.y)
+            onPositionChanged: mouse => {
+                if (pressed)
+                    drag(mouse.x, mouse.y);
             }
         }
 
@@ -220,7 +327,9 @@ Panel {
             width: card.width - 2 * root.textPadX
             height: root.contentH - root.textTop - root.pad - 2 * root.textPadY
             contentWidth: width
-            contentHeight: edit.contentHeight
+            contentHeight: root.textH
+            // (formatted it can be less: not past its end)
+            onContentHeightChanged: contentY = Shapes.clamp(contentY, 0, Math.max(0, contentHeight - height))
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             interactive: false          // scrolled by WheelScroll (below) and by the text cursor
@@ -235,6 +344,7 @@ Panel {
             TextEdit {
                 id: edit
                 width: flick.width
+                opacity: root.editing ? 1 : 0       // (else `view` is what you see)
                 color: Config.text
                 selectionColor: Config.frameColors.selectionBackground
                 selectedTextColor: Config.text
@@ -242,6 +352,7 @@ Panel {
                 font.family: Theme.font
                 font.pixelSize: Theme.px(16)
                 font.weight: Font.Medium
+                font.features: ({ "calt": 0 })      // (Inter draws "->" as an arrow by itself)
                 renderType: Text.QtRendering
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
@@ -259,15 +370,118 @@ Panel {
                     if (root.synced)
                         Notes.edit(text);
                 }
-                onCursorRectangleChanged: flick.ensureVisible(cursorRectangle)
+                onCursorRectangleChanged: {
+                    if (root.editing)
+                        flick.ensureVisible(cursorRectangle);
+                }
 
                 // editing lasts exactly as long as the editor has the keyboard; losing it
                 // (click elsewhere, another window takes focus) lets the panel fold again
-                onActiveFocusChanged: Ui.noteEditing = activeFocus
+                onActiveFocusChanged: {
+                    Ui.noteEditing = activeFocus;
+                    if (activeFocus)
+                        flick.ensureVisible(cursorRectangle);
+                }
 
                 Keys.onEscapePressed: {
                     Ui.noteEditing = false;
                     focus = false;
+                }
+            }
+
+            // the note formatted, while you don't write in it
+            TextEdit {
+                id: view
+                width: flick.width
+                visible: !root.editing
+                enabled: false
+                readOnly: true
+                text: root.shown.text
+                color: edit.color
+                font: edit.font
+                renderType: edit.renderType
+                wrapMode: edit.wrapMode
+                textFormat: TextEdit.PlainText
+            }
+
+            // a click into it: write there (and drag to select, like in the text)
+            MouseArea {
+                id: viewMouse
+                anchors.fill: view
+                visible: !root.editing || pressed
+                cursorShape: Qt.IBeamCursor
+                onPressed: mouse => {
+                    const p = mapToItem(cardMouse, mouse.x, mouse.y);
+                    cardMouse.press(p.x, p.y);
+                }
+                onPositionChanged: mouse => {
+                    const p = mapToItem(cardMouse, mouse.x, mouse.y);
+                    if (pressed)
+                        cardMouse.drag(p.x, p.y);
+                }
+            }
+
+            // the checkboxes, drawn over their characters (those come from another font on
+            // every system)
+            Repeater {
+                model: root.editing ? 0 : root.boxes.length
+
+                Rectangle {
+                    id: box
+                    required property int index
+                    readonly property var info: root.boxes[index] ?? ({ box: null, done: false, x: 0, y: 0, height: 0 })
+
+                    x: info.x
+                    y: info.y
+                    width: Math.ceil(boxMetrics.advanceWidth)
+                    height: info.height
+                    color: Config.frameColors.fieldBackground
+
+                    Rectangle {
+                        id: square
+                        anchors.centerIn: parent
+                        width: Theme.px(14)
+                        height: width
+                        radius: Theme.px(4)
+                        antialiasing: true
+                        color: box.info.done ? Config.text : "transparent"
+                        border.width: box.info.done ? 0 : Math.max(1, Theme.px(1.5))
+                        border.color: boxMouse.containsMouse ? Config.text : Config.frameColors.textSecondary
+
+                        Shape {
+                            anchors.fill: parent
+                            visible: box.info.done
+                            preferredRendererType: Shape.CurveRenderer
+
+                            ShapePath {
+                                strokeColor: Config.frameColors.fieldBackground
+                                strokeWidth: Math.max(1, Theme.px(1.8))
+                                fillColor: "transparent"
+                                capStyle: ShapePath.RoundCap
+                                joinStyle: ShapePath.RoundJoin
+                                startX: square.width * 0.26
+                                startY: square.height * 0.52
+                                PathLine {
+                                    x: square.width * 0.44
+                                    y: square.height * 0.70
+                                }
+                                PathLine {
+                                    x: square.width * 0.75
+                                    y: square.height * 0.33
+                                }
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: boxMouse
+                        anchors.fill: parent
+                        anchors.leftMargin: -Theme.px(3)
+                        anchors.rightMargin: -Theme.px(3)
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Qt.callLater(root.tick, box.info.box)       // (after the click: the boxes are made anew)
+                    }
                 }
             }
 

@@ -489,7 +489,7 @@ Panel {
                         antialiasing: true
                         color: box.info.done ? Config.text : "transparent"
                         border.width: box.info.done ? 0 : Math.max(1, Theme.px(1.5))
-                        border.color: boxMouse.containsMouse ? Config.text : Config.frameColors.textSecondary
+                        border.color: Config.text
 
                         Shape {
                             anchors.fill: parent
@@ -517,11 +517,9 @@ Panel {
                     }
 
                     MouseArea {
-                        id: boxMouse
                         anchors.fill: parent
                         anchors.leftMargin: -Theme.px(3)
                         anchors.rightMargin: -Theme.px(3)
-                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: Qt.callLater(root.tick, box.info.box)       // (after the click: the boxes are made anew)
                     }

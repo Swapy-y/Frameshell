@@ -130,8 +130,9 @@ Panel {
 
     // ── Formatting ────────────────────────────────────────────────────────
     readonly property bool editing: edit.activeFocus
-    readonly property string boxOpen: "☐"
-    readonly property string boxDone: "☒"      // (not ☑: that one is an emoji too, in colour)
+    // the character under every checkbox, ticked or not (☒ can come from another font and be a
+    // little wider: the text after it would move when you tick it). The box itself is drawn.
+    readonly property string boxSign: "☐"
 
     // the note as it is shown while you don't write in it:
     //   text   what `view` shows
@@ -180,7 +181,7 @@ Panel {
                 const done = /[xX☒]/.test(m[0]);
                 if (!arrow)
                     boxes.push({ at: text.length, raw: start + at, length: m[0].length, done: done });
-                sign(arrow ? "→" : (done ? boxDone : boxOpen), start + at);
+                sign(arrow ? "→" : boxSign, start + at);
                 i = end;
             }
             put(line.substring(i), start + i);
@@ -208,7 +209,7 @@ Panel {
     TextMetrics {
         id: boxMetrics
         font: edit.font
-        text: root.boxOpen
+        text: root.boxSign
     }
 
     // ── Save ──────────────────────────────────────────────────────────────

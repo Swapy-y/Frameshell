@@ -212,6 +212,34 @@ Panel {
         text: root.boxSign
     }
 
+    // the line breaks (Enter) in the selection: a TextEdit marks only characters, so you would
+    // not see these, and an empty row would look unselected. Each gets a mark as wide as a
+    // space, at the end of its row (drawn behind `edit`).
+    // Selecting upwards looks like selecting downwards: an empty row with the text cursor in
+    // it has no mark, the empty row you started from has it instead.
+    readonly property var selectedBreaks: {
+        const laidOut = [edit.width, edit.contentHeight, edit.font];     // (again when these change)
+        const note = edit.text;
+        const from = edit.selectionStart;
+        const to = edit.selectionEnd;
+        const upwards = from < to && edit.cursorPosition === from;
+        const emptyRow = i => (i === 0 || note[i - 1] === "\n") && (i === note.length || note[i] === "\n");
+        const breaks = [];
+        for (let i = from; i < to; i++) {
+            if (note[i] === "\n" && !(upwards && i === from && emptyRow(i)))
+                breaks.push(edit.positionToRectangle(i));
+        }
+        if (upwards && emptyRow(to))
+            breaks.push(edit.positionToRectangle(to));
+        return breaks;
+    }
+
+    TextMetrics {
+        id: spaceMetrics
+        font: edit.font
+        text: " "
+    }
+
     // ── Save ──────────────────────────────────────────────────────────────
     // scripts/note.sh shows the "Save As" dialog and prints the file picked; the
     // shell writes the note into it
@@ -340,6 +368,20 @@ Panel {
                     contentY = r.y;
                 else if (contentY + height <= r.y + r.height)
                     contentY = r.y + r.height - height;
+            }
+
+            // the selection's mark on line breaks
+            Repeater {
+                model: root.editing ? root.selectedBreaks : []
+
+                Rectangle {
+                    required property var modelData
+                    x: modelData.x
+                    y: modelData.y
+                    width: spaceMetrics.advanceWidth
+                    height: modelData.height
+                    color: edit.selectionColor
+                }
             }
 
             TextEdit {

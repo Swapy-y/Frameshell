@@ -139,7 +139,9 @@ Panel {
     //   raw    for each of its characters where that is in the note (and the note's end)
     //   boxes  the checkboxes: at (in `text`), raw + length (in the note), done
     // (kept up while you write, too: the height is right the moment you stop)
-    readonly property var shown: render(edit.text)
+    readonly property var shown: render(note)
+    property string note: ""            // edit.text, but not halfway through a tick
+    property bool ticking: false
 
     function render(note) {
         let text = "";
@@ -191,10 +193,23 @@ Panel {
         return { text: text, raw: raw, boxes: boxes };
     }
 
-    // tick a checkbox, or clear it
+    // tick a checkbox, or clear it. In between the note has no checkbox there: shown, the box
+    // under the pointer would be made anew, and the pointer's shape would flicker
     function tick(box) {
+        ticking = true;
         edit.remove(box.raw, box.raw + box.length);
         edit.insert(box.raw, box.done ? "[ ]" : "[x]");
+        ticking = false;
+        textEdited();
+    }
+
+    function textEdited() {
+        if (ticking)
+            return;
+        note = edit.text;
+        // one-way: the stored note is loaded once, afterwards edits are saved
+        if (synced)
+            Notes.edit(note);
     }
 
     // where the checkboxes are
@@ -408,11 +423,7 @@ Panel {
                     visible: edit.activeFocus
                 }
 
-                // one-way: the stored note is loaded once, afterwards edits are saved
-                onTextChanged: {
-                    if (root.synced)
-                        Notes.edit(text);
-                }
+                onTextChanged: root.textEdited()
                 onCursorRectangleChanged: {
                     if (root.editing)
                         flick.ensureVisible(cursorRectangle);

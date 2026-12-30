@@ -386,7 +386,7 @@ Singleton {
             blockTile: "#121212",               // the tiles themselves
             blockButton: "#1a1a1a",             // round buttons, keys and fields on a tile (the search, the password)
             blockButtonHover: "#2a2a2a",        // a wide button (Cancel, Done) or a key under the pointer
-            blockHover: "#171717",              // a row under the pointer, the island's tile in use
+            blockHover: "#212121",              // a row under the pointer, the island's tile in use
             blockDim: "#494949",                // unlit parts of an icon on a round button, a pressed key (and the unlit parts in the Settings app)
             sliderBackground: "#2a2a2a",        // the empty part of a slider, unlit parts of an icon on a tile
             sliderFill: "#ffffff",              // the filled part of a slider (volume, brightness, the media progress bar)
@@ -450,7 +450,7 @@ Singleton {
             blockTile: "#151520",
             blockButton: "#1e1e2e",
             blockButtonHover: "#2d2e3f",
-            blockHover: "#1a1a28",
+            blockHover: "#222234",
             blockDim: "#4a4d60",
             sliderBackground: "#2d2e3f",
             sliderFill: "#cba6f7",
@@ -482,7 +482,7 @@ Singleton {
             blockTile: "#0e1315",
             blockButton: "#141b1e",
             blockButtonHover: "#232a2d",
-            blockHover: "#12181a",
+            blockHover: "#1a2326",
             blockDim: "#434a4d",
             sliderBackground: "#232a2d",
             sliderFill: "#6cbfbf",
@@ -514,7 +514,7 @@ Singleton {
             blockTile: "#202529",
             blockButton: "#2d353b",
             blockButtonHover: "#3b464b",
-            blockHover: "#282f34",
+            blockHover: "#313940",
             blockDim: "#58686b",
             sliderBackground: "#3b464b",
             sliderFill: "#7fbbb3",
@@ -546,7 +546,7 @@ Singleton {
             blockTile: "#121019",
             blockButton: "#191724",
             blockButtonHover: "#282636",
-            blockHover: "#161420",
+            blockHover: "#1f1c2d",
             blockDim: "#464359",
             sliderBackground: "#282636",
             sliderFill: "#ebbcba",
@@ -578,7 +578,7 @@ Singleton {
             blockTile: "#1c1c1c",
             blockButton: "#282828",
             blockButtonHover: "#3b3836",
-            blockHover: "#232323",
+            blockHover: "#2d2d2d",
             blockDim: "#5f5650",
             sliderBackground: "#3b3836",
             sliderFill: "#7daea3",
@@ -610,7 +610,7 @@ Singleton {
             blockTile: "#16161c",
             blockButton: "#1f1f28",
             blockButtonHover: "#2e2e3b",
-            blockHover: "#1b1b23",
+            blockHover: "#24242f",
             blockDim: "#4a4a60",
             sliderBackground: "#2e2e3b",
             sliderFill: "#dcd7ba",
@@ -642,7 +642,7 @@ Singleton {
             blockTile: "#20242d",
             blockButton: "#2e3440",
             blockButtonHover: "#3b4353",
-            blockHover: "#282e38",
+            blockHover: "#303844",
             blockDim: "#556178",
             sliderBackground: "#3b4353",
             sliderFill: "#81a1c1",
@@ -674,7 +674,7 @@ Singleton {
             blockTile: "#12131b",
             blockButton: "#1a1b26",
             blockButtonHover: "#262a3c",
-            blockHover: "#171822",
+            blockHover: "#1f212e",
             blockDim: "#3c4666",
             sliderBackground: "#262a3c",
             sliderFill: "#7aa2f7",

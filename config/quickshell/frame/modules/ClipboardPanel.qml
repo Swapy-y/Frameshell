@@ -190,7 +190,7 @@ Panel {
 
     // Enter: the entry at the top of what is shown (all of them, or what the search found)
     // is copied, as a click on it does; its text or picture shrinks a little and springs back,
-    // as the highlight does when you click (copied again it is the newest: still at the top)
+    // as it does when you click (copied again it is the newest: still at the top)
     signal pressTop
     function copyTop() {
         if (root.shown.length === 0)
@@ -520,30 +520,20 @@ Panel {
                     shift = d;
                     slide.start();
                 }
-                // Enter on the top one: the press of a click (Theme.durFast down to 0.98, back with a spring)
+                // pressed: its text or picture shrinks to 0.98 (short text: more) while the left
+                // button is held and springs back when you let go, as the shell's buttons do; Enter
+                // on the top one: the same, held for a moment. The highlight behind it stays as it is
+                readonly property bool down: (area.pressedButtons & Qt.LeftButton) !== 0 || enterPress.running
                 Connections {
                     target: root
                     function onPressTop() {
                         if (entry.index === 0)
-                            press.restart();
+                            enterPress.restart();
                     }
                 }
-                SequentialAnimation {
-                    id: press
-                    Anim {
-                        target: look
-                        property: "contentScale"
-                        to: 0.98
-                        duration: Theme.durFast
-                        curve: Theme.curveSpring
-                    }
-                    Anim {
-                        target: look
-                        property: "contentScale"
-                        to: 1
-                        duration: Theme.durFast
-                        curve: Theme.curveSpring
-                    }
+                Timer {
+                    id: enterPress
+                    interval: Theme.durFast
                 }
 
                 function popIn() {
@@ -592,6 +582,14 @@ Panel {
                     iw: entry.iw
                     ih: entry.ih
 
+                    contentScale: entry.down ? 0.98 : 1
+                    Behavior on contentScale {
+                        Anim {
+                            duration: Theme.durFast
+                            curve: Theme.curveSpring
+                        }
+                    }
+
                     // a rounded highlight under the pointer (as the power menu's). Only behind the part
                     // of the entry that shows: scrolled, it is never cut off by the line under the
                     // title or the tile's round corners
@@ -608,17 +606,10 @@ Panel {
                         color: root.hoverColor
                         antialiasing: true
                         opacity: area.containsMouse ? 1 : 0
-                        scale: area.pressed ? 0.98 : 1
 
                         Behavior on opacity {
                             Anim {
                                 duration: Theme.durFast
-                            }
-                        }
-                        Behavior on scale {
-                            Anim {
-                                duration: Theme.durFast
-                                curve: Theme.curveSpring
                             }
                         }
                     }
@@ -685,7 +676,7 @@ Panel {
         required property real ih
 
         readonly property bool isImage: kind === "image"
-        property real contentScale: 1                   // the text / picture only (Enter's press)
+        property real contentScale: 1                   // the text / picture only (the press)
         readonly property real pad: Theme.px(12)         // left and right (the panel's `inset`); a picture: all round
         readonly property real textPad: Theme.px(11)     // text: top and bottom
 
@@ -700,7 +691,20 @@ Panel {
         Txt {
             id: label
             visible: !view.isImage
-            scale: view.contentScale
+            // pressed: into the middle of the text itself, not of the whole row (text written
+            // from right to left sits on the right)
+            transform: Scale {
+                readonly property real half: Math.min(label.contentWidth, label.width) / 2
+                // 2 % of a short text is hardly a pixel: the smaller it is, the more it shrinks (up
+                // to 6 times as much), so the press looks about as strong as on text as wide as the row
+                readonly property real size: Math.max(1, 2 * half, label.contentHeight)
+                readonly property real boost: Shapes.clamp(Math.pow(label.width / size, 0.7), 1, 6)
+                readonly property real pressed: 1 - (1 - view.contentScale) * boost
+                origin.x: label.effectiveHorizontalAlignment === Text.AlignRight ? label.width - half : half
+                origin.y: label.height / 2
+                xScale: pressed
+                yScale: pressed
+            }
             x: view.pad
             y: view.textPad
             width: view.width - 2 * view.pad

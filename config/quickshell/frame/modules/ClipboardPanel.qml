@@ -103,7 +103,7 @@ Panel {
         }
         const want = {};
         for (let i = 0; i < wanted.length; i++)
-            want[String(wanted[i].id)] = true;
+            want[String(wanted[i].key)] = true;
         // gone (deleted, filtered out, pushed out by newer ones)
         for (let i = rows.count - 1; i >= 0; i--) {
             const row = rows.get(i);
@@ -126,23 +126,49 @@ Panel {
         // new ones in, moved ones to their place
         for (let i = 0; i < wanted.length; i++) {
             const e = wanted[i];
-            const id = String(e.id);
-            if (i < rows.count && rows.get(i).eid === id)
-                continue;
+            const id = String(e.key);
             let from = -1;
-            for (let k = i + 1; k < rows.count; k++) {
+            for (let k = i; k < rows.count; k++) {
                 if (rows.get(k).eid === id) {
                     from = k;
                     break;
                 }
             }
             if (from >= 0) {
+                // copied again: cliphist has it under a new id (and its picture in a new file)
+                if (rows.get(from).cid !== String(e.id)) {
+                    rows.setProperty(from, "cid", String(e.id));
+                    if (e.kind === "image")
+                        rows.setProperty(from, "path", String(e.path));
+                }
+                if (from === i)
+                    continue;
+                // to the top (clicked): it fades out where it was and pops in there, as something
+                // new does, instead of sliding across the text of all the others
+                const at = was[id];
+                if (i === 0 && live) {
+                    if (at && at.y + at.h > 0 && at.y < list.height) {
+                        const row = rows.get(from);
+                        gone.append({
+                            kind: row.kind,
+                            body: row.body,
+                            path: row.path,
+                            iw: row.iw,
+                            ih: row.ih,
+                            at: at.y
+                        });
+                        goneOver.restart();
+                    }
+                    delete was[id];
+                    fresh[id] = true;
+                }
                 rows.move(from, i, 1);
             } else {
                 const image = e.kind === "image";
                 fresh[id] = true;
                 rows.insert(i, {
                     eid: id,
+                    cid: String(e.id),
                     kind: String(e.kind),
                     body: image ? "" : String(e.text),
                     path: image ? String(e.path) : "",
@@ -188,15 +214,21 @@ Panel {
         }
     }
 
-    // Enter: the entry at the top of what is shown (all of them, or what the search found)
-    // is copied, as a click on it does; its text or picture shrinks a little and springs back,
-    // as it does when you click (copied again it is the newest: still at the top)
-    signal pressTop
-    function copyTop() {
-        if (root.shown.length === 0)
-            return;
-        Clipboard.copy(root.shown[0]);
-        pressTop();
+    // Enter: a click on the entry at the top of what is shown (all of them, or what the search
+    // found). Pressed as long as the key is down, copied when it is let go. A held key repeats:
+    // that is still the same press
+    property string enterKey: ""        // the pressed entry's key
+    function pressTop() {
+        if (enterKey === "" && shown.length > 0)
+            enterKey = String(shown[0].key);
+    }
+    function releaseTop() {
+        const key = enterKey;
+        enterKey = "";
+        if (key !== "")
+            Clipboard.copy({
+                key: key
+            });
     }
 
     function endSearch() {
@@ -406,10 +438,26 @@ Panel {
             // note); left empty, it turns back into the button
             onActiveFocusChanged: {
                 Ui.clipboardSearching = activeFocus && root.searchOpen;
+                if (!activeFocus)
+                    root.enterKey = "";     // left with Enter down: not copied
                 if (!activeFocus && text.length === 0)
                     root.searchOpen = false;
             }
-            onAccepted: root.copyTop()        // Enter (either one)
+            // Enter (either one)
+            Keys.onPressed: event => {
+                if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)
+                    return;
+                event.accepted = true;
+                if (!event.isAutoRepeat)
+                    root.pressTop();
+            }
+            Keys.onReleased: event => {
+                if (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter)
+                    return;
+                event.accepted = true;
+                if (!event.isAutoRepeat)
+                    root.releaseTop();
+            }
             Keys.onEscapePressed: {
                 root.endSearch();
                 focus = false;
@@ -491,7 +539,8 @@ Panel {
             delegate: Item {
                 id: entry
                 required property int index
-                required property string eid
+                required property string eid      // its key: stays the same
+                required property string cid      // its id in cliphist
                 required property string kind
                 required property string body
                 required property string path
@@ -499,7 +548,8 @@ Panel {
                 required property real ih
                 // the entry as services/Clipboard.qml has it (to copy or delete it)
                 readonly property var entryData: ({
-                        id: eid,
+                        key: eid,
+                        id: cid,
                         kind: kind,
                         text: body,
                         path: path,
@@ -521,22 +571,13 @@ Panel {
                     slide.start();
                 }
                 // pressed: its text or picture shrinks to 0.98 (short text: more) while the left
-                // button is held and springs back when you let go, as the shell's buttons do; Enter
-                // on the top one: the same, held for a moment. The highlight behind it stays as it is
-                readonly property bool down: (area.pressedButtons & Qt.LeftButton) !== 0 || enterPress.running
-                Connections {
-                    target: root
-                    function onPressTop() {
-                        if (entry.index === 0)
-                            enterPress.restart();
-                    }
-                }
-                Timer {
-                    id: enterPress
-                    interval: Theme.durFast
-                }
+                // button (or Enter, on the top one) is held and springs back when you let go, as the
+                // shell's buttons do. The highlight behind it stays as it is
+                readonly property bool down: (area.pressedButtons & Qt.LeftButton) !== 0 || root.enterKey === eid
 
                 function popIn() {
+                    slide.stop();
+                    shift = 0;
                     look.opacity = 0;
                     look.scale = 0.8;
                     pop.restart();
@@ -735,6 +776,7 @@ Panel {
                 sourceSize.width: Math.ceil(view.picW * 1.5)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                retainWhileLoading: true        // the same picture from a new file: no blink
                 smooth: true
                 mipmap: true
             }

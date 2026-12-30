@@ -27,8 +27,9 @@ import "../components/shapes.js" as Shapes
 //  app's Experimental page) there is no title and no button, only the entries -
 //  and the search field over them while you search (by typing).
 //
-//  Something copied since the panel was last open pops in at the top while the
-//  others slide down. How far the mouse wheel scrolls: Config.scrollStep.
+//  What you copy is put at the top in the background, so it is there already when the
+//  panel opens; copied while it is open, it pops in and the others slide down.
+//  How far the mouse wheel scrolls: Config.scrollStep.
 // ═══════════════════════════════════════════════════════════════════════════
 Panel {
     id: root
@@ -201,6 +202,7 @@ Panel {
         }
     }
 
+    // (also while it is folded: what you copied is at the top already when it opens)
     onShownChanged: syncRows()
     Component.onCompleted: syncRows()
 

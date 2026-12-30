@@ -23,7 +23,7 @@ Singleton {
 
     readonly property string script: Quickshell.shellPath("scripts/clipboard.sh")
 
-    // read the history again (the panel does this every time it opens)
+    // read the history again (when it changes, below; the panel also does it when it opens)
     function refresh() {
         if (lister.running)
             _again = true;
@@ -142,6 +142,24 @@ Singleton {
     Timer {
         id: settle
         interval: 400
+        onTriggered: root.refresh()
+    }
+
+    // Something was copied (cliphist wrote its file): read the history right away, so it is
+    // there already when the panel opens. The file is only watched, never read here (it is big)
+    FileView {
+        path: {
+            const own = Quickshell.env("CLIPHIST_DB_PATH");
+            return own ? own : (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/cliphist/db";
+        }
+        preload: false
+        printErrors: false
+        watchChanges: true
+        onFileChanged: changed.restart()
+    }
+    Timer {
+        id: changed
+        interval: 50                    // one copy is several writes
         onTriggered: root.refresh()
     }
 

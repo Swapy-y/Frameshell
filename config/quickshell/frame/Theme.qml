@@ -130,7 +130,7 @@ Singleton {
     readonly property real wallThumbSmall: 0.875   // the others, this much of it: 194 x 109
     readonly property int wallThumbGap: px(19)
     readonly property int wallThumbRadius: px(12)
-    readonly property int wallSwitchPad: px(12)   // the pictures end this far from the island's sides (like the clipboard's entries)
+    readonly property int wallSwitchPad: px(12)   // at rest the pictures end this far from the island's sides (sliding, they go to its edge)
 
     // The rounded tiles on the black - in the open island, the panels and the pop-ups: one
     // radius for all of them.

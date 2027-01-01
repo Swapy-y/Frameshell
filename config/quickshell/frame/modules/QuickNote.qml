@@ -345,6 +345,26 @@ Panel {
         height: Math.max(0, root.h - root.textTop - root.pad)
         clip: true
 
+        // a long note scrolls right to the tile's edge: cut off at the tile's rounded
+        // corners there (components/ShapeMask.qml), so a code block does not show past them
+        layer.enabled: tileMask.active
+        layer.effect: tileMask.effect
+        ShapeMask {
+            id: tileMask
+            width: card.width
+            height: card.height
+            active: root.visible && flick.contentHeight > flick.height + 0.5
+            path: {
+                const w = card.width;
+                const h = card.height;
+                const r = Math.min(Theme.sideTileRadius, h / 2);
+                const t = Config.removeHeaders ? r : 0;     // (else the title row is above it)
+                const to = (radius, x, y) => (radius > 0 ? " A" + radius + "," + radius + " 0 0 1 " : " L") + x + "," + y;
+                return "M" + t + ",0 L" + (w - t) + ",0" + to(t, w, t) + " L" + w + "," + (h - r) + to(r, w - r, h)
+                     + " L" + r + "," + h + to(r, 0, h - r) + " L0," + t + to(t, t, 0) + " Z";
+            }
+        }
+
         // a click on the tile around the text puts the cursor in the row beside it:
         // left of a row → its start, right of it → its end, above the text → the
         // first visible row; under the last row → the end of the note. Dragging from
@@ -361,8 +381,9 @@ Panel {
                 if (p.y >= root.textH)
                     return null;
                 // keep to the rows on screen (the note may be scrolled)
-                const top = Math.max(0, flick.contentY + 1);
-                const bottom = Math.max(top, Math.min(root.textH, flick.contentY + flick.height) - 1);
+                const scrolled = flick.contentY - root.textPadY;
+                const top = Math.max(0, scrolled + 1);
+                const bottom = Math.max(top, Math.min(root.textH, scrolled + flick.height) - 1);
                 const x = Shapes.clamp(p.x, 0, on.width);
                 const y = Shapes.clamp(p.y, top, bottom);
                 return on.positionAt(x, y);
@@ -397,23 +418,26 @@ Panel {
 
         Flickable {
             id: flick
+            // as the clipboard's list: from the line to the end of the tile. The air above and
+            // under the text (textPadY) scrolls with it
             x: root.textPadX
-            y: root.textPadY
             width: card.width - 2 * root.textPadX
-            height: root.contentH - root.textTop - root.pad - 2 * root.textPadY
+            height: root.contentH - root.textTop - root.pad
             contentWidth: width
-            contentHeight: root.textH
+            contentHeight: root.textH + 2 * root.textPadY
             // (formatted it can be less: not past its end)
             onContentHeightChanged: contentY = Shapes.clamp(contentY, 0, Math.max(0, contentHeight - height))
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             interactive: false          // scrolled by WheelScroll (below) and by the text cursor
 
+            // (r: in the text; with textPadY of air above and under it)
             function ensureVisible(r) {
+                const end = r.y + r.height + 2 * root.textPadY;
                 if (contentY >= r.y)
                     contentY = r.y;
-                else if (contentY + height <= r.y + r.height)
-                    contentY = r.y + r.height - height;
+                else if (contentY + height <= end)
+                    contentY = end - height;
             }
 
             // the selection's mark on line breaks
@@ -423,7 +447,7 @@ Panel {
                 Rectangle {
                     required property var modelData
                     x: modelData.x
-                    y: modelData.y
+                    y: root.textPadY + modelData.y
                     width: spaceMetrics.advanceWidth
                     height: modelData.height
                     color: edit.selectionColor
@@ -432,6 +456,7 @@ Panel {
 
             TextEdit {
                 id: edit
+                y: root.textPadY
                 width: flick.width
                 opacity: root.editing ? 1 : 0       // (else `view` is what you see)
                 color: Config.text
@@ -495,6 +520,7 @@ Panel {
             // the note formatted, while you don't write in it: its parts (`shown`) one under the other
             Item {
                 id: view
+                y: root.textPadY
                 width: flick.width
                 height: startOf(root.shown.length) - gap
                 visible: !root.editing
@@ -722,6 +748,7 @@ Panel {
             }
 
             Txt {
+                y: root.textPadY
                 visible: edit.text.length === 0 && !edit.activeFocus
                 text: "Click to write a note…"
                 color: Config.frameColors.textTertiary

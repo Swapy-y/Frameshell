@@ -1341,7 +1341,7 @@ Item {
         id: stripMask
         width: wallStrip.width
         height: wallStrip.height
-        active: root.moving && wallStrip.visible
+        active: wallStrip.visible && (root.moving || wallStrip.moving)
         path: flap.pathData
         originX: root.x + wallStrip.x
         originY: root.y
@@ -1349,9 +1349,9 @@ Item {
 
     Item {
         id: wallStrip
-        // the pictures end a little inside the island's sides
-        x: Theme.wallSwitchPad
-        width: root.width - 2 * Theme.wallSwitchPad
+        // At rest the pictures end a little inside the island's sides (Theme.wallSwitchPad);
+        // sliding they go right to its edge (cut off at its rounded shape: stripMask)
+        width: root.width
         height: root.height
         clip: true
         // Opens like the island on hover: the size on the same curve (PanelAnim on

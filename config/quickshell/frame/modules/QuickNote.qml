@@ -25,6 +25,8 @@ import "../components/shapes.js" as Shapes
 //  It is shown formatted, like a .md file (render() below):
 //    "[ ]" / "[x]"  a checkbox, a click ticks it (without writing in the note)
 //    "- " at the start of a line  a bullet point      "->" or "-->"  an arrow
+//    "```" before and after       a code block, in JetBrains Mono as it is typed, with a
+//                                 button (top right) that copies it ("```bash": a language is not shown or copied)
 //  Click into it to write and it is the plain text you typed. That is what is saved, too.
 // ═══════════════════════════════════════════════════════════════════════════
 Panel {
@@ -64,7 +66,7 @@ Panel {
     readonly property real textPadX: Theme.px(12)
     readonly property real textPadY: Theme.px(11)
 
-    readonly property real textH: editing ? edit.contentHeight : view.contentHeight
+    readonly property real textH: editing ? edit.contentHeight : view.height
 
     contentW: Theme.noteW
     contentH: Shapes.clamp(textTop + 2 * textPadY + textH + pad, minHeight, maxHeight)
@@ -134,16 +136,49 @@ Panel {
     // little wider: the text after it would move when you tick it). The box itself is drawn.
     readonly property string boxSign: "☐"
 
-    // the note as it is shown while you don't write in it:
-    //   text   what `view` shows
-    //   raw    for each of its characters where that is in the note (and the note's end)
-    //   boxes  the checkboxes: at (in `text`), raw + length (in the note), done
+    // the note as it is shown while you don't write in it, from top to bottom:
+    //   { code: false, text, raw, boxes }   text
+    //       text   what is shown
+    //       raw    for each of its characters where that is in the note (and its end)
+    //       boxes  the checkboxes: at (in `text`), raw + length (in the note), done
+    //   { code: true, text, at }            a code block; at: where its text is in the note
     // (kept up while you write, too: the height is right the moment you stop)
-    readonly property var shown: render(note)
+    readonly property var shown: split(note)
     property string note: ""            // edit.text, but not halfway through a tick
     property bool ticking: false
 
-    function render(note) {
+    function split(note) {
+        const parts = [];
+        let from = 0;                           // the first row that is in no part yet
+        const fence = /(^|\n)([ \t]*```)([\s\S]*?)```[ \t]*(?=\n|$)/g;
+        for (let m = fence.exec(note); m; m = fence.exec(note)) {
+            const start = m.index + m[1].length;
+            let at = start + m[2].length;
+            let code = m[3];
+            const first = code.match(/^[ \t]*([\w+#.-]*)[ \t]*\n/);      // the rest of the row with the ```: a language
+            if (first && (first[1] === "" || code.substring(first[0].length).trim() !== "")) {
+                at += first[0].length;
+                code = code.substring(first[0].length);
+            } else {
+                const spaces = code.match(/^[ \t]*/)[0].length;     // it starts in that row already
+                at += spaces;
+                code = code.substring(spaces).replace(/\s+$/, "");
+            }
+            code = code.replace(/\n[ \t]*$/, "");
+            if (code.trim() === "")
+                continue;                       // nothing in it (yet)
+            if (start > from)
+                parts.push(render(note.substring(from, start - 1), from));
+            parts.push({ code: true, text: code, at: at });
+            from = m.index + m[0].length + 1;
+        }
+        if (parts.length === 0 || from < note.length)
+            parts.push(render(note.substring(from), from));
+        return parts;
+    }
+
+    // `note`: rows of the note, `from`: where they are in it
+    function render(note, from) {
         let text = "";
         const raw = [];
         const boxes = [];
@@ -156,9 +191,9 @@ Panel {
             raw.push(from);
             text += what;
         };
-        let start = 0;
+        let start = from;
         for (const line of note.split("\n")) {
-            if (start > 0)
+            if (start > from)
                 put("\n", start - 1);
             let i = 0;
             const item = line.match(/^(\s*)- (?=(\[[ xX]\])?)/);
@@ -189,8 +224,8 @@ Panel {
             put(line.substring(i), start + i);
             start += line.length + 1;
         }
-        raw.push(note.length);
-        return { text: text, raw: raw, boxes: boxes };
+        raw.push(from + note.length);
+        return { code: false, text: text, raw: raw, boxes: boxes };
     }
 
     // tick a checkbox, or clear it. In between the note has no checkbox there: shown, the box
@@ -212,13 +247,10 @@ Panel {
             Notes.edit(note);
     }
 
-    // where the checkboxes are
-    readonly property var boxes: {
-        const laidOut = [view.text, view.width, view.contentWidth, view.contentHeight, view.font];     // (again when these change)
-        return view.text === shown.text ? shown.boxes.map(b => {
-            const r = view.positionToRectangle(b.at);
-            return { box: b, done: b.done, x: r.x, y: r.y, height: r.height };
-        }) : [];
+    // a code block on the clipboard (as plain text: wl-copy would take some code for a file type
+    // of its own, which a text field does not paste)
+    function copyCode(code) {
+        Quickshell.execDetached(["wl-copy", "--type", "text/plain", "--", code]);
     }
 
     TextMetrics {
@@ -326,15 +358,14 @@ Panel {
             function textPos(mx, my) {
                 const on = root.editing ? edit : view;
                 const p = mapToItem(on, mx, my);
-                if (p.y >= on.contentHeight)
+                if (p.y >= root.textH)
                     return null;
                 // keep to the rows on screen (the note may be scrolled)
                 const top = Math.max(0, flick.contentY + 1);
-                const bottom = Math.max(top, Math.min(on.contentHeight, flick.contentY + flick.height) - 1);
+                const bottom = Math.max(top, Math.min(root.textH, flick.contentY + flick.height) - 1);
                 const x = Shapes.clamp(p.x, 0, on.width);
                 const y = Shapes.clamp(p.y, top, bottom);
-                const pos = on.positionAt(x, y);
-                return root.editing ? pos : root.shown.raw[pos];
+                return on.positionAt(x, y);
             }
 
             // write from there on
@@ -443,22 +474,8 @@ Panel {
                 }
             }
 
-            // the note formatted, while you don't write in it
-            TextEdit {
-                id: view
-                width: flick.width
-                visible: !root.editing
-                enabled: false
-                readOnly: true
-                text: root.shown.text
-                color: edit.color
-                font: edit.font
-                renderType: edit.renderType
-                wrapMode: edit.wrapMode
-                textFormat: TextEdit.PlainText
-            }
-
-            // a click into it: write there (and drag to select, like in the text)
+            // a click into the formatted note (below): write there (and drag to select, like in
+            // the text). Under it: its checkboxes and buttons come first
             MouseArea {
                 id: viewMouse
                 anchors.fill: view
@@ -475,64 +492,231 @@ Panel {
                 }
             }
 
-            // the checkboxes, drawn over their characters (those come from another font on
-            // every system)
-            Repeater {
-                model: root.editing ? 0 : root.boxes.length
+            // the note formatted, while you don't write in it: its parts (`shown`) one under the other
+            Item {
+                id: view
+                width: flick.width
+                height: startOf(root.shown.length) - gap
+                visible: !root.editing
 
-                Rectangle {
-                    id: box
-                    required property int index
-                    readonly property var info: root.boxes[index] ?? ({ box: null, done: false, x: 0, y: 0, height: 0 })
+                readonly property real gap: Theme.px(8)         // above and below a code block
+                // how high each part is (they say so themselves), and where one starts
+                property var heights: []
+                function setHeight(index, h) {
+                    if (heights[index] === h)
+                        return;
+                    const all = heights.slice();
+                    all[index] = h;
+                    heights = all;
+                }
+                function startOf(index) {
+                    let y = 0;
+                    for (let i = 0; i < index; i++)
+                        y += (heights[i] ?? 0) + gap;
+                    return y;
+                }
 
-                    x: info.x
-                    y: info.y
-                    width: Math.ceil(boxMetrics.advanceWidth)
-                    height: info.height
-                    color: Config.frameColors.fieldBackground
+                // the place in the note for a point
+                function positionAt(px, py) {
+                    let i = root.shown.length - 1;
+                    while (i > 0 && py < startOf(i))
+                        i--;
+                    return parts.itemAt(i).positionAt(px, py - startOf(i));
+                }
 
-                    Rectangle {
-                        id: square
-                        anchors.centerIn: parent
-                        width: Theme.px(14)
-                        height: width
-                        radius: Theme.px(4)
-                        antialiasing: true
-                        color: box.info.done ? Config.text : "transparent"
-                        border.width: box.info.done ? 0 : Math.max(1, Theme.px(1.5))
-                        border.color: Config.text
+                Repeater {
+                    id: parts
+                    model: root.shown.length
 
-                        Shape {
-                            anchors.fill: parent
-                            visible: box.info.done
-                            preferredRendererType: Shape.CurveRenderer
+                    Item {
+                        id: part
+                        required property int index
+                        readonly property var info: root.shown[index] ?? ({ code: false, text: "", raw: [0], boxes: [] })
 
-                            ShapePath {
-                                strokeColor: Config.frameColors.fieldBackground
-                                strokeWidth: Math.max(1, Theme.px(1.8))
-                                fillColor: "transparent"
-                                capStyle: ShapePath.RoundCap
-                                joinStyle: ShapePath.RoundJoin
-                                startX: square.width * 0.26
-                                startY: square.height * 0.52
-                                PathLine {
-                                    x: square.width * 0.44
-                                    y: square.height * 0.70
+                        y: view.startOf(index)
+                        width: view.width
+                        height: info.code ? block.height : words.contentHeight
+                        onHeightChanged: view.setHeight(index, height)
+                        Component.onCompleted: view.setHeight(index, height)
+
+                        function positionAt(px, py) {
+                            if (!info.code)
+                                return info.raw[words.positionAt(px, py)];
+                            const p = mapToItem(firstRow, px, py);
+                            if (p.y < firstRow.height || !block.more)
+                                return info.at + Math.min(block.rowEnd, firstRow.positionAt(p.x, Shapes.clamp(p.y, 0, firstRow.height - 1)));
+                            return info.at + block.otherStart + otherRows.positionAt(p.x, p.y - firstRow.height);
+                        }
+
+                        // ── text ──
+                        TextEdit {
+                            id: words
+                            width: parent.width
+                            visible: !part.info.code
+                            enabled: false
+                            readOnly: true
+                            text: part.info.code ? "" : part.info.text
+                            color: edit.color
+                            font: edit.font
+                            renderType: edit.renderType
+                            wrapMode: edit.wrapMode
+                            textFormat: TextEdit.PlainText
+                        }
+
+                        // where the checkboxes are
+                        readonly property var boxes: {
+                            const laidOut = [words.width, words.contentWidth, words.contentHeight, words.font];     // (again when these change)
+                            return !info.code && words.text === info.text ? info.boxes.map(b => {
+                                const r = words.positionToRectangle(b.at);
+                                return { box: b, done: b.done, x: r.x, y: r.y, height: r.height };
+                            }) : [];
+                        }
+
+                        // the checkboxes, drawn over their characters (those come from another font on
+                        // every system)
+                        Repeater {
+                            model: root.editing ? 0 : part.boxes.length
+
+                            Rectangle {
+                                id: box
+                                required property int index
+                                readonly property var info: part.boxes[index] ?? ({ box: null, done: false, x: 0, y: 0, height: 0 })
+
+                                x: info.x
+                                y: info.y
+                                width: Math.ceil(boxMetrics.advanceWidth)
+                                height: info.height
+                                color: Config.frameColors.fieldBackground
+
+                                Rectangle {
+                                    id: square
+                                    anchors.centerIn: parent
+                                    width: Theme.px(14)
+                                    height: width
+                                    radius: Theme.px(4)
+                                    antialiasing: true
+                                    color: box.info.done ? Config.text : "transparent"
+                                    border.width: box.info.done ? 0 : Math.max(1, Theme.px(1.5))
+                                    border.color: Config.text
+
+                                    Shape {
+                                        anchors.fill: parent
+                                        visible: box.info.done
+                                        preferredRendererType: Shape.CurveRenderer
+
+                                        ShapePath {
+                                            strokeColor: Config.frameColors.fieldBackground
+                                            strokeWidth: Math.max(1, Theme.px(1.8))
+                                            fillColor: "transparent"
+                                            capStyle: ShapePath.RoundCap
+                                            joinStyle: ShapePath.RoundJoin
+                                            startX: square.width * 0.26
+                                            startY: square.height * 0.52
+                                            PathLine {
+                                                x: square.width * 0.44
+                                                y: square.height * 0.70
+                                            }
+                                            PathLine {
+                                                x: square.width * 0.75
+                                                y: square.height * 0.33
+                                            }
+                                        }
+                                    }
                                 }
-                                PathLine {
-                                    x: square.width * 0.75
-                                    y: square.height * 0.33
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: -Theme.px(3)
+                                    anchors.rightMargin: -Theme.px(3)
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Qt.callLater(root.tick, box.info.box)       // (after the click: the boxes are made anew)
                                 }
                             }
                         }
-                    }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.leftMargin: -Theme.px(3)
-                        anchors.rightMargin: -Theme.px(3)
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Qt.callLater(root.tick, box.info.box)       // (after the click: the boxes are made anew)
+                        // ── a code block ──
+                        // its first row ends before the button, the others have the whole width
+                        Rectangle {
+                            id: block
+                            readonly property real pad: Theme.px(10)
+                            readonly property string source: part.info.code ? part.info.text : ""
+                            readonly property string line: source.split("\n")[0]
+                            // where the first row ends in `source`: with its line, or where that wraps
+                            readonly property int rowEnd: {
+                                const laidOut = [firstRow.text, firstRow.width, firstRow.contentWidth, firstRow.contentHeight, firstRow.font];     // (again when these change)
+                                let low = 0;
+                                let high = line.length;
+                                if (firstRow.lineCount < 2)
+                                    return high;
+                                while (low < high) {
+                                    const i = Math.floor((low + high) / 2);
+                                    if (firstRow.positionToRectangle(i).y > 0)
+                                        high = i;
+                                    else
+                                        low = i + 1;
+                                }
+                                return low;
+                            }
+                            readonly property int otherStart: rowEnd < line.length ? rowEnd : line.length + 1
+                            readonly property bool more: rowEnd < source.length
+
+                            visible: part.info.code
+                            width: parent.width
+                            height: 2 * pad + firstRow.height + (more ? otherRows.contentHeight : 0)
+                            radius: Theme.px(10)
+                            color: Config.frameColors.tileField
+                            antialiasing: true
+
+                            TextEdit {
+                                id: firstRow
+                                x: block.pad
+                                y: block.pad
+                                width: copyButton.x - x
+                                height: lineCount > 1 ? positionToRectangle(block.rowEnd).y : contentHeight
+                                clip: true              // (the rest of a line that wraps: in `otherRows`)
+                                enabled: false
+                                readOnly: true
+                                text: block.line
+                                color: Config.text
+                                font.family: Theme.fontMono
+                                font.pixelSize: Theme.px(14)
+                                font.features: ({ "calt": 0 })      // as it is typed: no "->" drawn as an arrow
+                                renderType: edit.renderType
+                                wrapMode: TextEdit.Wrap
+                                textFormat: TextEdit.PlainText
+                            }
+
+                            TextEdit {
+                                id: otherRows
+                                x: block.pad
+                                y: firstRow.y + firstRow.height
+                                width: block.width - 2 * block.pad
+                                visible: block.more
+                                enabled: false
+                                readOnly: true
+                                text: block.source.substring(block.otherStart)
+                                color: firstRow.color
+                                font: firstRow.font
+                                renderType: firstRow.renderType
+                                wrapMode: firstRow.wrapMode
+                                textFormat: TextEdit.PlainText
+                            }
+
+                            // at the end of the first row: copies the block
+                            RingButton {
+                                id: copyButton
+                                x: block.width - width - Theme.px(6)
+                                y: block.pad + Math.round((firstRow.height - height) / 2)
+                                width: Theme.px(25)
+                                icon: "copy"
+                                iconSize: Theme.px(15)      // (13 px of it drawn: the same air above and below in a block of one row)
+                                outline: false
+                                offColor: block.color        // just the icon
+                                hoverColor: offColor
+                                iconColor: Config.text
+                                onClicked: root.copyCode(part.info.text)
+                            }
+                        }
                     }
                 }
             }

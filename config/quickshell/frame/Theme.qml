@@ -183,6 +183,8 @@ Singleton {
     }
     readonly property string font: firstFont(["SF Pro Text", "SF Pro", "SF Pro Display"], "Inter")
     readonly property string fontDisplay: firstFont(["SF Pro Display", "SF Pro", "SF Pro Text"], "Inter Display")
+    // code (the quick note's code blocks): JetBrains Mono, as in the terminal
+    readonly property string fontMono: firstFont(["JetBrains Mono", "JetBrainsMono Nerd Font", "JetBrainsMono NF"], "monospace")
     readonly property int fsClock: px(18)
     readonly property int fsBody: px(16)
     readonly property int fsSmall: px(13)

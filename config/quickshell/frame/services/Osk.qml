@@ -17,7 +17,7 @@ import "../components/osk.js" as Layout
 //  screen (their power menu, "Keyboard"), and stays on after you log in with it:
 //    the lock screen   calls `qs -c frame ipc call keyboard open` as it unlocks
 //                      (modules/Lock.qml)
-//    the login screen  (SDDM, extras/pixie-sddm) writes the time and your name to
+//    the login screen  (SDDM, extras/frameshell-sddm) writes the time and your name to
 //                      /tmp/frameshell-osk-login as it logs you in; read once when
 //                      the shell starts (`fromLogin` below)
 //  The key left of the arrows hides it.
@@ -214,7 +214,7 @@ Singleton {
     }
 
     // ── logged in on the login screen with the keyboard on ───────────────
-    // SDDM's greeter (extras/pixie-sddm/Main.qml) writes "<time in ms> <user>" to
+    // SDDM's greeter (extras/frameshell-sddm/Main.qml) writes "<time in ms> <user>" to
     // /tmp/frameshell-osk-login as it logs you in with its keyboard on (an empty file
     // without). The shell opens its own when that is yours and under 2 minutes old, once:
     // the time it used goes to $XDG_RUNTIME_DIR, so a restart of the shell does not open

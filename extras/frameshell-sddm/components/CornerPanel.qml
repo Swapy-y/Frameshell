@@ -128,8 +128,21 @@ Item {
             id: menuHover
         }
 
+        // while it grows or shrinks: cut off at its rounded shape
+        ShapeMask {
+            id: menuMask
+            width: menuBody.width
+            height: menuBody.height
+            active: panel.pm > 0.001 && panel.pm !== 1
+            path: panel.shapeFor(panel.mw, panel.mh)
+            originX: panel.rightCorner ? panel.width - panel.fullW : 0
+            originY: panel.height - panel.fullH
+        }
+
         Item {
             id: menuBody
+            layer.enabled: menuMask.active
+            layer.effect: menuMask.effect
             width: panel.fullW
             height: panel.fullH
             x: panel.rightCorner ? parent.width - width : 0
@@ -157,8 +170,20 @@ Item {
             height: panel.bh
             clip: true
 
+            ShapeMask {
+                id: blockMask
+                width: blockBody.width
+                height: blockBody.height
+                active: panel.pb > 0.001 && panel.pb !== 1
+                path: panel.shapeFor(panel.bw, panel.bh)
+                originX: panel.rightCorner ? panel.width - panel.blockW : 0
+                originY: panel.height - panel.blockH
+            }
+
             Item {
                 id: blockBody
+                layer.enabled: blockMask.active
+                layer.effect: blockMask.effect
                 width: panel.blockW
                 height: panel.blockH
                 x: panel.rightCorner ? parent.width - width : 0

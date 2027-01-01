@@ -10,8 +10,8 @@
 #    profile.sh picture PNG JPG [THEME]   PNG becomes your picture: ~/.face (and
 #                                         ~/.face.icon, if you have that file), what
 #                                         the lock screen shows; JPG the login
-#                                         screen's, THEME/assets/avatar.jpg (Pixie,
-#                                         /usr/share/sddm/themes/pixie) - install.sh
+#                                         screen's, THEME/assets/avatar.jpg (in
+#                                         /usr/share/sddm/themes/frameshell) - install.sh
 #                                         makes that file yours, so no password is
 #                                         needed; prints "login" when it was replaced
 #    profile.sh reset [THEME]             no picture any more: ~/.face and ~/.face.icon
@@ -39,7 +39,7 @@ pick)
 picture)
     png="${2:-}"
     jpg="${3:-}"
-    theme="${4:-/usr/share/sddm/themes/pixie}"
+    theme="${4:-/usr/share/sddm/themes/frameshell}"
     [[ -s $png ]] || exit 1
     # under another name first, so nothing reads half a picture
     cp -f "$png" "$HOME/.face.part" && chmod 644 "$HOME/.face.part" && mv -f "$HOME/.face.part" "$HOME/.face" || exit 1
@@ -56,7 +56,7 @@ picture)
     exit 0
     ;;
 reset)
-    theme="${2:-/usr/share/sddm/themes/pixie}"
+    theme="${2:-/usr/share/sddm/themes/frameshell}"
     for f in "$HOME/.face" "$HOME/.face.icon"; do
         if [[ -L $f ]]; then
             rm -f "$f"

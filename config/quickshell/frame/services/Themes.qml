@@ -97,7 +97,7 @@ Singleton {
     }
 
     // ── the login screen ──────────────────────────────────────────────────
-    // SDDM's Pixie theme (Config.lockTheme) reads theme.conf and, over it,
+    // SDDM's Frameshell theme (Config.lockTheme) reads theme.conf and, over it,
     // theme.conf.user. install.sh makes that file yours; the shell writes the login
     // colours into it (loginCard ... in Config.qml) and the colour theme's tiles and
     // buttons (Config.frameColors), and the lock screen reads the same two files (modules/Lock.qml).
@@ -118,7 +118,7 @@ Singleton {
 
     function writeLogin() {
         if (!loginConfFound)
-            return;                     // no Pixie, or install.sh did not make the file
+            return;                     // no login theme, or install.sh did not make the file
         // #rrggbb (a colour's own text can be #aarrggbb or a name)
         const hex = c => {
             const q = Qt.lighter(c, 1);

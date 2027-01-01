@@ -55,7 +55,7 @@ local screenshot      = hl.dsp.event("frameshell-screenshot area")
 local screenshot_full = hl.dsp.event("frameshell-screenshot screen")
 -- the shell's emoji picker (modules/EmojiPicker.qml)
 local emoji_toggle    = hl.dsp.event("frameshell-emoji toggle")
--- the lock screen: the Pixie login screen, drawn by Quickshell (hyprlock if that ever fails)
+-- the lock screen: the login screen, drawn by Quickshell (hyprlock if that ever fails)
 local lockscreen  = 'bash "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/frame/scripts/lock.sh"'
 -- log out: the shell asks "Log out?" first, then closes every app and the login screen comes back
 -- (scripts/power.sh; run directly when the shell is not running)

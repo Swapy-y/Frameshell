@@ -19,7 +19,7 @@ ShellRoot {
     settings.watchFiles: false      // never reload while the screen is locked
 
     // the shell's font (Inter, when SF Pro isn't installed: Theme.font), used when
-    // the Pixie theme (and its font) is missing
+    // the login theme (and its font) is missing
     FontLoader {
         source: Qt.resolvedUrl("assets/fonts/Inter-Regular.otf")
     }

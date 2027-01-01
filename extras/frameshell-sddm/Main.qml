@@ -1,5 +1,5 @@
 /**
- * Pixie SDDM, reworked by frameshell into a calm, Apple-style login screen.
+ * The Frameshell login screen (SDDM): calm, Apple-style. Built on
  * Pixie: a minimal SDDM theme by xCaptaiN09 (MIT),
  * https://github.com/xCaptaiN09/pixie-sddm - see SOURCE.txt for what changed.
  *
@@ -195,7 +195,7 @@ Rectangle {
             sess = 0;
         failed = false;
         isLoggingIn = true;
-        console.log("Pixie SDDM: logging in [" + user + "], session " + sess);
+        console.log("Frameshell SDDM: logging in [" + user + "], session " + sess);
         tellSession(user.trim());
         sddm.login(user.trim(), passwordField.text, sess);
         loginTimeout.start();
@@ -218,7 +218,7 @@ Rectangle {
             xhr.open("PUT", "file:///tmp/frameshell-osk-login");
             xhr.send(oskOpen ? (Date.now() + " " + user) : "");
         } catch (e) {
-            console.log("Pixie SDDM: could not tell the session about the keyboard: " + e);
+            console.log("Frameshell SDDM: could not tell the session about the keyboard: " + e);
         }
     }
 
@@ -1130,8 +1130,20 @@ Rectangle {
             opacity: Shapes.clamp((askCard.p - 0.3) / 0.5, 0, 1)
             visible: opacity > 0.01
 
+            // while it grows or shrinks: cut off at the sheet's rounded shape
+            ShapeMask {
+                id: askMask
+                width: askBox.width
+                height: askBox.height
+                active: askCard.shown && askCard.p !== 1
+                path: askCard.sheetPath
+                originX: Math.round((askCard.width - askCard.openW) / 2)
+            }
+
             Item {
                 id: askBox
+                layer.enabled: askMask.active
+                layer.effect: askMask.effect
                 // the tile's 12 (10 above it), and 14 to what is on it
                 readonly property int pad: 26
                 readonly property int padTop: 24

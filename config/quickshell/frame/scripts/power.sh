@@ -75,7 +75,7 @@ reboot)
     systemctl reboot
     ;;
 lock)
-    # the Pixie lock screen (lock.sh; hyprlock if it fails), detached from the shell
+    # the lock screen (lock.sh; hyprlock if it fails), detached from the shell
     exec setsid -f bash "$(dirname "$(readlink -f "$0")")/lock.sh" </dev/null >/dev/null 2>&1
     ;;
 logout)

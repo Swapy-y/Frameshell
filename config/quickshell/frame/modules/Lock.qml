@@ -6,7 +6,7 @@ import Quickshell.Services.Pam
 import qs
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  Lock.qml - the lock screen. It is the login screen (SDDM theme "pixie",
+//  Lock.qml - the lock screen. It is the login screen (SDDM theme "frameshell",
 //  installed by install.sh) drawn by Quickshell: same wallpaper, colours,
 //  fonts, clock, picture, name and password field, so locking and logging in
 //  look the same. LockView.qml draws it, this file has the logic.
@@ -31,7 +31,7 @@ import qs
 Scope {
     id: root
 
-    // ── the Pixie theme: theme.conf and theme.conf.user ([General] section) ──
+    // ── the login theme: theme.conf and theme.conf.user ([General] section) ──
     readonly property string themeDir: Config.lockTheme
     property var themeBase: ({})            // theme.conf
     property var themeUser: ({})            // theme.conf.user: its keys win, like in SDDM

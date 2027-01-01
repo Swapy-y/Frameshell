@@ -5,7 +5,7 @@
 //  rows. The shell's keyboard (services/Osk.qml, modules/OnScreenKeyboard.qml)
 //  and the lock screen's (modules/LockView.qml) both use it, drawn by
 //  components/OskKeys.qml; the login screen has a copy
-//  (extras/pixie-sddm/components/osk.js - keep the two the same).
+//  (extras/frameshell-sddm/components/osk.js - keep the two the same).
 //
 //  Esc is in the top-left corner (where ` ~ used to be); the bottom row starts
 //  Ctrl, Super, Alt.

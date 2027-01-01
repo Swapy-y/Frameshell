@@ -25,7 +25,7 @@ https://github.com/user-attachments/assets/de65be1d-8232-40c6-9a1c-8572e26328a8
 - **Picture in picture** (`SUPER+Pause`) — any window becomes a small 16:9 one in the corner that stays on top on every workspace, even over fullscreen
 - **Settings app** — blur, Bubble mode (windows like glass bubbles, needs Hyprland 0.57 or newer), gaps, borders, corner rounding, dock / island auto-hide, up to 10 workspaces, pinned apps, Wi-Fi, Bluetooth, audio devices, mouse and keyboard, keybind list, and **presets** that save your whole look under a name
 - **Screenshot tool** with area selection and drawing (pencil, arrow, rectangle, text)
-- **Lock screen, login screen (SDDM Pixie) and boot splash (Plymouth)** in the same style
+- **Lock screen, login screen (SDDM) and boot splash (Plymouth)** in the same style
 - Notification daemon, polkit agent and on-screen keyboard built into the shell
 
 ## Tested on

@@ -9,7 +9,7 @@
 #   ./install.sh --no-packages   only copy the config files (no pacman / AUR / NVIDIA / i2c / Bluetooth / login / boot)
 #   ./install.sh --no-nvidia     skip the NVIDIA checks
 #   ./install.sh --no-icons      don't offer to download the YAMIS icon pack
-#   ./install.sh --no-login      leave the login screen alone (no SDDM / Pixie)
+#   ./install.sh --no-login      leave the login screen alone (no SDDM)
 #   ./install.sh --no-boot       leave the boot screen alone (no Plymouth theme)
 #   ./install.sh --no-speech     don't download the speech model (speech to text, SUPER+Backspace)
 #   ./install.sh --dry-run       print what would be done, change nothing
@@ -1177,11 +1177,12 @@ default_file_manager() {
     fi
 }
 
-# ── 6. login screen: SDDM with the Pixie theme ───────────────────────────────
-# Pixie (github.com/xCaptaiN09/pixie-sddm, MIT, by xCaptaiN09) is bundled in
-# extras/pixie-sddm. The lock screen of the shell reads the same theme folder,
-# so the login screen and the lock screen look the same.
-PIXIE_DIR=/usr/share/sddm/themes/pixie
+# ── 6. login screen: SDDM with the Frameshell theme ──────────────────────────
+# extras/frameshell-sddm, built on Pixie (github.com/xCaptaiN09/pixie-sddm, MIT, by
+# xCaptaiN09). The lock screen of the shell reads the same theme folder, so the login
+# screen and the lock screen look the same.
+LOGIN_DIR=/usr/share/sddm/themes/frameshell
+OLD_LOGIN_DIR=/usr/share/sddm/themes/pixie        # its name before
 SDDM_CONF=/etc/sddm.conf.d/zz-frameshell.conf     # "zz": read last, so it wins over other files there
 
 # height in pixels of the first connected screen (its preferred mode), e.g. 2160
@@ -1200,7 +1201,7 @@ screen_height() {
 
 # theme.conf files shipped before (Pixie's original): replaced by the new one,
 # any other existing theme.conf has your edits and is kept
-OLD_THEME_CONFS=(28e2c74628baf35b6def6c6fd5f3278442fa4a1f9ca6dae5c5170322170ccb0a b7ffa5aa92e019cf11c210b767147d78a5abc48ad1c6e047883beaaa50854d97 4768dcbd3738c74973522f2aeb7df5cdf6978ead057aa633ea38dd4d8589c763 69d5154c7b8e141df200730439b72dee70fece25ff96faaebd37c164abd95d79 54caa0a9a5d26609b451b3f18a89485f67d0e6176330628d41736c5f078793e2 187c85355b3c659eb6b799f09d234dafda3e636f0cf953ee2fa644c95f24e3dd bd1f987d9fb1d9772600d55a33336b3124fb299ccaf1648cdd0b68154fe55441 8228161046c9dc750ba7a33d4c177880650b09ee571fa857e74270d6a7d38905 5005b11a23743bb178076ba04e617a5ad8560ec0a6bee8d4fa468c0b6ec5d26d 97f9205de5710814607e79aeab7bd000c8c349c331dd4cb2d147e787502fd9b2)
+OLD_THEME_CONFS=(28e2c74628baf35b6def6c6fd5f3278442fa4a1f9ca6dae5c5170322170ccb0a b7ffa5aa92e019cf11c210b767147d78a5abc48ad1c6e047883beaaa50854d97 4768dcbd3738c74973522f2aeb7df5cdf6978ead057aa633ea38dd4d8589c763 69d5154c7b8e141df200730439b72dee70fece25ff96faaebd37c164abd95d79 54caa0a9a5d26609b451b3f18a89485f67d0e6176330628d41736c5f078793e2 187c85355b3c659eb6b799f09d234dafda3e636f0cf953ee2fa644c95f24e3dd bd1f987d9fb1d9772600d55a33336b3124fb299ccaf1648cdd0b68154fe55441 8228161046c9dc750ba7a33d4c177880650b09ee571fa857e74270d6a7d38905 5005b11a23743bb178076ba04e617a5ad8560ec0a6bee8d4fa468c0b6ec5d26d 97f9205de5710814607e79aeab7bd000c8c349c331dd4cb2d147e787502fd9b2 4e98c944425e477546791a4c851890944bc667a4a55cdcc1acc53a150a0bb851)
 
 # copy a bundled theme folder to a system folder
 install_theme_dir() { # install_theme_dir <source folder> <destination folder>
@@ -1220,6 +1221,31 @@ install_theme_dir() { # install_theme_dir <source folder> <destination folder>
         fi
         run "${SUDO[@]}" install -Dm644 "$f" "$dst/$rel" || return 1
     done < <(find "$src" -type f ! -name SOURCE.txt -print0)
+}
+
+# The theme was called "pixie" before. Is the folder of that name ours (and not the original
+# Pixie, which you may have installed yourself)?
+old_login_theme() {
+    [[ -d $OLD_LOGIN_DIR && ! -L $OLD_LOGIN_DIR ]] && grep -qs frameshell "$OLD_LOGIN_DIR/theme.conf" "$OLD_LOGIN_DIR/Main.qml"
+}
+
+# ... then it gets the new name, with your wallpaper, picture, colours and theme.conf in it
+move_old_login_theme() {
+    old_login_theme || return 0
+    if [[ -e $LOGIN_DIR ]]; then
+        note "$OLD_LOGIN_DIR (the theme's old name) is no longer used. To remove it: sudo rm -r $OLD_LOGIN_DIR"
+    elif run "${SUDO[@]}" mv "$OLD_LOGIN_DIR" "$LOGIN_DIR"; then
+        note "The login theme is now called \"frameshell\": moved $OLD_LOGIN_DIR to $LOGIN_DIR."
+    else
+        warn "Could not move $OLD_LOGIN_DIR to $LOGIN_DIR: the new theme starts with the default picture and colours."
+    fi
+}
+
+# the login screen is left alone, but the shell now looks for the theme under its new name
+old_login_theme_left() {
+    if old_login_theme && [[ ! -e $LOGIN_DIR ]]; then
+        warn "The login theme is now called \"frameshell\", yours is still $OLD_LOGIN_DIR: the login screen keeps working, but the lock screen uses its plain look and the login screen no longer follows your wallpaper and colours until you run ./install.sh with the login screen."
+    fi
 }
 
 # An earlier frameshell version could log you in by itself (SDDM autologin into a
@@ -1283,15 +1309,16 @@ login_mouse_speed() {
 
 login_screen_setup() {
     remove_old_autologin
-    say "Login screen: SDDM with the Pixie theme (the lock screen looks the same)"
-    note "Pixie by xCaptaiN09 (MIT) is bundled in extras/pixie-sddm and goes to $PIXIE_DIR."
+    say "Login screen: SDDM with the Frameshell theme (the lock screen looks the same)"
+    note "The theme (built on Pixie by xCaptaiN09, MIT) is in extras/frameshell-sddm and goes to $LOGIN_DIR."
     if ! ask "Install it and make it your login screen (from the next boot on)?"; then
-        warn "Skipped the login screen. The lock screen still works, with your desktop wallpaper, until Pixie is in $PIXIE_DIR."
+        warn "Skipped the login screen. The lock screen still works, with your desktop wallpaper, until the theme is in $LOGIN_DIR."
+        old_login_theme_left
         return
     fi
     need_sudo
 
-    # SDDM draws its login screen with X11 (xorg-server); Pixie needs Qt 6 QML + SVG;
+    # SDDM draws its login screen with X11 (xorg-server); the theme needs Qt 6 QML + SVG;
     # xsetroot + xrdb are how SDDM gives the login screen its cursor (CursorTheme below):
     # without them it shows the plain default cursor; xf86-input-libinput is the mouse
     # driver its speed is set for (MOUSE_CONF below)
@@ -1307,14 +1334,15 @@ login_screen_setup() {
         }
     fi
 
-    install_theme_dir "$HERE/extras/pixie-sddm" "$PIXIE_DIR" || {
-        warn "Could not copy the Pixie theme to $PIXIE_DIR."
+    move_old_login_theme
+    install_theme_dir "$HERE/extras/frameshell-sddm" "$LOGIN_DIR" || {
+        warn "Could not copy the login theme to $LOGIN_DIR."
         return
     }
     # gone from the theme since the Apple-style rework
     for f in PowerBar.qml Avatar.qml GlassButton.qml GlassMenu.qml; do
-        if [[ -e $PIXIE_DIR/components/$f ]]; then
-            run "${SUDO[@]}" rm -f "$PIXIE_DIR/components/$f" || true
+        if [[ -e $LOGIN_DIR/components/$f ]]; then
+            run "${SUDO[@]}" rm -f "$LOGIN_DIR/components/$f" || true
         fi
     done
 
@@ -1328,20 +1356,20 @@ login_screen_setup() {
     for p in "$picked" "$DATA/frameshell/wallpapers/Default/meadow.png" "$HERE/wallpapers/Default/meadow.png"; do
         if [[ -n $p && -f $p ]]; then wall="$p"; break; fi
     done
-    if run "${SUDO[@]}" install -Dm644 -o "$ME" -g "$(id -gn)" "$wall" "$PIXIE_DIR/assets/wallpaper.png"; then
+    if run "${SUDO[@]}" install -Dm644 -o "$ME" -g "$(id -gn)" "$wall" "$LOGIN_DIR/assets/wallpaper.png"; then
         note "Background of the login and lock screen: your desktop wallpaper ($wall). It follows when you switch (SUPER + CTRL + Left / Right)."
     else
-        warn "Could not copy the wallpaper to $PIXIE_DIR/assets/wallpaper.png."
+        warn "Could not copy the wallpaper to $LOGIN_DIR/assets/wallpaper.png."
     fi
 
     # the login colours (loginCard ... in Config.qml, and the colour theme's tiles and buttons): the
     # shell writes them into theme.conf.user, which wins over theme.conf (services/Themes.qml).
     # Like the wallpaper copy, the file belongs to you, so the shell needs no password for it.
-    if [[ -f $PIXIE_DIR/theme.conf.user && -O $PIXIE_DIR/theme.conf.user ]] ||
-        run "${SUDO[@]}" install -m644 -o "$ME" -g "$(id -gn)" /dev/null "$PIXIE_DIR/theme.conf.user"; then
+    if [[ -f $LOGIN_DIR/theme.conf.user && -O $LOGIN_DIR/theme.conf.user ]] ||
+        run "${SUDO[@]}" install -m644 -o "$ME" -g "$(id -gn)" /dev/null "$LOGIN_DIR/theme.conf.user"; then
         note "Colours of the login and lock screen: they follow the shell's colour theme."
     else
-        warn "Could not make $PIXIE_DIR/theme.conf.user: the login screen keeps the colours of its theme.conf."
+        warn "Could not make $LOGIN_DIR/theme.conf.user: the login screen keeps the colours of its theme.conf."
     fi
 
     # your picture (the login screen shows assets/avatar.jpg; without one - or with an empty one -
@@ -1352,21 +1380,21 @@ login_screen_setup() {
         if [[ -s $p ]]; then face="$p"; break; fi
     done
     if [[ -n $face ]]; then
-        run "${SUDO[@]}" install -Dm644 -o "$ME" -g "$(id -gn)" "$face" "$PIXIE_DIR/assets/avatar.jpg"
+        run "${SUDO[@]}" install -Dm644 -o "$ME" -g "$(id -gn)" "$face" "$LOGIN_DIR/assets/avatar.jpg"
         note "Your picture ($face) is on the login and lock screen."
     else
-        if [[ ! -e $PIXIE_DIR/assets/avatar.jpg ]]; then
-            run "${SUDO[@]}" install -Dm644 -o "$ME" -g "$(id -gn)" /dev/null "$PIXIE_DIR/assets/avatar.jpg"
-        elif [[ ! -O $PIXIE_DIR/assets/avatar.jpg ]]; then
-            run "${SUDO[@]}" chown "$ME:$(id -gn)" "$PIXIE_DIR/assets/avatar.jpg"
+        if [[ ! -e $LOGIN_DIR/assets/avatar.jpg ]]; then
+            run "${SUDO[@]}" install -Dm644 -o "$ME" -g "$(id -gn)" /dev/null "$LOGIN_DIR/assets/avatar.jpg"
+        elif [[ ! -O $LOGIN_DIR/assets/avatar.jpg ]]; then
+            run "${SUDO[@]}" chown "$ME:$(id -gn)" "$LOGIN_DIR/assets/avatar.jpg"
         fi
-        if [[ ! -s $PIXIE_DIR/assets/avatar.jpg ]]; then
+        if [[ ! -s $LOGIN_DIR/assets/avatar.jpg ]]; then
             note "No picture: the login and lock screen show your initials."
             note "To add one: the Settings app, System page, Change picture."
         fi
     fi
 
-    # Pixie is drawn for 1080p: scale it to the screen (4K -> 2), cursor to match
+    # the theme is drawn for 1080p: scale it to the screen (4K -> 2), cursor to match
     local h scale cursor theme
     h="$(screen_height)" || h=1080
     scale="$(awk -v h="$h" 'BEGIN { s = h / 1080; if (s < 1) s = 1; printf "%.2f", s }')"
@@ -1376,8 +1404,8 @@ login_screen_setup() {
     note "Screen height ${h}px: login screen scale $scale, cursor $theme ${cursor}px."
 
     # keep what other SDDM config files put in GreeterEnvironment (e.g. for a
-    # Wayland greeter), with Pixie's scale added - and QML_XHR_ALLOW_FILE_WRITE=1:
-    # logging in with Pixie's on-screen keyboard on, it writes
+    # Wayland greeter), with the theme's scale added - and QML_XHR_ALLOW_FILE_WRITE=1:
+    # logging in with the theme's on-screen keyboard on, it writes
     # /tmp/frameshell-osk-login, so the shell keeps its keyboard on once you are in
     local f line prev="" genv="QT_SCALE_FACTOR=$scale,QML_XHR_ALLOW_FILE_WRITE=1" item
     local -a items=()
@@ -1394,20 +1422,20 @@ login_screen_setup() {
 
     local conf
     conf="$(printf '%s\n' \
-        "# Written by frameshell's install.sh: the Pixie login screen." \
+        "# Written by frameshell's install.sh: the Frameshell login screen." \
         "# Delete this file to get SDDM's default look back." \
         "" \
         "[General]" \
-        "# Pixie is drawn for a 1080p screen: scale it to this one (2 = 4K);" \
+        "# The theme is drawn for a 1080p screen: scale it to this one (2 = 4K);" \
         "# QML_XHR_ALLOW_FILE_WRITE: its on-screen keyboard tells the shell to stay on" \
         "GreeterEnvironment=$genv" \
-        "# no Qt virtual keyboard popping up (Pixie has its own: its power menu, Keyboard)" \
+        "# no Qt virtual keyboard popping up (the theme has its own: its power menu, Keyboard)" \
         "InputMethod=" \
         "# Num Lock on, like in Hyprland" \
         "Numlock=on" \
         "" \
         "[Theme]" \
-        "Current=pixie" \
+        "Current=frameshell" \
         "CursorTheme=$theme" \
         "CursorSize=$cursor")"
     if ((DRY)); then
@@ -1418,7 +1446,7 @@ login_screen_setup() {
         printf '%s\n' "$conf" | "${SUDO[@]}" tee "$SDDM_CONF" >/dev/null
     fi
     if grep -qsE '^[[:space:]]*(Current|GreeterEnvironment)=' /etc/sddm.conf; then
-        warn "/etc/sddm.conf has its own 'Current=' or 'GreeterEnvironment=' line, which wins over $SDDM_CONF: remove it to see Pixie at the right size."
+        warn "/etc/sddm.conf has its own 'Current=' or 'GreeterEnvironment=' line, which wins over $SDDM_CONF: remove it to see the Frameshell login screen at the right size."
     fi
     if grep -qsE '^[[:space:]]*Cursor(Theme|Size)=' /etc/sddm.conf; then
         warn "/etc/sddm.conf has its own 'CursorTheme=' or 'CursorSize=' line, which wins over $SDDM_CONF: remove it to get $theme on the login screen."
@@ -1456,7 +1484,7 @@ login_screen_setup() {
     if run "${SUDO[@]}" systemctl enable sddm.service || run "${SUDO[@]}" systemctl enable --force sddm.service; then
         LOGIN_SWITCHED="$current"
         [[ -n $current ]] || LOGIN_SWITCHED="none"
-        note "From the next boot on, SDDM with Pixie is your login screen."
+        note "From the next boot on, SDDM with the Frameshell theme is your login screen."
         [[ -n $current ]] && note "To go back: sudo systemctl disable sddm && sudo systemctl enable $current"
     else
         warn "Could not enable sddm.service. Your old login screen stays${current:+ (}${current}${current:+)}."
@@ -1715,7 +1743,7 @@ fi
 if ((DO_PACKAGES)); then
     system_cursor_default
     if ((DO_LOCALE)); then system_locale; fi
-    if ((DO_LOGIN)); then login_screen_setup; fi
+    if ((DO_LOGIN)); then login_screen_setup; else old_login_theme_left; fi
     if ((DO_GRUB)); then grub_setup; fi
     if ((DO_BOOT)); then boot_splash_setup; fi
 fi
@@ -1733,7 +1761,7 @@ if ((NEED_REBOOT)); then
     note "Reboot now (the NVIDIA modesetting / i2c group changes only take effect after a restart)."
 fi
 if [[ -n $LOGIN_SWITCHED ]]; then
-    note "The new login screen (SDDM with Pixie) starts with the next boot: reboot and pick 'Hyprland' there."
+    note "The new login screen (SDDM) starts with the next boot: reboot and pick 'Hyprland' there."
 elif ((!NEED_REBOOT)); then
     note "Log out and choose the 'Hyprland' session on the login screen."
 fi

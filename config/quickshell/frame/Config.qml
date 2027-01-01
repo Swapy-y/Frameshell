@@ -343,13 +343,13 @@ Singleton {
 
     // ── Lock screen (Super+Escape, "Lock" in the power menu, after 5 min idle) ──
 
-    // The lock screen is the login screen (frameshell's Apple-style rework of
-    // Pixie), drawn by the shell. It takes the wallpaper and fonts from this SDDM
+    // The lock screen is the login screen (the Frameshell SDDM theme,
+    // built on Pixie), drawn by the shell. It takes the wallpaper and fonts from this SDDM
     // theme folder (install.sh puts it there) and, like the login screen, the
     // login colours and the colour theme's tiles and buttons (loginCard ... below: the
     // shell writes them into the folder's theme.conf.user, which wins over its
     // theme.conf). Without the folder: the desktop wallpaper and those colours.
-    property string lockTheme: "/usr/share/sddm/themes/pixie"
+    property string lockTheme: "/usr/share/sddm/themes/frameshell"
 
     // The power menu that grows out of the bottom-left corner (Shut down, Restart,
     // Log out). false = none, so nobody can turn the computer off while it is locked.
@@ -741,9 +741,9 @@ Singleton {
     readonly property color windowBorderInactive: themeColor(theme, "windowBorderInactive")
     readonly property color batteryCharging: themeColor(theme, "batteryCharging")
     readonly property color warning: themeColor(theme, "warning")
-    // the login screen (SDDM, Pixie) and the lock screen: black with a white clock in every
+    // the login screen (SDDM) and the lock screen: black with a white clock in every
     // colour theme, the text and what is on the tiles in the theme's colours; the shell writes
-    // them into the Pixie folder's theme.conf.user
+    // them into the login theme folder's theme.conf.user
     readonly property color loginCard: "#000000"            // the background of the password field, buttons, menus
     readonly property color loginText: text                 // the password dots, the menus' text: the colour theme's
     readonly property color loginAccent: "#ffffff"          // what the colours below fall back to

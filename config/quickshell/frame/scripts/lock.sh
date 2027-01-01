@@ -3,7 +3,7 @@
 # lock.sh --resident  - start the lock screen in the background, unlocked
 #                       (hyprland.lua does it at login)
 #
-# The lock screen (../lock.qml: the Pixie login screen) is its own Quickshell
+# The lock screen (../lock.qml: drawn like the login screen) is its own Quickshell
 # process. It is started once and then waits in the background, everything
 # loaded, so locking only has to show it: it comes up at once and fades in
 # over the desktop. If it cannot lock - Quickshell missing, an error, a

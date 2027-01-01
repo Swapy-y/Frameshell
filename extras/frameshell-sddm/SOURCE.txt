@@ -1,3 +1,4 @@
+The Frameshell login screen (SDDM), built on
 Pixie SDDM by xCaptaiN09 - MIT License (see LICENSE)
 https://github.com/xCaptaiN09/pixie-sddm
 Copied from commit 1e1a863761f742e8d509d569382b17c112e29fdc.
@@ -43,6 +44,7 @@ Files:
   Main.qml                  the screen
   components/Clock.qml      the one-line clock (placed by its ink)
   components/CornerPanel.qml  a corner block and the panel it opens
+  components/ShapeMask.qml  a copy of the shell's: keeps a block's corners round while it moves
   components/MenuRow.qml    a row of the shell's power menu
   components/RingIcon.qml   the shell's round button
   components/ShellIcon.qml  one of the shell's icons
@@ -58,6 +60,6 @@ and so do the colours of its colour theme: textColor, tileColor, buttonColor, bu
 cornerColor, fieldColor, accentTextColor and errorColor are no longer used.
 The login screen fades in from black and, after a successful login, back to
 black (the `curtain` rectangle).
-install.sh copies this folder to /usr/share/sddm/themes/pixie. The shell's
+install.sh copies this folder to /usr/share/sddm/themes/frameshell. The shell's
 lock screen (config/quickshell/frame/modules/LockView.qml) draws the same
 screen from that folder.

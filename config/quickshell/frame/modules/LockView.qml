@@ -12,7 +12,7 @@ import "../components/osk.js" as OskLayout
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  LockView.qml - what the lock screen shows: the login screen (the SDDM theme
-//  in Config.lockTheme, frameshell's rework of Pixie - extras/pixie-sddm)
+//  in Config.lockTheme, the Frameshell login screen - extras/frameshell-sddm)
 //  redrawn for the shell, with the wallpaper, colours and fonts of that theme.
 //
 //  The login screen draws for 1920x1080; everything here is multiplied by `s`

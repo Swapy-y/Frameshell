@@ -88,8 +88,10 @@ Item {
     // Whole numbers at rest (sharp edges); a panel that is centred on an axis
     // also keeps the same odd/even-ness as the screen so it lands on whole pixels.
     property int resizeDuration: Theme.durOpen
-    property real w: attachLeft || attachRight ? Math.round(contentW) : Shapes.sameParity(contentW, parent.width)
-    property real h: attachTop || attachBottom ? Math.round(contentH) : Shapes.sameParity(contentH, parent.height)
+    readonly property real targetW: attachLeft || attachRight ? Math.round(contentW) : Shapes.sameParity(contentW, parent.width)
+    readonly property real targetH: attachTop || attachBottom ? Math.round(contentH) : Shapes.sameParity(contentH, parent.height)
+    property real w: targetW
+    property real h: targetH
     Behavior on w {
         Anim {
             curve: Theme.curveDecel
@@ -123,6 +125,7 @@ Item {
     visible: p > 0.001
 
     Flap {
+        id: flap
         target: root
         fx: root.rx
         fy: root.ry
@@ -156,6 +159,21 @@ Item {
         // than 0.3 of it)
         readonly property real fadeFrom: root.clickToExpand ? Shapes.clamp(root.peekP, 0.3, 0.9) : 0.3
         opacity: Shapes.clamp((root.p - fadeFrom) / (1 - fadeFrom), 0, 1)
+
+        layer.enabled: mask.active
+        layer.effect: mask.effect
+    }
+
+    // while the panel opens, closes or changes its size the content is cut off at its
+    // rounded shape (components/ShapeMask.qml)
+    ShapeMask {
+        id: mask
+        width: body.width
+        height: body.height
+        active: root.visible && (root.pw !== 1 || root.ph !== 1 || root.w !== root.targetW || root.h !== root.targetH)
+        path: flap.pathData
+        originX: Math.round(root.bodyX)
+        originY: Math.round(root.bodyY)
     }
 
     // Click to expand: a chevron in the middle of the peeking block (the part past the

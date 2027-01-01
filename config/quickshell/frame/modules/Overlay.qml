@@ -549,6 +549,7 @@ Scope {
                         height: scene.notchP > 0 ? Math.max(0, Math.round(fh)) : 0
 
                         Flap {
+                            id: dockFlap
                             target: dockNotch
                             fx: (scene.width - dockNotch.fw) / 2
                             fy: scene.height - dockNotch.fh
@@ -617,6 +618,7 @@ Scope {
                         reveal: scene.dockP
                         notch: scene.notchP
                         shownWidth: dockNotch.fw
+                        shownPath: dockFlap.pathData
                         powerPanelOpen: power.open
                         calendarPanelOpen: calendar.open
                     }

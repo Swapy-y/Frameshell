@@ -261,6 +261,7 @@ Item {
     }
 
     Flap {
+        id: flap
         target: root
         fx: (root.parent.width - root.fw) / 2
         // frameless it moves up with the frame's edge (Theme.notchShift, Theme.frameEdge):
@@ -348,13 +349,32 @@ Item {
     // the text don't jitter while the island opens or closes. It is cut off at
     // the island's edge: while the island grows, nothing of it shows outside yet
     // (auto hide: the island grows from nothing, over your windows).
+    // While the island moves it is cut off at its rounded shape, too, as are the pictures of
+    // the wallpaper / theme switcher (components/ShapeMask.qml).
+    function between(v) {
+        return v !== 0 && v !== 1;
+    }
+    readonly property bool moving: between(p) || between(sw) || between(sp) || between(hidden) || fullH !== wantedH
+
     Item {
         width: root.width
         height: root.height
         clip: true
 
+        ShapeMask {
+            id: bodyMask
+            width: body.width
+            height: body.height
+            active: root.moving && body.visible
+            path: flap.pathData
+            originX: Math.round((root.parent.width - body.width) / 2)
+            originY: root.y
+        }
+
         Item {
             id: body
+            layer.enabled: bodyMask.active
+            layer.effect: bodyMask.effect
             width: Theme.islandW
             height: root.fullH
             x: Math.round((root.parent.width - width) / 2) - root.x
@@ -1317,6 +1337,16 @@ Item {
         }
     }
 
+    ShapeMask {
+        id: stripMask
+        width: wallStrip.width
+        height: wallStrip.height
+        active: root.moving && wallStrip.visible
+        path: flap.pathData
+        originX: root.x + wallStrip.x
+        originY: root.y
+    }
+
     Item {
         id: wallStrip
         // the pictures end a little inside the island's sides
@@ -1330,6 +1360,8 @@ Item {
         // island's edges, like its workspace / battery slots.
         opacity: Shapes.clamp((root.sw - 0.35) / 0.65, 0, 1)
         visible: root.sw > 0.01
+        layer.enabled: stripMask.active
+        layer.effect: stripMask.effect
         readonly property real spread: Shapes.lerp(root.notchShown / root.switchWidth, 1, root.sw)
 
         // Where the strip is: the cursor of Wallpapers / Themes, gliding from one

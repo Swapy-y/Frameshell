@@ -30,6 +30,7 @@ Item {
     property real reveal: 1                  // 0 = hidden (auto hide), 1 = there
     property real notch: 0                   // 0 = bar, 1 = notch (notch mode)
     property real shownWidth: width          // how wide the dock is drawn round the middle (the notch while it grows)
+    property string shownPath: ""            // ... and its shape (notch mode)
     // the power menu / the calendar is out (Overlay.qml)
     property bool powerPanelOpen: false
     property bool calendarPanelOpen: false
@@ -41,6 +42,19 @@ Item {
     height: Theme.bar
     opacity: Math.max(0, Math.min(1, (reveal - 0.3) / 0.7))
     visible: opacity > 0.01
+
+    // the notch growing out of the edge or going back: the apps are cut off at its rounded
+    // shape (components/ShapeMask.qml)
+    layer.enabled: notchMask.active
+    layer.effect: notchMask.effect
+    ShapeMask {
+        id: notchMask
+        width: root.width
+        height: root.height
+        active: root.visible && root.notch === 1 && root.reveal !== 1
+        path: root.shownPath
+        originY: root.y
+    }
 
     // the round power button and the date's pill: no outline; light grey while
     // their panel is open, a little bigger under the pointer

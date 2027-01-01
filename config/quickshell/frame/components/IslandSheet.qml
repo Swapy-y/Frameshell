@@ -160,6 +160,7 @@ Item {
     }
 
     Flap {
+        id: flap
         target: areaItem
         fx: root.fx
         fy: root.fy
@@ -189,11 +190,25 @@ Item {
             width: root.openW
             height: Math.round(root.sheetH)
 
+            layer.enabled: mask.active
+            layer.effect: mask.effect
+
             // clicks on the sheet stay on it (they would close it on the backdrop behind)
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.AllButtons
             }
+        }
+
+        // while it grows or shrinks the content is cut off at the rounded shape
+        // (components/ShapeMask.qml)
+        ShapeMask {
+            id: mask
+            width: body.width
+            height: body.height
+            active: root.shown && root.p !== 1
+            path: flap.pathData
+            originX: Math.round((root.width - root.openW) / 2)
         }
     }
 }

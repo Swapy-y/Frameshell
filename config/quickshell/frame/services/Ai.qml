@@ -134,8 +134,7 @@ Singleton {
             mode: mode,
             screen: screenName,
             model: Store.aiModel,
-            web: Store.aiWebSearch,
-            steps: Store.aiSteps
+            web: Store.aiWebSearch
         });
         said();
         return true;

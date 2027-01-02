@@ -5,7 +5,7 @@
 # services/Ai.qml starts it when the chat is first opened and talks to it over stdin / stdout,
 # one JSON object a line:
 #
-#   in   {"do": "ask", "id", "text", "mode": "normal" | "control", "screen", "model", "web", "steps"}
+#   in   {"do": "ask", "id", "text", "mode": "normal" | "control", "screen", "model", "web"}
 #        {"do": "stop"}                     end it now: nothing more is clicked or typed
 #        {"do": "answer", "yes", "text"}    the answer to an "ask" event
 #        {"do": "clear"}                    the chat is out of the way (after "acting")
@@ -23,7 +23,7 @@
 #        {"ev": "step", "text"}             done: a line for the list of steps
 #        {"ev": "sources", "list"}          the web pages the answer quotes: [{"title", "url"}]
 #        {"ev": "acting", "on"}             it is about to use the mouse and keyboard (waits for "clear")
-#        {"ev": "ask", "kind", "text", "detail", "warning"}   a question to you (kind: "question", "command", "steps")
+#        {"ev": "ask", "kind", "text", "detail", "warning"}   a question to you (kind: "question", "command")
 #        {"ev": "open", "name"}             start this app
 #        {"ev": "error", "kind", "text"}    it did not work (kind: "key", "credit", "network" ...)
 #        {"ev": "done", "steps", "cost", "stopped"}
@@ -40,7 +40,7 @@
 #   * whatever it is told: no command runs in a terminal window without your yes, it cannot use
 #     the keyboard while the password dialog or "Shut down?" is open, nor when the screen is
 #     locked, and some shortcuts are not for it (NOT_FOR_IT)
-#   * after `steps` rounds it stops and asks whether to go on
+#   * it goes on until it is done, however many steps that takes, or until you stop it
 import argparse
 import copy
 import datetime
@@ -70,6 +70,7 @@ SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 
 
 PICTURE = 1440          # the long side of the pictures of the screen, in pixels
 MAX_PICTURES = 20       # more in one task: it goes on with its notes and a fresh picture
+MAX_NOTES = 120         # ... with the first ones and this many of the last ones
 MAX_TOKENS = 16000      # of one answer, its thinking included
 HISTORY = 60000         # characters of the conversation that go along with a question
 LOG_MAX = 512 * 1024
@@ -465,7 +466,6 @@ class Job:
         self.screen_name = str(order.get("screen", ""))
         self.model = str(order.get("model") or "claude-sonnet-5-6")
         self.web = bool(order.get("web", True))
-        self.step_limit = max(1, int(order.get("steps") or 40))
 
         self.stop = threading.Event()
         self.answered = threading.Event()
@@ -640,7 +640,6 @@ class Job:
 
     def loop(self):
         self.emit("status", text="Thinking")
-        rounds_allowed = self.step_limit
         while True:
             message = self.answer_once()
             reason = message["stop_reason"]
@@ -661,14 +660,6 @@ class Job:
                 note = short(self.live, 300)
                 self.emit("note")
                 self.steps += 1
-                if self.steps > rounds_allowed:
-                    yes, more = self.question("steps", "It has taken %d steps so far. Keep going?" % rounds_allowed)
-                    if not yes:
-                        # its last calls are never carried out
-                        self.say("I stopped after %d steps." % rounds_allowed)
-                        self.tell_rest()
-                        return self.live
-                    rounds_allowed += self.step_limit
                 self.messages.append({"role": "user", "content": self.carry_out(calls, note)})
                 self.slim()
                 continue
@@ -691,7 +682,10 @@ class Job:
         self.log("slimming down after %d pictures" % pictures)
         # (a whole new start, not the old messages without their pictures: the API checks that what came
         # before a thinking block is still what it was)
-        said = "\n".join("- " + n for n in self.notes)
+        notes = self.notes
+        if len(notes) > MAX_NOTES + 10:         # (a very long task: what it sends may not grow on and on)
+            notes = notes[:10] + ["(%d more steps)" % (len(notes) - MAX_NOTES - 10)] + notes[-MAX_NOTES:]
+        said = "\n".join("- " + n for n in notes)
         self.windows_told = ""
         self.messages = [{"role": "user", "content": [
             {"type": "text", "text": self.text},

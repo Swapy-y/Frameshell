@@ -45,7 +45,6 @@ import qs
 //    aiModel           ... the Claude model it uses ("claude-sonnet-5-6")
 //    aiWebSearch       ... Normal mode may search the web
 //    aiVoiceSend       ... what you dictate into the chat is sent as soon as you stop talking
-//    aiSteps           ... Control mode asks whether to go on after this many steps
 // ═══════════════════════════════════════════════════════════════════════════
 Singleton {
     id: root
@@ -72,7 +71,6 @@ Singleton {
     property alias aiModel: adapter.aiModel
     property alias aiWebSearch: adapter.aiWebSearch
     property alias aiVoiceSend: adapter.aiVoiceSend
-    property alias aiSteps: adapter.aiSteps
 
     // While holdWrites is true a change is not written at once: a preset sets several of them in
     // one go (services/Presets.qml), then calls write() - see Config.holdWrites for why.
@@ -120,7 +118,6 @@ Singleton {
             property string aiModel: "claude-sonnet-5-6"
             property bool aiWebSearch: true
             property bool aiVoiceSend: false
-            property int aiSteps: 40
         }
     }
 }

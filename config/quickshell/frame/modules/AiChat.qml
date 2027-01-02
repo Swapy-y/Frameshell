@@ -11,8 +11,9 @@ import "../components/shapes.js" as Shapes
 //  (components/IslandSheet.qml), like the launcher.
 //
 //  On top the switch Normal / Control (also Tab); under it
-//  what was said; at the bottom the text field with the microphone and Send. It is only as
-//  tall as the conversation, up to about a third of the screen, then it scrolls.
+//  what was said; at the bottom the text field with the microphone and Send. It is as tall
+//  as the conversation - with some room left when that is empty or short - up to about a
+//  third of the screen, then it scrolls.
 //    Enter sends, Shift + Enter is a new line, Esc or a click outside closes it (the
 //    conversation stays until you type /clear or the shell restarts).
 //    The microphone - a click starts and stops it - or holding SUPER + Backspace: you see
@@ -441,14 +442,18 @@ Scope {
                     // ── what was said ─────────────────────────────────────
                     Flickable {
                         id: talk
-                        // the tallest it gets, then it scrolls (less while a question shows under it)
-                        readonly property real most: Math.min(Math.max(Theme.pop(90), Theme.pop(260) - chat.askSpace), Math.round(win.height * 0.5))
+                        // the room it keeps when there is nothing (or little) in it, and the tallest it gets
+                        readonly property real least: Theme.pop(100)
+                        readonly property real full: Math.min(Theme.pop(260), Math.round(win.height * 0.5))
+                        // ... less what a question under it and more than one line in the text field take, so the
+                        // chat doesn't get taller than that (only a long question makes it)
+                        readonly property real most: Math.max(Math.min(Theme.pop(90), full), full - chat.askSpace - (bottom.wanted - bottom.rowH))
+                        readonly property real wanted: Math.min(most, Math.max(ask.visible ? 0 : least, contentHeight))
                         property bool stick: true               // at the end: it stays there as more comes
 
                         x: chat.pad + chat.inset
                         y: head.y + head.height
                         width: chat.inner
-                        readonly property real wanted: Math.min(most, contentHeight)
                         height: Math.max(0, Math.min(wanted, divider.y - chat.askSpace - y))
                         contentWidth: width
                         contentHeight: said.height > 0 ? said.height + Theme.pop(12) : 0
@@ -881,13 +886,13 @@ Scope {
                                 WideButton {
                                     primary: true
                                     usable: ask.armed
-                                    label: ask.kept.kind === "command" ? "Run it" : (ask.kept.kind === "steps" ? "Keep going" : "Yes")
+                                    label: ask.kept.kind === "command" ? "Run it" : "Yes"
                                     onClicked: Ai.answer(true, "")
                                 }
                                 WideButton {
                                     raised: true
                                     usable: ask.armed
-                                    label: ask.kept.kind === "command" ? "Don’t" : (ask.kept.kind === "steps" ? "Stop" : "No")
+                                    label: ask.kept.kind === "command" ? "Don’t" : "No"
                                     onClicked: Ai.answer(false, "")
                                 }
                             }
@@ -1007,7 +1012,7 @@ Scope {
                                     if (Speech.toChat && Speech.phase === "message")
                                         return Speech.message;
                                     if (Ai.question)
-                                        return Ai.question.kind === "steps" ? "" : "Or write an answer…";
+                                        return "Or write an answer…";
                                     return Ai.mode === "control" ? "What should I do on this screen?" : "Ask anything…";
                                 }
                                 color: Config.frameColors.textSecondary
@@ -1030,8 +1035,6 @@ Scope {
                                 return;
                             }
                             if (Ai.question) {
-                                if (Ai.question.kind === "steps")
-                                    return;
                                 Ai.answer(false, text);
                                 input.text = "";
                             } else if (Ai.ask(text)) {

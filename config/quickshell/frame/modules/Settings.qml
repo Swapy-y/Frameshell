@@ -382,7 +382,7 @@ Scope {
             name: "AI",
             icon: "set-ai",
             description: "Super + A opens a chat with Claude in the island. Normal answers questions. Control sees your screen and uses your mouse and keyboard - Super + A stops it.",
-            keywords: "ai artificial intelligence claude anthropic chat assistant chatbot ask question control computer use mouse keyboard automation agent api key model haiku sonnet opus web search voice steps",
+            keywords: "ai artificial intelligence claude anthropic chat assistant chatbot ask question control computer use mouse keyboard automation agent api key model haiku sonnet opus web search voice",
             settings: [
                 {
                     key: "aiWebSearch",
@@ -393,17 +393,6 @@ Scope {
                     key: "aiVoiceSend",
                     name: "Send when I stop talking",
                     description: "What you dictate into the chat is sent at once. Off: you can read and change it first, Enter sends it."
-                },
-                {
-                    key: "aiSteps",
-                    kind: "slider",
-                    name: "Steps before it asks",
-                    description: "In Control mode it stops after this many steps and asks whether to go on.",
-                    min: 10,
-                    max: 100,
-                    step: 5,
-                    get: () => Store.aiSteps,
-                    set: v => Store.aiSteps = v
                 },
                 {
                     key: "aiDisabled",

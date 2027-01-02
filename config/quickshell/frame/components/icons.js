@@ -59,7 +59,8 @@
 // diamond and two chevrons under it) is the Settings app's Presets page. "set-experimental" (a
 // lab flask, its lower half full, two bubbles in it) is its Experimental page.
 // "set-speech" (a waveform: five round-ended bars, the tallest in the middle) is its Speech to
-// text page.
+// text page. "set-ai" (two four-pointed stars) is its AI page; "send" (an arrow up) and "stop"
+// (a rounded square) are buttons of the AI chat (modules/AiChat.qml).
 // ---------------------------------------------------------------------------
 
 var data = {
@@ -242,6 +243,16 @@ var data = {
     ],
     "apps": [
         "M18 8L36 8Q46 8 46 18L46 36Q46 46 36 46L18 46Q8 46 8 36L8 18Q8 8 18 8ZM64 8L82 8Q92 8 92 18L92 36Q92 46 82 46L64 46Q54 46 54 36L54 18Q54 8 64 8ZM18 54L36 54Q46 54 46 64L46 82Q46 92 36 92L18 92Q8 92 8 82L8 64Q8 54 18 54ZM64 54L82 54Q92 54 92 64L92 82Q92 92 82 92L64 92Q54 92 54 82L54 64Q54 54 64 54Z"
+    ],
+    "set-ai": [
+        "M41 17C44 42 54 52 79 55C54 58 44 68 41 93C38 68 28 58 3 55C28 52 38 42 41 17Z" +
+        "M78 5C79.5 17 83 20.5 95 22C83 23.5 79.5 27 78 39C76.5 27 73 23.5 61 22C73 20.5 76.5 17 78 5Z"
+    ],
+    "send": [
+        "M50 10Q52.9 10 55 12L83 40Q87 44 83 48Q79 52 75 48L56 29L56 84Q56 90 50 90Q44 90 44 84L44 29L25 48Q21 52 17 48Q13 44 17 40L45 12Q47.1 10 50 10Z"
+    ],
+    "stop": [
+        "M32 18L68 18Q82 18 82 32L82 68Q82 82 68 82L32 82Q18 82 18 68L18 32Q18 18 32 18Z"
     ],
     // the circle clockwise, the dot and the stem the other way round: holes (WindingFill)
     "info": [

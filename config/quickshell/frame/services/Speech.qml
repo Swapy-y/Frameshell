@@ -8,7 +8,7 @@ import qs
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  Speech.qml - speech to text. Hold SUPER + Backspace and talk; let go and what
-//  you said is typed into the window you are in.
+//  you said is typed into the window you are in, and copied to the clipboard.
 //
 //  hyprland.lua tells the shell when the keys go down and up (events on Hyprland's
 //  socket, modules/SpeechOverlay.qml passes them on), with where the focused window
@@ -16,6 +16,9 @@ import qs
 //  grows and shows your voice (modules/Island.qml, components/SpeechWave.qml).
 //  Over a window that covers the whole screen (the island is hidden then) a
 //  capsule at the top shows it (components/SpeechCapsule.qml).
+//  The first words you say take its place and go on as you speak (Store.speechLive),
+//  the last ones still changing. With the AI chat open (SUPER + A) they go into its text field instead of
+//  a window - by the same keys, or the chat's microphone button (`toChat`).
 //  Esc while it listens or works it out cancels it: nothing is typed (hyprland.lua
 //  binds Esc only for that long - `busy`, handed to it below).
 //
@@ -27,8 +30,8 @@ import qs
 //  phase   "idle"       nothing to show
 //          "listening"  the keys are held: recording
 //          "working"    let go: turning it into text (and typing it)
-//          "message"    something went wrong, or the text went to the clipboard
-//                       instead: `message` says what, for a moment
+//          "message"    something went wrong, or the text only went to the
+//                       clipboard: `message` says what, for a moment
 //
 //  The Settings app's Speech to text page ("Disable speech to text",
 //  Store.speechDisabled) switches it off: the keys do nothing, nothing runs.
@@ -43,13 +46,21 @@ Singleton {
 
     // where you talk to: the screen, and on it the focused window as {x, y, w, h} (layout
     // pixels from the screen's top-left corner, the border not included) - null when no
-    // window has the focus (the text goes to the clipboard then)
+    // window has the focus (the text only goes to the clipboard then)
     property string screenName: ""
     property var target: null
     // that window covers the whole screen (fullscreen: the island is hidden there) - or
     // the shell itself is faded out there (Ui.coveredScreens)
     property bool fullscreen: false
     readonly property bool islandCovered: fullscreen || Ui.coveredScreens.indexOf(screenName) >= 0
+
+    // it goes into the AI chat (modules/AiChat.qml): `chatText` hands the text over
+    property bool toChat: false
+    signal chatText(string text)
+
+    // the words so far, while you talk: the ones that stay, and the last ones that may still change
+    property string words: ""
+    property string wordsMaybe: ""
 
     // listening or working it out
     readonly property bool dimmed: phase === "listening" || phase === "working"
@@ -73,12 +84,14 @@ Singleton {
         say.stop();
         screenName = screen;
         target = box;
+        toChat = Ui.aiOpen;
+        words = wordsMaybe = "";
         fullscreen = full === true && box !== null;
         keysUp = false;
         pending = "";
         pressedAt = Date.now();
         heldFor = 0;
-        send("start");
+        send(Store.speechLive ? "start live" : "start");
         phase = "listening";
         startWatch.restart();
     }
@@ -131,6 +144,14 @@ Singleton {
         if (what === "level") {
             if (phase === "listening")
                 level(Math.max(0, Math.min(1, parseFloat(rest) || 0)));
+        } else if (what === "partial") {
+            if (phase !== "listening")
+                return;
+            try {
+                const now = JSON.parse(rest);
+                words = now.sure;
+                wordsMaybe = now.maybe;
+            } catch (e) {}
         } else if (what === "working") {
             // the longest recording (Config.speechMaxSeconds) ended it
             if (phase === "listening")
@@ -145,7 +166,7 @@ Singleton {
             if (phase !== "working")
                 return;
             if (rest === "clipboard")
-                tell("Copied – paste it with Ctrl + V");
+                tell("Copied – paste it with Ctrl + V", 1200);
             else if (rest === "failed")
                 tell("Couldn’t type the text");
             else
@@ -168,12 +189,17 @@ Singleton {
         if (phase !== "working" && phase !== "listening")
             return;                                     // canceled meanwhile
         phase = "working";
+        if (toChat && text !== "") {
+            phase = "idle";
+            chatText(text);
+            return;
+        }
         if (text === "") {
             // a quick tap: nothing to say; else nothing was heard
             if (heldFor > 0 && heldFor < 450)
                 phase = "idle";
             else
-                tell("Didn’t catch that");
+                tell("Didn’t catch that", 1200);
             return;
         }
         pending = text;
@@ -183,7 +209,7 @@ Singleton {
             keysWait.restart();
     }
 
-    // the text to the window (or, with none focused, to the clipboard)
+    // the text to the window and the clipboard (with none focused, only to the clipboard)
     function put() {
         keysWait.stop();
         const text = pending;
@@ -192,8 +218,10 @@ Singleton {
             send((target ? "type " : "copy ") + JSON.stringify(text));
     }
 
-    function tell(text) {
+    // (ms: how long it stays)
+    function tell(text, ms) {
         message = text;
+        say.interval = ms || 2600;
         phase = "message";
         say.restart();
     }
@@ -222,7 +250,7 @@ Singleton {
         }
     }
 
-    // a message stays this long
+    // a message goes again (`tell` says when)
     Timer {
         id: say
         interval: 2600

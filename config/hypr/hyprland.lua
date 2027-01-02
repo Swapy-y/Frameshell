@@ -29,6 +29,7 @@
 --   SUPER + S           scratchpad                 SUPER + SHIFT + S     move window to it
 --   SUPER + Escape      lock                       SUPER + M        log out (asks first)
 --   SUPER + CTRL + arrows   wallpaper (Left/Right) and colour theme (Up/Down) switcher
+--   SUPER + A           the AI chat; while the AI uses your mouse and keyboard: stop it
 --   SUPER + .           emoji picker
 --   SUPER + Backspace   hold and talk: speech to text, typed into the focused window when you let go
 --   CTRL + S            only with the pointer on the quick note: save a copy of it to a file
@@ -1061,12 +1062,13 @@ end
 
 local mod = "SUPER"
 
--- The app launcher (SUPER + R), the app switcher (SUPER + Space) and the emoji picker (SUPER + .)
--- close when you use any other shortcut --------------------------------------------------
--- The shell tells Hyprland when they open and close (modules/Launcher.qml, Switcher.qml and
--- EmojiPicker.qml call hyprctl dispatch 'frameshell_launcher(true / false)' /
--- 'frameshell_switcher(true / false)' / 'frameshell_emoji(true / false)'), and while one is open
--- every key bind below closes it first, then does what it does.
+-- The app launcher (SUPER + R), the app switcher (SUPER + Space), the emoji picker (SUPER + .) and
+-- the AI chat (SUPER + A) close when you use any other shortcut ----------------------------
+-- The shell tells Hyprland when they open and close (modules/Launcher.qml, Switcher.qml,
+-- EmojiPicker.qml and services/Ai.qml call hyprctl dispatch 'frameshell_launcher(true / false)' /
+-- 'frameshell_switcher(true / false)' / 'frameshell_emoji(true / false)' / 'frameshell_ai(true / false)'),
+-- and while one is open every key bind below closes it first, then does what it does.
+-- (Talking, SUPER + Backspace, leaves the AI chat open: what you say goes into it.)
 -- Not their own keys (SUPER + R toggles the launcher, SUPER + Space steps the switcher, SUPER + .
 -- toggles the emoji picker), not
 -- letting go of SUPER (that ends SUPER + Space, and comes right after SUPER + R) and not the
@@ -1082,6 +1084,9 @@ local LAUNCHER_WAIT   = 600
 local launcher_open = false
 local switcher_open = false
 local emoji_open    = false
+-- (these two are globals: this file is near Lua's limit of 200 local names)
+frameshell_ai_open = false                                      -- the AI chat has the keyboard
+frameshell_ai_key  = hl.dsp.event("frameshell-ai toggle")       -- SUPER + A (the shell's services/Ai.qml)
 local launcher_toggle = hl.dsp.exec_cmd(launcher)      -- SUPER + R (bound below)
 local waiting = {}            -- shortcuts used while the launcher / switcher was closing, in order
 local closing = 0             -- counts the closes (a late fallback of an earlier one does nothing)
@@ -1112,7 +1117,7 @@ end
 -- the switcher or the emoji picker is open
 local mouse_binds = {}
 local function update_mouse_binds()
-    local on = not launcher_open and not switcher_open and not emoji_open
+    local on = not launcher_open and not switcher_open and not emoji_open and not frameshell_ai_open
     for _, b in ipairs(mouse_binds) do
         pcall(function() b:set_enabled(on) end)
     end
@@ -1121,7 +1126,7 @@ end
 -- all closed: what was waiting runs
 local function closed_now()
     update_mouse_binds()
-    if not launcher_open and not switcher_open and not emoji_open and #waiting > 0 then
+    if not launcher_open and not switcher_open and not emoji_open and not frameshell_ai_open and #waiting > 0 then
         hl.timer(run_waiting, { timeout = LAUNCHER_SETTLE, type = "oneshot" })
     end
 end
@@ -1147,7 +1152,14 @@ function frameshell_emoji(open)
     end
 end
 
--- close the launcher / switcher (the switcher without switching) / emoji picker, then do `action`
+function frameshell_ai(open)
+    return function()
+        frameshell_ai_open = open == true
+        closed_now()
+    end
+end
+
+-- close the launcher / switcher (the switcher without switching) / emoji picker / AI chat, then do `action`
 local function close_then(action)
     waiting[#waiting + 1] = action
     if #waiting > 1 then
@@ -1164,11 +1176,15 @@ local function close_then(action)
     if emoji_open then
         hl.dispatch(hl.dsp.event("frameshell-emoji close"))
     end
+    if frameshell_ai_open then
+        hl.dispatch(hl.dsp.event("frameshell-ai close"))
+    end
     hl.timer(function()
         if closing == n and #waiting > 0 then
             launcher_open = false
             switcher_open = false
             emoji_open    = false
+            frameshell_ai_open = false
             update_mouse_binds()
             run_waiting()
         end
@@ -1231,9 +1247,9 @@ do
         local function pressed()
             if switcher_open and switcher_keys[action] then
                 run(action)                      -- the switcher's own key: the next app
-            elseif action == launcher_toggle and not switcher_open and not emoji_open then
+            elseif action == launcher_toggle and not switcher_open and not emoji_open and not frameshell_ai_open then
                 run(action)                      -- the launcher's own key: open / close it
-            elseif action == emoji_toggle and not switcher_open and not launcher_open and #waiting == 0 then
+            elseif action == emoji_toggle and not switcher_open and not launcher_open and not frameshell_ai_open and #waiting == 0 then
                 run(action)                      -- the emoji picker's own key: open / close it
             elseif launcher_immediate[action] then
                 if launcher_open then
@@ -1244,8 +1260,13 @@ do
                     emoji_open = false
                     hl.dispatch(hl.dsp.event("frameshell-emoji close"))
                 end
+                -- (not for SUPER + Backspace: you talk to the AI chat; SUPER + A closes it itself)
+                if frameshell_ai_open and launcher_immediate[action] ~= "ai" then
+                    frameshell_ai_open = false
+                    hl.dispatch(hl.dsp.event("frameshell-ai close"))
+                end
                 run(action)
-            elseif launcher_open or switcher_open or emoji_open or #waiting > 0 then
+            elseif launcher_open or switcher_open or emoji_open or frameshell_ai_open or #waiting > 0 then
                 close_then(action)               -- (still waiting ones: after them)
             else
                 run(action)
@@ -4365,6 +4386,10 @@ bind(mod .. " + comma",     hl.dsp.exec_cmd(qs .. " ipc call ui calendar"),   { 
 -- the emoji picker: type to search, Enter or a click puts the emoji into the text field you were
 -- in (and copies it)
 bind(mod .. " + period",    emoji_toggle,                                     { description = "Emoji picker" })
+-- the AI chat: opens and closes it; while the AI works in Control mode it stops that, at once - so
+-- nothing may keep this key waiting (launcher_immediate)
+launcher_immediate[frameshell_ai_key] = "ai"
+bind(mod .. " + A",         frameshell_ai_key,                                { description = "AI chat (while the AI controls the screen: stop it)" })
 -- (the on-screen keyboard has no key: it is opened on the lock / login screen, their power menu)
 
 -- Speech to text: hold SUPER + Backspace and talk; let go and what you said is typed into the
@@ -4511,7 +4536,7 @@ do
 
     -- it closes the launcher / the emoji picker and starts at once (the focused window gets
     -- the text, and the keys are held only as long as you talk)
-    launcher_immediate[S.press] = true
+    launcher_immediate[S.press] = "ai"
     bind(mod .. " + BackSpace", S.press,  { description = "Speech to text (hold and talk, let go to type it)" })
     bind(mod .. " + BackSpace", S.let_go, { release = true, transparent = true })
 
@@ -4740,12 +4765,12 @@ hl.window_rule({
 })
 
 -- The password dialog, the shut down / log out question, the Wi-Fi / Bluetooth card, the app
--- switcher, the launcher, the emoji picker, speech to text's capsule and the black of logging out fade (and zoom) in by
+-- switcher, the launcher, the emoji picker, the AI chat, speech to text's capsule and the black of logging out fade (and zoom) in by
 -- themselves; should Hyprland animate them anyway, it may only fade - never slide them in
 -- from an edge.
 hl.layer_rule({
     name      = "frame-popups-fade",
-    match     = { namespace = "^frame-(auth|confirm|network|switcher|launcher|screenshot|emoji|curtain|speech)$" },
+    match     = { namespace = "^frame-(auth|confirm|network|switcher|launcher|screenshot|emoji|curtain|speech|ai)$" },
     no_anim   = true,
     animation = "fade",
 })

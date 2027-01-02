@@ -2,23 +2,27 @@
 # speech.py - speech to text (hold SUPER + Backspace): records the microphone while the keys
 # are held, turns what you said into text with OpenAI's Whisper model - run on this computer
 # by whisper.cpp (whisper-server / whisper-cli, Arch's whisper-cpp package): nothing is sent
-# anywhere - and types it into the focused window.
+# anywhere - types it into the focused window and puts it on the clipboard.
 #
 # services/Speech.qml starts it once (while speech to text is on) and talks to it over
 # stdin / stdout, one line each:
 #
-#   in   start                   start recording (and load the model meanwhile)
+#   in   start [live]            start recording (and load the model meanwhile); "live": say what
+#                                was heard so far while it is still recording ("partial")
 #        stop                    stop recording, then turn it into text
 #        cancel                  forget the recording / the text on its way
-#        type <json string>      put the text into the focused window
-#        copy <json string>      put the text on the clipboard
+#        type <json string>      put the text into the focused window, and on the clipboard
+#        copy <json string>      only put it on the clipboard
 #        unload                  free the model now
 #
 #   out  listening               recording
 #        level <0..1>            how loud it is now, 25 times a second (the waveform)
+#        partial <json>          (live) the words so far: {"sure": ..., "maybe": ...} - the "maybe"
+#                                ones at the end can still change
 #        working                 turning it into text
 #        text <json string>      what you said ("" = nothing was heard)
-#        typed <input|wtype|clipboard|failed>   how the text went in (failed: not even copied)
+#        typed <input|wtype|clipboard|failed>   how the text went in (clipboard: only copied;
+#                                failed: not even that)
 #        error <what>            model   the speech model is not there (scripts/speech-model.sh)
 #                                engine  whisper.cpp is not installed (whisper-cpp)
 #                                mic     no microphone could be recorded
@@ -30,6 +34,12 @@
 # not work, whisper-cli does it (it loads the model each time). GPU first (whisper.cpp's
 # Vulkan / CUDA backend, when ggml has one); if that fails, on the CPU.
 #
+# Live words: while you talk, what was recorded so far goes through the model again and again
+# (whisper-server only; about twice a second with a quick graphics card). A word two rounds in a
+# row agree on is "sure". After a pause in a long recording the part before it is kept as it is,
+# so a round never has much to do. The text that is typed in the end is always worked out anew
+# from the whole recording. On a computer too slow for it the live words stop by themselves.
+#
 # It ends when its stdin closes (the shell quits or reloads) and takes the model with it.
 # What happens is written to --log (~/.local/state/frameshell/speech.log).
 #
@@ -38,6 +48,7 @@
 import argparse
 import array
 import http.client
+import io
 import json
 import math
 import os
@@ -61,6 +72,11 @@ FRAME_BYTES = FRAME * 2
 TAIL = 0.2                  # seconds still recorded after the keys are let go (the last word)
 MIN_SECONDS = 0.3           # shorter than this: only a tap, nothing to turn into text
 MIN_VOICED = 4              # frames (160 ms) that must sound like a voice, else nothing was said
+LIVE_FIRST = 0.7            # seconds of recording before the first live words
+LIVE_EVERY = 0.45           # ... and at least this long between two rounds (and as long as a round takes)
+LIVE_SLOW = 2.5             # two rounds in a row longer than this: too slow, no live words
+LIVE_CUT = 12.0             # seconds: a longer part is cut at a pause
+LIVE_PAUSE = 11             # frames (0.44 s) without a voice: a pause
 LOG_MAX = 512 * 1024
 
 
@@ -154,6 +170,29 @@ def clean(text, voiced):
     return text
 
 
+def wav(pcm):
+    """the recording as a .wav file, in memory"""
+    f = io.BytesIO()
+    with wave.open(f, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(pcm)
+    return f.getvalue()
+
+
+def agreed(before, now):
+    """how many words at the start of `now` were the same in the round before"""
+    def plain(w):
+        return re.sub(r"[^\w]", "", w).lower()
+    n = 0
+    for a, b in zip(before, now):
+        if plain(a) != plain(b):
+            break
+        n += 1
+    return n
+
+
 class Levels:
     """how loud each 40 ms is, 0..1, against the room's own noise (the waveform), and how
     many of them sounded like a voice"""
@@ -162,6 +201,7 @@ class Levels:
         self.noise = -60.0          # the room (dBFS): follows quiet moments quickly, loud ones slowly
         self.peak = -30.0           # the loudest of late (dBFS): the top of the waveform
         self.voiced = 0
+        self.voices = bytearray()   # for every frame: 1 = sounded like a voice
         self.loudest = -120.0
 
     def frame(self, pcm):
@@ -184,8 +224,9 @@ class Levels:
         floor = self.noise + 5
         top = max(self.peak, floor + 22)
         level = min(1.0, max(0.0, (db - floor) / (top - floor)))
-        if db > self.noise + 10 and db > -62:
-            self.voiced += 1
+        voice = db > self.noise + 10 and db > -62
+        self.voiced += voice
+        self.voices.append(voice)
         return level ** 1.15
 
 
@@ -211,6 +252,15 @@ class Speech:
         self.busy_lock = threading.Lock()
         self.job = 0                # a new start / cancel makes older results stale
 
+        self.live = False           # live words wanted for this recording
+        self.live_busy = False      # a round is running
+        self.live_at = 0.0          # monotonic time of the next one
+        self.live_slow = 0          # rounds in a row that took too long (2: no more of them)
+        self.live_from = 0          # frame the next round starts at: before it the words are settled
+        self.live_done = ""         # ... these
+        self.live_words = []        # what the last round heard after them
+        self.live_conn = None       # its connection, to cut it when the keys are let go
+
         self.lock = threading.Lock()        # the server
         self.server = None
         self.port = 0
@@ -227,13 +277,15 @@ class Speech:
     def command(self, line):
         cmd, _, rest = line.partition(" ")
         if cmd == "start":
-            self.start()
+            self.start(rest.strip() == "live")
         elif cmd == "stop":
             if self.listening and self.stop_at is None:
                 self.stop_at = time.monotonic() + TAIL
+                self.cut_live()
                 emit("working")
         elif cmd == "cancel":
             self.job += 1
+            self.cut_live()
             if self.listening:
                 self.end_recording()
             emit("canceled")
@@ -249,7 +301,7 @@ class Speech:
         elif cmd == "unload":
             self.unload()
 
-    def start(self):
+    def start(self, live=False):
         if self.listening:
             return
         self.job += 1
@@ -273,6 +325,9 @@ class Speech:
         self.started = time.monotonic()
         self.stop_at = None
         self.last_use = self.started
+        self.live = live
+        self.live_at = self.started + LIVE_FIRST
+        self.live_from, self.live_done, self.live_words = 0, "", []
         emit("listening")
         # the model loads while you talk
         if self.server_bin and not self.server_broken:
@@ -400,14 +455,12 @@ class Speech:
         try:
             # a moment of silence after the last word: Whisper ends sentences better
             pcm += b"\0\0" * int(RATE * 0.25)
-            with wave.open(path, "wb") as w:
-                w.setnchannels(1)
-                w.setsampwidth(2)
-                w.setframerate(RATE)
-                w.writeframes(pcm)
+            audio = wav(pcm)
             if self.server_bin and not self.server_broken:
-                text = self.via_server(path, job)
+                text = self.via_server(audio, job)
             if text is None and self.cli and job == self.job:
+                with open(path, "wb") as f:
+                    f.write(audio)
                 text = self.via_cli(path)
         except Exception as e:      # never leave the shell waiting
             self.log("transcribe:", repr(e))
@@ -473,16 +526,20 @@ class Speech:
             self.log("whisper-server started (port %d%s)" % (self.port, "" if self.gpu else ", CPU only"))
             return True
 
-    def via_server(self, path, job):
-        """the text, or None (then whisper-cli does it)"""
-        with open(path, "rb") as f:
-            audio = f.read()
+    @staticmethod
+    def form(audio):
+        """the recording as whisper-server takes it: (content type, body)"""
         b = uuid.uuid4().hex
         body = b""
         for k, v in (("response_format", "json"), ("suppress_non_speech", "true"), ("suppress_nst", "true")):
             body += ("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (b, k, v)).encode()
         body += ("--%s\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\n"
                  "Content-Type: audio/wav\r\n\r\n" % b).encode() + audio + ("\r\n--%s--\r\n" % b).encode()
+        return "multipart/form-data; boundary=" + b, body
+
+    def via_server(self, audio, job):
+        """the text, or None (then whisper-cli does it)"""
+        kind, body = self.form(audio)
         deadline = time.monotonic() + self.a.load_timeout
         ended = 0                   # servers that ended under this request
         while True:
@@ -501,7 +558,7 @@ class Speech:
                 continue
             try:
                 conn = http.client.HTTPConnection("127.0.0.1", port, timeout=300)
-                conn.request("POST", "/inference", body, {"Content-Type": "multipart/form-data; boundary=" + b})
+                conn.request("POST", "/inference", body, {"Content-Type": kind})
                 res = conn.getresponse()
                 data = res.read()
                 conn.close()
@@ -538,6 +595,79 @@ class Speech:
                 return None
             return answer.get("text", "") if isinstance(answer, dict) else ""
 
+    # ── live words ─────────────────────────────────────────────────────────────
+    def live_round(self, now):
+        """(the main loop, while recording) time for another round?"""
+        if not self.live or self.live_busy or self.live_slow >= 2 or now < self.live_at or \
+                self.stop_at is not None or not self.server_bin or self.server_broken or self.server is None:
+            return
+        voices = self.levels.voices
+        first, last = self.live_from, len(voices)
+        if sum(voices[first:]) < MIN_VOICED:
+            return
+        cut = None
+        if (last - first) * FRAME > LIVE_CUT * RATE:
+            # a long part: up to the last pause in it, that much is settled then
+            run = 0
+            for i in range(last - 1, first + int(3 * RATE / FRAME), -1):
+                run = 0 if voices[i] else run + 1
+                if run >= LIVE_PAUSE:
+                    cut = i + run // 2
+                    break
+        end = cut or last
+        pcm = bytes(self.pcm[first * FRAME_BYTES:end * FRAME_BYTES])
+        self.live_busy = True
+        threading.Thread(target=self.live_listen, args=(pcm, sum(voices[first:end]), cut, self.job), daemon=True).start()
+
+    def live_listen(self, pcm, voiced, cut, job):
+        t0 = time.monotonic()
+        text = None
+        try:
+            kind, body = self.form(wav(pcm + b"\0\0" * int(RATE * 0.2)))
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
+            conn.connect()
+            self.live_conn = conn
+            try:
+                conn.request("POST", "/inference", body, {"Content-Type": kind})
+                res = conn.getresponse()
+                answer = json.loads(res.read().decode("utf-8", "replace")) if res.status == 200 else None
+                if isinstance(answer, dict) and isinstance(answer.get("text"), str):
+                    text = clean(answer["text"], voiced)
+                    self.server_up = True
+            finally:
+                self.live_conn = None
+                conn.close()
+        except (OSError, http.client.HTTPException, ValueError, AttributeError):
+            pass                            # still loading the model, or cut off: the next round does it
+        took = time.monotonic() - t0
+        if text is not None and job == self.job and self.listening and self.stop_at is None:
+            self.live_slow = self.live_slow + 1 if took > LIVE_SLOW else 0
+            if self.live_slow >= 2:
+                self.log("live words: %.1f s for %.1f s of speech is too slow, switched off" % (took, len(pcm) / FRAME_BYTES * FRAME / RATE))
+            words = text.split()
+            if cut is not None:
+                # (what the round before heard after the pause stays on the screen until the next one)
+                self.live_done = (self.live_done + " " + text).strip()
+                self.live_from, self.live_words = cut, self.live_words[len(words):]
+                sure, maybe = self.live_done, " ".join(self.live_words)
+            else:
+                n = agreed(self.live_words, words)
+                self.live_words = words
+                sure, maybe = (self.live_done + " " + " ".join(words[:n])).strip(), " ".join(words[n:])
+            if sure or maybe:
+                emit("partial", json.dumps({"sure": sure, "maybe": maybe}))
+        self.live_at = time.monotonic() + max(LIVE_EVERY, took)
+        self.live_busy = False
+
+    def cut_live(self):
+        """the keys were let go: the model has the whole recording to do now, not another round"""
+        conn = self.live_conn
+        if conn is not None and conn.sock is not None:
+            try:
+                conn.sock.shutdown(socket.SHUT_RDWR)
+            except (OSError, AttributeError):
+                pass
+
     def via_cli(self, path):
         base = path[:-4]
         tries = [True, False] if self.gpu else [False]
@@ -573,32 +703,46 @@ class Speech:
         stop_process(server)
 
     # ── putting the text in ────────────────────────────────────────────────────
-    def put(self, text, copy_only):
-        how = "clipboard"
+    def copy(self, text):
+        """the text to the clipboard (wl-copy goes on in the background to hand it out)"""
+        p = None
+        try:
+            p = subprocess.Popen(["wl-copy"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+            p.communicate(text.encode("utf-8"), timeout=3)
+            if p.returncode == 0:
+                return True
+            self.log("wl-copy ended with", p.returncode)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            self.log("copying the text:", repr(e))
+            stop_process(p, 0.5)
+        return False
+
+    def type(self, text):
+        """the text into the focused window: how it went in, or None"""
         quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            if not copy_only:
-                # the way an input method does (emoji-insert.py: GTK and Qt apps, Firefox, kitty ...)
-                here = os.path.dirname(os.path.abspath(__file__))
-                r = subprocess.run([sys.executable, "-I", os.path.join(here, "emoji-insert.py"), text],
-                                   timeout=5, **quiet)
+            # the way an input method does (emoji-insert.py: GTK and Qt apps, Firefox, kitty ...)
+            here = os.path.dirname(os.path.abspath(__file__))
+            r = subprocess.run([sys.executable, "-I", os.path.join(here, "emoji-insert.py"), text],
+                               timeout=5, **quiet)
+            if r.returncode == 0:
+                return "input"
+            if shutil.which("wtype"):
+                # apps that don't say they have a text field (Electron, X11): typed as keys
+                r = subprocess.run(["wtype", "--", text], timeout=30, **quiet)
                 if r.returncode == 0:
-                    how = "input"
-                elif shutil.which("wtype"):
-                    # apps that don't say they have a text field (Electron, X11): typed as keys
-                    r = subprocess.run(["wtype", "--", text], timeout=30, **quiet)
-                    if r.returncode == 0:
-                        how = "wtype"
-            if how == "clipboard":
-                p = subprocess.Popen(["wl-copy"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                                     stderr=subprocess.DEVNULL)
-                p.communicate(text.encode("utf-8"), timeout=5)
-                if p.returncode != 0:
-                    how = "failed"
+                    return "wtype"
         except (OSError, subprocess.TimeoutExpired) as e:
-            self.log("putting the text in:", repr(e))
-            how = "failed" if how == "clipboard" else how
-        emit("typed", how)
+            self.log("typing the text:", repr(e))
+        return None
+
+    def put(self, text, copy_only):
+        # always copied, also when it is typed: it is there to paste once more, or should the
+        # window have had no text field after all
+        copied = self.copy(text)
+        how = None if copy_only else self.type(text)
+        emit("typed", how or ("clipboard" if copied else "failed"))
 
     # ── the loop ───────────────────────────────────────────────────────────────
     def tick(self):
@@ -614,7 +758,10 @@ class Speech:
                 self.finish()
             elif self.stop_at is None and now - self.started > self.a.max_seconds:
                 self.stop_at = now
+                self.cut_live()
                 emit("working")
+            else:
+                self.live_round(now)
         elif self.server is not None and self.busy == 0 and now - self.last_use > self.a.idle:
             self.unload()
 

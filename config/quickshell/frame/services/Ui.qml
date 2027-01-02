@@ -28,6 +28,8 @@ Singleton {
     property bool wallpaperOpen: false      // the wallpaper switcher in the island (SUPER + CTRL + Left / Right, modules/Island.qml)
     property bool themeOpen: false          // the theme switcher in the island (SUPER + CTRL + Up / Down, the same place)
     property bool settingsOpen: false       // the Settings app's window (modules/Settings.qml)
+    property string settingsPage: ""        // ... go to this page of it ("ai"); it empties this again
+    property bool aiOpen: false             // the AI chat is open and has the keyboard (services/Ai.qml)
     // launcher / switcher sheets growing out of the island, open or still closing
     // (components/IslandSheet.qml): while there is one the island's top row steps aside
     property int islandSheets: 0
@@ -151,7 +153,9 @@ Singleton {
 
     // The Settings app: opens its window, or brings it to the front (it may be on
     // another workspace, or minimized) when it is open already.
-    function openSettings() {
+    function openSettings(page) {
+        if (page)
+            settingsPage = page;
         if (!settingsOpen) {
             settingsOpen = true;
             return;

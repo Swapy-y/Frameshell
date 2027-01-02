@@ -38,6 +38,14 @@ import qs
 //    speechDisabled    the Settings app's Speech to text page ("Disable speech to text"):
 //                      holding SUPER + Backspace does nothing and nothing of it runs
 //                      (services/Speech.qml)
+//    speechLive        ... "Show the words as you speak": the island (or the AI chat) shows what
+//                      was heard so far while you still talk
+//    aiDisabled        the Settings app's AI page ("Disable AI"): SUPER + A does nothing and
+//                      nothing of the AI chat runs (services/Ai.qml)
+//    aiModel           ... the Claude model it uses ("claude-sonnet-5-6")
+//    aiWebSearch       ... Normal mode may search the web
+//    aiVoiceSend       ... what you dictate into the chat is sent as soon as you stop talking
+//    aiSteps           ... Control mode asks whether to go on after this many steps
 // ═══════════════════════════════════════════════════════════════════════════
 Singleton {
     id: root
@@ -59,6 +67,12 @@ Singleton {
     property alias powerLogo: adapter.powerLogo
     property alias showAllWallpapers: adapter.showAllWallpapers
     property alias speechDisabled: adapter.speechDisabled
+    property alias speechLive: adapter.speechLive
+    property alias aiDisabled: adapter.aiDisabled
+    property alias aiModel: adapter.aiModel
+    property alias aiWebSearch: adapter.aiWebSearch
+    property alias aiVoiceSend: adapter.aiVoiceSend
+    property alias aiSteps: adapter.aiSteps
 
     // While holdWrites is true a change is not written at once: a preset sets several of them in
     // one go (services/Presets.qml), then calls write() - see Config.holdWrites for why.
@@ -101,6 +115,12 @@ Singleton {
             property bool powerLogo: true
             property bool showAllWallpapers: false
             property bool speechDisabled: false
+            property bool speechLive: true
+            property bool aiDisabled: false
+            property string aiModel: "claude-sonnet-5-6"
+            property bool aiWebSearch: true
+            property bool aiVoiceSend: false
+            property int aiSteps: 40
         }
     }
 }

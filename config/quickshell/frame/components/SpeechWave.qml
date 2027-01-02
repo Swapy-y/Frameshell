@@ -10,22 +10,29 @@ import qs
 //    listening   your voice as a waveform of round-ended bars that scrolls to the
 //                left - the newest on the right, growing in; silence is a row of
 //                dots; the past fades away on the left
+//                Once the first words are heard (`words` + `wordsMaybe`) they take
+//                its place: one line in the middle, where a message shows. It moves
+//                to the left as you go on, what was said last always in sight; the
+//                words that may still change are paler
 //    working     the bars stop and settle into an even row of dots, a soft light
-//                runs over them while the words are worked out
+//                runs over them - or over the words - while the text is worked out
 //    message     a short sentence instead (what it says is kept while it goes)
 //
 //  push(level) adds the loudness of the next 40 ms (0..1, scripts/speech.py
 //  measures it against the room's own noise). The parent sizes it: the
-//  waveform is `waveW` wide, in the middle; `messageW` is the width the message
-//  needs. `running`: on screen (the waveform only moves then).
+//  waveform and the line of words are `waveW` wide, in the middle; `messageW` is
+//  the width the message needs. `running`: on screen (they only move then).
 // ═══════════════════════════════════════════════════════════════════════════
 Item {
     id: root
 
     property string phase: "idle"
     property string message: ""
+    property string words: ""           // heard so far: the ones that stay ...
+    property string wordsMaybe: ""      // ... and the last ones, which may still change
     property bool running: true
     property color ink: Config.frameColors.text
+    property color paper: Config.frameColors.background     // what it is drawn on (the words fade into it)
     property real waveW: Theme.px(212)
     property real maxH: Theme.px(28)
 
@@ -40,6 +47,30 @@ Item {
             shownMessage = message;
     }
     Component.onCompleted: shownMessage = message
+
+    // the words are there (kept, like the message, while it all goes)
+    property bool talked: false
+    property string shownWords: ""
+    readonly property string wordsNow: plain(words) + (words !== "" && wordsMaybe !== "" ? " " : "") + (wordsMaybe !== "" ? "<font color=\"" + Config.frameColors.textSecondary + "\">" + plain(wordsMaybe) + "</font>" : "")
+    onWordsNowChanged: Qt.callLater(takeWords)      // (once both have changed)
+
+    function plain(text) {
+        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    }
+    function takeWords() {
+        if (phase !== "listening" || (words === "" && wordsMaybe === ""))
+            return;
+        shownWords = wordsNow;      // (first: the line finds its place before it shows)
+        talked = true;
+    }
+    // gone: nothing of it may flash up the next time
+    onRunningChanged: {
+        if (!running) {
+            talked = false;
+            shownWords = "";
+            look = "listening";
+        }
+    }
 
     readonly property real barW: Math.max(2, Theme.px(3))   // a bar, and a dot: as wide as it is round
     readonly property real pitch: Math.max(4, Theme.px(6))  // a bar and the gap after it
@@ -68,13 +99,23 @@ Item {
         }
     }
 
+    // 0 = the voice (or the dots), 1 = the words in its place
+    property real wordsP: talked ? 1 : 0
+    Behavior on wordsP {
+        NumberAnimation {
+            duration: Theme.ms(300)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Theme.curveDecel
+        }
+    }
+
     // the waveform: {v: 0..1, t: when it came, on the `scroll` clock}, the newest last
     property var vals: []
     property real clock: 0          // seconds, every frame (the light)
     property real scroll: 0         // seconds of scrolling: it stops once you let go
 
     function push(v) {
-        if (phase !== "listening")
+        if (phase !== "listening" || wordsP === 1)
             return;
         const last = vals.length ? vals[vals.length - 1] : null;
         const prev = last ? last.v : 0;
@@ -104,12 +145,15 @@ Item {
         // (not a binding on the phase: it may not have caught up with the new phase yet)
         if (phase === "listening" || phase === "working" || phase === "message")
             look = phase;
-        if (phase === "listening")
+        if (phase === "listening") {
             reset();
+            talked = false;
+            takeWords();            // (the window went fullscreen while you talk: they are there already)
+        }
     }
 
     FrameAnimation {
-        running: root.running && root.look !== "message"
+        running: root.running && root.look !== "message" && !(root.wordsP === 1 && root.look === "listening")
         onTriggered: {
             const dt = Math.min(0.1, frameTime);
             root.clock += dt;
@@ -138,7 +182,8 @@ Item {
         x: Math.round((root.width - width) / 2)
         width: root.waveW
         height: root.height
-        opacity: 1 - root.msgP
+        // (the voice is nearly gone before the words come in: never one over the other)
+        opacity: (1 - root.msgP) * (1 - root.ease01(root.wordsP / 0.6))
         visible: opacity > 0.01
 
         Repeater {
@@ -178,6 +223,143 @@ Item {
                 antialiasing: true
                 color: root.ink
                 opacity: edge * (1 - root.workP * (1 - (0.3 + 0.7 * glow)))
+            }
+        }
+    }
+
+    // the words, in its place
+    Item {
+        id: line
+        x: Math.round((root.width - width) / 2)
+        width: Math.round(root.waveW)
+        height: root.height
+        opacity: (1 - root.msgP) * root.ease01((root.wordsP - 0.4) / 0.6)
+        visible: opacity > 0.01
+        clip: true
+
+        Text {
+            id: heard
+
+            // where it belongs: in the middle - longer than the line, its end at the right edge
+            property real at: 0
+            property real before: 0         // how wide it was
+            x: at
+            // it glides to the left, on and on while you talk (a new place doesn't stop it)
+            Behavior on x {
+                enabled: root.wordsP > 0.05 && Theme.ms(420) > 0
+                SmoothedAnimation {
+                    duration: Theme.ms(420)
+                    velocity: -1
+                }
+            }
+
+            function place() {
+                const w = implicitWidth;
+                const room = line.width;
+                const to = Math.round(w <= room ? (room - w) / 2 : room - w);
+                // the last words were heard anew and got a little shorter: it waits for the
+                // next ones where it is, instead of going back to the right
+                const slack = w <= room ? (at >= 0 ? Theme.px(20) : 0) : Theme.px(80);
+                if (root.wordsP <= 0.05 || to < at || to - at > slack)
+                    at = to;
+                // what is new fades in
+                if (root.wordsP > 0.05 && w > before) {
+                    fresh.x = before;
+                    freshIn.restart();
+                }
+                before = w;
+            }
+            onImplicitWidthChanged: place()
+
+            // on the line a message is on, whatever letters are in it
+            y: msgText.y + msgText.baselineOffset - baselineOffset
+            textFormat: Text.StyledText
+            text: root.shownWords
+            color: root.ink
+            font: msgText.font
+            renderType: msgText.renderType
+
+            Rectangle {
+                id: fresh
+                width: Math.max(0, heard.width - x + Theme.px(2))
+                height: heard.height
+                color: root.paper
+                opacity: 0
+                visible: opacity > 0.01
+            }
+            NumberAnimation {
+                id: freshIn
+                target: fresh
+                property: "opacity"
+                from: 1
+                to: 0
+                duration: Theme.ms(260)
+            }
+        }
+
+        // longer than the line: it fades out on the left, and comes in softly on the right
+        // (these are only as tall as the words: nothing of them shows outside the block)
+        Rectangle {
+            width: Theme.px(48)
+            y: heard.y
+            height: heard.height
+            opacity: Math.max(0, Math.min(1, -heard.x / Theme.px(12)))
+            visible: opacity > 0.01
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop {
+                    position: 0
+                    color: root.paper
+                }
+                GradientStop {
+                    position: 1
+                    color: Qt.alpha(root.paper, 0)
+                }
+            }
+        }
+        Rectangle {
+            x: parent.width - width
+            width: Theme.px(28)
+            y: heard.y
+            height: heard.height
+            opacity: Math.max(0, Math.min(1, (heard.x + heard.width - line.width) / Theme.px(12)))
+            visible: opacity > 0.01
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop {
+                    position: 0
+                    color: Qt.alpha(root.paper, 0)
+                }
+                GradientStop {
+                    position: 1
+                    color: root.paper
+                }
+            }
+        }
+
+        // let go: they are dimmed, and the light that runs over the dots runs over them
+        Rectangle {
+            readonly property real run: (root.clock % 1.3) / 1.3
+            x: line.width * (1.4 * run - 0.2) - width / 2
+            width: 3 * line.width
+            y: heard.y
+            height: heard.height
+            opacity: 0.6 * root.workP
+            visible: opacity > 0.01
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop {
+                    position: 0.43
+                    color: root.paper
+                }
+                GradientStop {
+                    position: 0.5
+                    color: Qt.alpha(root.paper, 0)
+                }
+                GradientStop {
+                    position: 0.57
+                    color: root.paper
+                }
             }
         }
     }

@@ -11,9 +11,9 @@ import qs.components
 //  SpeechOverlay.qml - speech to text (SUPER + Backspace, services/Speech.qml):
 //  passes on what hyprland.lua says, and shows the voice where the island can't.
 //
-//  Your voice shows in the island (modules/Island.qml). Over a window
+//  Your voice, then your words show in the island (modules/Island.qml). Over a window
 //  that covers the whole screen the island is hidden: then a black capsule at the
-//  top in the middle shows it instead (components/SpeechCapsule.qml), on a layer
+//  top in the middle shows them instead (components/SpeechCapsule.qml), on a layer
 //  over everything. It never takes the keyboard or a click - the window you talk
 //  to keeps the focus.
 //
@@ -111,7 +111,8 @@ Scope {
             required property var modelData
             readonly property bool here: Speech.screenName !== "" ? modelData.name === Speech.screenName : modelData === Quickshell.screens[0]
             // only where the island is hidden: a window covers the screen
-            readonly property bool wanted: here && Speech.islandCovered
+            // (not over the AI chat, which shows it itself)
+            readonly property bool wanted: here && Speech.islandCovered && !Speech.toChat
             // room round the capsule for its shadow (components/CardShadow.qml)
             readonly property real pad: Theme.pop(34) + Theme.pop(8) + Theme.px(4)
             readonly property real top: Theme.px(10)
@@ -138,6 +139,8 @@ Scope {
                 y: win.top
                 phase: win.wanted ? Speech.phase : "idle"
                 message: Speech.message
+                words: win.wanted ? Speech.words : ""
+                wordsMaybe: win.wanted ? Speech.wordsMaybe : ""
             }
 
             Connections {

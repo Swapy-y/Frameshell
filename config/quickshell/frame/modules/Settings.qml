@@ -51,6 +51,9 @@ import "../components/search.js" as Search
 //                  a password, disconnect, forget - only while Wi-Fi is on
 //    "bluetooth"   the devices (services/Net.qml, net/BtBackend.qml): connect, pair,
 //                  disconnect, forget - only while Bluetooth is on
+//    "ai"          (above the page's settings) your API key for Claude - a field and Save, or
+//                  that there is one and Remove - and the model the AI chat uses
+//                  (services/Ai.qml)
 //    "devices"     cards for the sound output and input (services/AudioDevices.qml),
 //                  the keyboard, the mouse and a touchpad
 //                  (Config.repeatDelay ..., kept in input.json, handed to Hyprland by
@@ -359,15 +362,56 @@ Scope {
             key: "speech",
             name: "Speech to text",
             icon: "set-speech",
-            description: "Hold Super + Backspace and talk. Let go, and what you said is typed into the window you are in - worked out on this computer, nothing is sent anywhere.",
+            description: "Hold Super + Backspace and talk. Let go, and what you said is typed into the window you are in, and copied - worked out on this computer, nothing is sent anywhere.",
             keywords: "speech text voice dictation dictate talk speak microphone mic whisper transcribe transcription typing ai model offline backspace",
             settings: [
+                {
+                    key: "speechLive",
+                    name: "Show the words as you speak",
+                    description: "Once you start talking, what was heard so far takes the place of the moving bars. The last words can still change. Needs a graphics card that is quick enough; on a slower computer it stops by itself."
+                },
                 {
                     key: "speechDisabled",
                     name: "Disable speech to text",
                     description: "Super + Backspace does nothing, and nothing of it runs in the background."
                 }
             ]
+        },
+        {
+            key: "ai",
+            name: "AI",
+            icon: "set-ai",
+            description: "Super + A opens a chat with Claude in the island. Normal answers questions. Control sees your screen and uses your mouse and keyboard - Super + A stops it.",
+            keywords: "ai artificial intelligence claude anthropic chat assistant chatbot ask question control computer use mouse keyboard automation agent api key model haiku sonnet opus web search voice steps",
+            settings: [
+                {
+                    key: "aiWebSearch",
+                    name: "Search the web",
+                    description: "In Normal mode it looks things up when a question needs it. Each search costs one US cent."
+                },
+                {
+                    key: "aiVoiceSend",
+                    name: "Send when I stop talking",
+                    description: "What you dictate into the chat is sent at once. Off: you can read and change it first, Enter sends it."
+                },
+                {
+                    key: "aiSteps",
+                    kind: "slider",
+                    name: "Steps before it asks",
+                    description: "In Control mode it stops after this many steps and asks whether to go on.",
+                    min: 10,
+                    max: 100,
+                    step: 5,
+                    get: () => Store.aiSteps,
+                    set: v => Store.aiSteps = v
+                },
+                {
+                    key: "aiDisabled",
+                    name: "Disable AI",
+                    description: "Super + A does nothing, and nothing of it runs in the background."
+                }
+            ],
+            extra: "ai"
         },
         {
             key: "keybinds",
@@ -861,6 +905,22 @@ Scope {
                     current = shown[0].key;
             }
 
+            // opened from somewhere else for one page (Ui.openSettings("ai"))
+            function goToPage() {
+                if (Ui.settingsPage === "")
+                    return;
+                field.text = "";
+                current = Ui.settingsPage;
+                Ui.settingsPage = "";
+            }
+            Component.onCompleted: goToPage()
+            Connections {
+                target: Ui
+                function onSettingsPageChanged() {
+                    win.goToPage();
+                }
+            }
+
             // another page starts at its top
             onCurrentChanged: flick.contentY = 0
 
@@ -1171,6 +1231,14 @@ Scope {
                                     color: Config.textSecondary
                                 }
                             }
+                        }
+
+                        // (the AI page: the key and the model come first)
+                        Loader {
+                            width: parent.width
+                            active: win.page !== null && win.page.extra === "ai"
+                            visible: active
+                            sourceComponent: aiCard
                         }
 
                         // its settings: one row each, a thin line between them
@@ -2345,6 +2413,281 @@ Scope {
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: Presets.remove(presetTile.modelData.name)
                                             }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── AI ───────────────────────────────────────────────────
+                // Your API key (checked with Anthropic before it is kept: services/Ai.qml,
+                // scripts/ai.py) and the model. The key is never shown again.
+                Component {
+                    id: aiCard
+
+                    Column {
+                        id: aiCol
+                        spacing: Theme.sp(12)
+                        Component.onCompleted: Ai.wake()
+
+                        DeviceCard {
+                            id: keyCard
+                            width: aiCol.width
+                            collapsible: false
+                            expanded: true
+                            title: "API key"
+                            icon: "lock"
+                            description: Ai.hasKey ? "There is a key. It is saved on this computer, in a file only you can read, and only ever sent to Anthropic." : "The chat uses Claude through Anthropic’s API. Make a key there, paste it here, and put some credit on that account: every question costs a little. A Claude subscription doesn’t pay for it by itself."
+
+                            function save() {
+                                const key = keyField.text.trim();
+                                if (key === "" || Ai.keyChecking)
+                                    return;
+                                Ai.setKey(key);
+                            }
+                            // taken: the field empties and lets go of the keys
+                            Connections {
+                                target: Ai
+                                function onKeyCheckingChanged() {
+                                    if (!Ai.keyChecking && Ai.keyNote === "") {
+                                        keyField.text = "";
+                                        ui.forceActiveFocus();
+                                    }
+                                }
+                            }
+
+                            side: [
+                                Rectangle {
+                                    id: pageBtn
+                                    width: pageLabel.implicitWidth + Theme.sp(24)
+                                    height: Theme.sp(32)
+                                    radius: Theme.sp(10)
+                                    color: pageArea.containsMouse ? Config.controlButtonHover : Config.controlButton
+
+                                    Behavior on color {
+                                        CAnim {}
+                                    }
+                                    Txt {
+                                        id: pageLabel
+                                        anchors.centerIn: parent
+                                        text: Ai.hasKey ? "Remove" : "Get a key"
+                                        font.pixelSize: Theme.sp(13)
+                                        font.weight: Font.Medium
+                                    }
+                                    MouseArea {
+                                        id: pageArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            if (Ai.hasKey)
+                                                Ai.setKey("");
+                                            else
+                                                Quickshell.execDetached(["xdg-open", "https://platform.claude.com/keys/api-keys"]);
+                                        }
+                                    }
+                                }
+                            ]
+
+                            Item {
+                                visible: !Ai.hasKey
+                                width: keyCard.width
+                                height: !Ai.hasKey ? keyBox.height + (keyNote.visible ? keyNote.height + Theme.sp(10) : 0) + Theme.sp(20) : 0
+
+                                Rectangle {
+                                    id: keyBox
+                                    x: keyCard.inset
+                                    y: Theme.sp(4)
+                                    width: Math.max(0, keyBtn.x - Theme.sp(8) - x)
+                                    height: Theme.sp(36)
+                                    radius: Theme.sp(10)
+                                    color: Config.background
+                                    border.width: Theme.border
+                                    border.color: keyField.activeFocus ? Config.fieldFocusBorder : Config.background
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.IBeamCursor
+                                        onClicked: keyField.forceActiveFocus()
+                                    }
+                                    TextInput {
+                                        id: keyField
+                                        anchors.fill: parent
+                                        anchors.leftMargin: Theme.sp(12)
+                                        anchors.rightMargin: Theme.sp(12)
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        echoMode: TextInput.Password
+                                        passwordCharacter: "•"
+                                        color: Config.text
+                                        selectionColor: Config.selectionBackground
+                                        selectedTextColor: Config.text
+                                        font.family: Theme.font
+                                        font.pixelSize: Theme.sp(14)
+                                        renderType: Text.QtRendering
+                                        clip: true
+                                        selectByMouse: true
+                                        onTextEdited: Ai.keyNote = ""
+                                        Keys.onReturnPressed: keyCard.save()
+                                        Keys.onEnterPressed: keyCard.save()
+                                        Keys.onEscapePressed: {
+                                            text = "";
+                                            ui.forceActiveFocus();
+                                        }
+                                    }
+                                    Txt {
+                                        anchors.fill: keyField
+                                        visible: keyField.text.length === 0
+                                        text: "sk-ant-…"
+                                        font.pixelSize: Theme.sp(14)
+                                        color: Config.textTertiary
+                                    }
+                                }
+
+                                Rectangle {
+                                    id: keyBtn
+                                    readonly property bool usable: keyField.text.trim().length > 0 && !Ai.keyChecking
+                                    x: parent.width - width - keyCard.inset
+                                    y: keyBox.y + Math.round((keyBox.height - height) / 2)
+                                    width: keyLabel.implicitWidth + Theme.sp(24)
+                                    height: Theme.sp(32)
+                                    radius: Theme.sp(10)
+                                    color: Config.text
+                                    opacity: usable ? 1 : 0.45
+                                    scale: keyArea.pressed ? 0.95 : 1
+
+                                    Behavior on opacity {
+                                        Anim {
+                                            duration: Theme.durFast
+                                        }
+                                    }
+                                    Txt {
+                                        id: keyLabel
+                                        anchors.centerIn: parent
+                                        text: Ai.keyChecking ? "Checking…" : "Save"
+                                        font.pixelSize: Theme.sp(13)
+                                        font.weight: Font.Medium
+                                        color: Config.background
+                                    }
+                                    MouseArea {
+                                        id: keyArea
+                                        anchors.fill: parent
+                                        enabled: keyBtn.usable
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: keyCard.save()
+                                    }
+                                }
+
+                                Txt {
+                                    id: keyNote
+                                    visible: Ai.keyNote !== ""
+                                    x: keyCard.inset
+                                    y: keyBox.y + keyBox.height + Theme.sp(10)
+                                    width: parent.width - 2 * x
+                                    wrapMode: Text.WordWrap
+                                    text: Ai.keyNote
+                                    font.pixelSize: Theme.sp(12)
+                                    font.weight: Font.Medium
+                                    color: Config.warning
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: aiCol.width
+                            height: models.height
+                            radius: ui.cardRadius
+                            color: Config.cardBackground
+
+                            Column {
+                                id: models
+                                width: parent.width
+
+                                Repeater {
+                                    model: [
+                                        {
+                                            id: "claude-haiku-5-5",
+                                            name: "Haiku 5.5",
+                                            text: "The quickest and by far the cheapest. Good for questions, less sure of itself on the screen."
+                                        },
+                                        {
+                                            id: "claude-sonnet-5-6",
+                                            name: "Sonnet 5.6",
+                                            text: "Quick, and good at both. A Control task of 20 steps costs roughly 20 cents."
+                                        },
+                                        {
+                                            id: "claude-opus-5-6",
+                                            name: "Opus 5.6",
+                                            text: "The most capable of the three, slower, at twice Sonnet’s price."
+                                        }
+                                    ]
+
+                                    Item {
+                                        id: modelRow
+                                        required property var modelData
+                                        required property int index
+                                        readonly property bool used: Store.aiModel === modelData.id
+
+                                        width: models.width
+                                        height: Math.max(Theme.sp(64), modelTexts.height + 2 * Theme.sp(14))
+
+                                        Rectangle {
+                                            visible: modelRow.index > 0
+                                            x: Theme.sp(16)
+                                            width: parent.width - 2 * x
+                                            height: 1
+                                            color: Config.divider
+                                        }
+                                        Column {
+                                            id: modelTexts
+                                            x: Theme.sp(16)
+                                            y: Math.round((parent.height - height) / 2)
+                                            width: Math.max(0, modelDot.x - x - Theme.sp(16))
+                                            spacing: Theme.sp(3)
+
+                                            Txt {
+                                                width: parent.width
+                                                text: modelRow.modelData.name
+                                                font.pixelSize: Theme.sp(15)
+                                                font.weight: Font.Medium
+                                            }
+                                            Txt {
+                                                width: parent.width
+                                                wrapMode: Text.WordWrap
+                                                text: modelRow.modelData.text
+                                                font.pixelSize: Theme.sp(12)
+                                                font.weight: Font.Medium
+                                                color: Config.textSecondary
+                                            }
+                                        }
+                                        // the one in use: a white ring with a dot in it
+                                        Rectangle {
+                                            id: modelDot
+                                            x: parent.width - width - Theme.sp(16)
+                                            y: Math.round((parent.height - height) / 2)
+                                            width: Theme.sp(20)
+                                            height: width
+                                            radius: width / 2
+                                            color: "transparent"
+                                            border.width: Theme.sp(2)
+                                            border.color: modelRow.used ? Config.text : Config.inactive
+                                            antialiasing: true
+
+                                            Rectangle {
+                                                anchors.centerIn: parent
+                                                width: Theme.sp(10)
+                                                height: width
+                                                radius: width / 2
+                                                color: Config.text
+                                                visible: modelRow.used
+                                                antialiasing: true
+                                            }
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: Store.aiModel = modelRow.modelData.id
                                         }
                                     }
                                 }

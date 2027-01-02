@@ -31,6 +31,8 @@ import "shapes.js" as Shapes
 //    area        the sheet on the screen right now (the window's input area while
 //                it closes)
 //    shown       still on the screen (open, or closing)
+//    reshaping   set it while sheetW / sheetH glide to another size: the content is cut off
+//                at the rounded shape then too, as while it grows
 // ═══════════════════════════════════════════════════════════════════════════
 Item {
     id: root
@@ -39,6 +41,7 @@ Item {
     property bool open: false
     property real sheetW: Theme.px(600)
     property real sheetH: Theme.px(300)
+    property bool reshaping: false
 
     default property alias content: body.data
     readonly property Item contentItem: body
@@ -206,7 +209,7 @@ Item {
             id: mask
             width: body.width
             height: body.height
-            active: root.shown && root.p !== 1
+            active: root.shown && (root.p !== 1 || root.reshaping)
             path: flap.pathData
             originX: Math.round((root.width - root.openW) / 2)
         }

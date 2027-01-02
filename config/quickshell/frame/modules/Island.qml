@@ -54,8 +54,11 @@ import "../components/shapes.js" as Shapes
 //  wider and a little taller, its top row makes way, and your voice shows in it -
 //  a waveform scrolling in from the right while you talk, a row of dots with a
 //  light running over it while the words are worked out, a short sentence when
-//  there is something to say (components/SpeechWave.qml). It shrinks back into
-//  the notch when the text is in. Hovering doesn't open the island meanwhile.
+//  there is something to say (components/SpeechWave.qml). Once the first words are
+//  heard they take the waveform's place and move to the left as you go on, the ones
+//  that may still change paler (Store.speechLive). It keeps one size all the while,
+//  and shrinks back into the notch when the text is in. Hovering doesn't open the island meanwhile.
+//  (Dictating into the AI chat, the chat shows all that itself: modules/AiChat.qml.)
 // ═══════════════════════════════════════════════════════════════════════════
 Item {
     id: root
@@ -141,17 +144,19 @@ Item {
     }
 
     // speech to text: your voice in the island (services/Speech.qml)
-    readonly property bool speaking: Speech.screenName === screenName && (Speech.phase === "listening" || Speech.phase === "working" || Speech.phase === "message")
+    readonly property bool speaking: Speech.screenName === screenName && !Speech.toChat && (Speech.phase === "listening" || Speech.phase === "working" || Speech.phase === "message")
     property real sp: speaking ? 1 : 0          // 0 = notch, 1 = the voice
     Behavior on sp {
         PanelAnim {
             opening: root.speaking
         }
     }
-    // its size: wide enough for the waveform, or the message (in the island's middle)
-    readonly property real speechWaveW: Theme.px(312)
+    // its size, the same whatever it shows: the waveform, the words or a message (only one
+    // too long for it makes it wider)
+    readonly property real speechLineW: Theme.px(312)
     readonly property real speechPad: Theme.px(44)
-    readonly property real speechWidth: Shapes.lerp(Shapes.sameParity(speechWaveW + 2 * speechPad, parent.width), Shapes.sameParity(Math.max(notchWidth, speechWave.messageW + 2 * Theme.px(34)), parent.width), speechWave.msgP)
+    readonly property real speechBase: Math.max(notchWidth, speechLineW + 2 * speechPad)
+    readonly property real speechWidth: Shapes.lerp(Shapes.sameParity(speechBase, parent.width), Shapes.sameParity(Math.max(speechBase, speechWave.messageW + 2 * Theme.px(34)), parent.width), speechWave.msgP)
     readonly property real speechHeight: Theme.px(52)
 
     // Click to expand: the island was clicked while it peeked (until the pointer leaves it)
@@ -1324,7 +1329,9 @@ Item {
             running: parent.visible
             phase: root.speaking ? Speech.phase : "idle"
             message: Speech.message
-            waveW: root.speechWaveW
+            words: root.speaking ? Speech.words : ""
+            wordsMaybe: root.speaking ? Speech.wordsMaybe : ""
+            waveW: root.speechLineW
             maxH: Theme.px(26)
 
             Connections {

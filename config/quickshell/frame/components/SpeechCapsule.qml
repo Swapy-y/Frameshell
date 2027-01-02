@@ -7,23 +7,26 @@ import "shapes.js" as Shapes
 //  where the island can't show it: over a window that covers the whole screen
 //  (fullscreen hides the island). A black capsule, the island's colour, at the
 //  top in the middle, with what the island would show (components/SpeechWave.qml).
-//  It pops in with a little spring and shrinks away.
+//  It pops in with a little spring, keeps one size and shrinks away.
 // ═══════════════════════════════════════════════════════════════════════════
 Item {
     id: root
 
     property string phase: "idle"
     property string message: ""
+    property string words: ""
+    property string wordsMaybe: ""
 
     readonly property bool active: phase === "listening" || phase === "working" || phase === "message"
     // still on screen (also while it goes): its window stays until then
     readonly property bool shown: active || appear > 0.001
 
     readonly property real capH: Theme.px(50)
-    // (both as odd / even as the room they are centred in: on whole pixels at rest)
-    readonly property real waveCapW: Shapes.sameParity(Theme.px(300), implicitWidth)
     readonly property real padX: Theme.px(26)
-    readonly property real msgCapW: Math.min(implicitWidth, Shapes.sameParity(wave.messageW + 2 * padX, implicitWidth))
+    // one width whatever it shows (only a message too long for it makes it wider) - as odd /
+    // even as the room it is centred in: on whole pixels at rest
+    readonly property real baseW: Shapes.sameParity(Theme.px(300), implicitWidth)
+    readonly property real msgCapW: Math.max(baseW, Math.min(implicitWidth, Shapes.sameParity(wave.messageW + 2 * padX, implicitWidth)))
 
     implicitWidth: Theme.px(440)                            // room for the widest message
     implicitHeight: capH
@@ -45,7 +48,7 @@ Item {
     Rectangle {
         id: capsule
 
-        width: root.waveCapW + (root.msgCapW - root.waveCapW) * wave.msgP
+        width: root.baseW + (root.msgCapW - root.baseW) * wave.msgP
         height: root.capH
         // exact, not rounded: both of its sides glide while its width changes
         x: (root.width - width) / 2
@@ -75,8 +78,10 @@ Item {
             height: parent.height
             phase: root.phase
             message: root.message
+            words: root.words
+            wordsMaybe: root.wordsMaybe
             running: root.shown
-            waveW: root.waveCapW - 2 * root.padX
+            waveW: root.baseW - 2 * root.padX
             maxH: root.capH - Theme.px(22)
         }
     }

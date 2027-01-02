@@ -21,7 +21,8 @@ https://github.com/user-attachments/assets/de65be1d-8232-40c6-9a1c-8572e26328a8
 - **Panels from the edges** — volume + brightness (top-left), colour picker (top-right), clipboard history (left), quick note (right), calendar with reminders (bottom-right)
 - **Own launcher, app switcher and emoji picker** — no rofi/wofi needed (`SUPER+R`, `SUPER+Space`, `SUPER+.`)
 - **Wallpaper and colour-theme switchers** in the island — ten themes (Default, Noir, Catppuccin Mocha, Everblush, Everforest, Rose Pine, Gruvbox, Kanagawa, Nord, Tokyo Night), each with its own wallpapers, that also restyle GTK, Qt, kitty, Firefox and the window borders
-- **Speech to text** (hold `SUPER+Backspace`) — talk, let go and it is typed into the focused window; OpenAI's Whisper run locally by whisper.cpp, nothing is sent anywhere
+- **Speech to text** (hold `SUPER+Backspace`) — your words show in the island as you say them; let go and the text is typed into the focused window and copied. OpenAI's Whisper run locally by whisper.cpp, nothing is sent anywhere
+- **AI chat** (`SUPER+A`) — Claude in the island, with your own [Anthropic API key](docs/MANUAL.md#3--using-the-shell). *Normal* answers questions, *Control* sees your screen and uses your mouse and keyboard (it is told to ask before it sends, buys or deletes something, and `SUPER+A` stops it at once; pictures of your screen go to Anthropic while it works). Type or talk to it
 - **Picture in picture** (`SUPER+Pause`) — any window becomes a small 16:9 one in the corner that stays on top on every workspace, even over fullscreen
 - **Settings app** — blur, Bubble mode (windows like glass bubbles, needs Hyprland 0.57 or newer), gaps, borders, corner rounding, dock / island auto-hide, up to 10 workspaces, pinned apps, Wi-Fi, Bluetooth, audio devices, mouse and keyboard, keybind list, and **presets** that save your whole look under a name
 - **Screenshot tool** with area selection and drawing (pencil, arrow, rectangle, text)
@@ -99,6 +100,7 @@ The keys are **Hyprland's defaults**; the shell's extras sit on keys the default
 | `SUPER+drag` | move (left) / resize (right) | `Print` · `Shift+Print` | screenshot area · screen |
 | | | `SUPER+Pause` | picture in picture |
 | | | hold `SUPER+Backspace` | speech to text |
+| | | `SUPER+A` | AI chat (stops the AI while it controls the screen) |
 
 At the edge of the screen `SUPER+←/→` and `SUPER+Shift+←/→` continue to the workspace beside it.
 Change keys in the *KEYBINDINGS* section of `~/.config/hypr/hyprland.lua`.

@@ -223,6 +223,9 @@ install_packages() {
         # speech to text (hold SUPER + Backspace): whisper.cpp runs OpenAI's Whisper model on this
         # computer (scripts/speech.py); parec (libpulse) records the microphone through PipeWire
         whisper-cpp libpulse
+        # the AI chat (SUPER + A), Control mode: grim takes the pictures of the screen it looks at
+        # (scripts/control.py; the mouse and keyboard go through Hyprland itself)
+        grim
         # theming + fonts
         # (qt6-svg / qt5-svg are needed to show the SVG icons; papirus-icon-theme is the fallback behind YAMIS;
         #  adwaita-icon-theme: the Settings app's other app icons; Kvantum draws Qt 5 and Qt 6 apps with
@@ -1706,6 +1709,10 @@ final_check() {
     if ! command -v parec >/dev/null 2>&1 && ! command -v ffmpeg >/dev/null 2>&1; then
         warn "Neither parec (libpulse) nor ffmpeg is installed: speech to text can't record the microphone."
     fi
+    # the AI chat (SUPER+A)
+    if ! command -v grim >/dev/null 2>&1; then
+        warn "grim is not installed: the AI chat (SUPER+A) answers questions, but its Control mode can't see the screen until it is (sudo pacman -S grim)."
+    fi
     # another notification daemon would steal org.freedesktop.Notifications from the shell
     for c in mako dunst swaync; do
         if command -v "$c" >/dev/null 2>&1; then
@@ -1766,4 +1773,5 @@ elif ((!NEED_REBOOT)); then
     note "Log out and choose the 'Hyprland' session on the login screen."
 fi
 note "Notifications start switched OFF: hover the notch and click the bell to turn them on."
-note "Keys (Hyprland's defaults): SUPER+R launcher · SUPER+Q terminal · SUPER+C close · SUPER+Space app switcher · SUPER+Escape lock · full list in README.md"
+note "Keys (Hyprland's defaults): SUPER+R launcher · SUPER+Q terminal · SUPER+C close · SUPER+Space app switcher · SUPER+Escape lock · SUPER+A AI chat · full list in README.md"
+[[ -s $CFG/frameshell/anthropic-key ]] || note "The AI chat (SUPER+A) needs an API key from Anthropic once: Settings > AI."

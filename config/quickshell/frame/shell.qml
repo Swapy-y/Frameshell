@@ -24,6 +24,7 @@ import qs.services
 //    modules/OnScreenKeyboard.qml  out of the dock, in Overlay.qml (opened on the lock / login screen; the keys:
 //                            services/Osk.qml, `qs -c frame ipc call keyboard toggle`)
 //    modules/SpeechOverlay.qml  hold Super+Backspace: speech to text (services/Speech.qml)
+//    modules/AiChat.qml      Super+A: the AI chat (services/Ai.qml, scripts/ai.py; `qs -c frame ipc call ai toggle`)
 //    modules/HyprSync.qml    gives the window border width / cornerRadius to Hyprland's windows
 //    modules/PowerConfirm.qml  "Shut down?" / "Restart?" / "Log out?"
 //    modules/Curtain.qml     logging out: the screen fades to black
@@ -67,6 +68,7 @@ ShellRoot {
     Screenshot {}    // Print / Shift + Print
     EmojiPicker {}   // SUPER + .
     SpeechOverlay {}     // hold SUPER + Backspace: speech to text
+    AiChat {}        // SUPER + A: the AI chat
     UiIpc {}
     HyprSync {}
     PowerConfirm {}
